@@ -20,7 +20,7 @@ import {TrueDcId} from '@types';
 import AuthCard from '@/pages/AuthCard';
 import AuthCardError from '@/pages/AuthCardError';
 import {CardSpec, useAuthFlow} from '@/pages/authFlow';
-import {continueLogin} from '@/pages/continueLogin';
+import requestLoginCode from '@/pages/requestLoginCode';
 import styles from '@/pages/authFlow.module.scss';
 import tooManyAttempts from '@/pages/tooManyAttempts';
 import {preloadTrackingMonkey} from '@components/monkeys/tracking';
@@ -111,6 +111,7 @@ export default function SignInCard(_props: {spec: Spec}) {
 
   function onSubmit(e?: Event) {
     if(e) cancelEvent(e);
+    if(submitting() || !hasValidInput()) return;
 
     setSubmitting(true);
     setFloodError();
@@ -124,14 +125,10 @@ export default function SignInCard(_props: {spec: Spec}) {
     );
 
     const phone_number = telInputField.value;
-    // * the code card's sticker is fetched alongside the code itself, and the card opens once it is there: loaded
-    // * when the card mounts, the monkey turned up in it a moment after the card had opened
+    // Fetch the code card's sticker alongside the code, and wait for it before opening the card.
     const stickerLoaded = preloadTrackingMonkey();
-    managers.appAccountManager.sendCode(phone_number).then(async(code) => {
-      await stickerLoaded;
-      // the very first send has no previous `phone_code_hash` to sign up with
-      return continueLogin(code, {managers, navigate, toIm, phone_number});
-    }).catch((err: ApiError) => {
+    requestLoginCode({managers, navigate, toIm}, phone_number, () => !cancelled, stickerLoaded).catch((err: ApiError) => {
+      if(cancelled) return;
       setSubmitting(false);
 
       switch(err.type) {
@@ -149,7 +146,7 @@ export default function SignInCard(_props: {spec: Spec}) {
             setFloodError(floodError);
             setNextContent(i18n('Login.Next'));
           } else {
-            setNextContent(err.type);
+            setNextContent(err.type || err.message);
           }
           break;
         }

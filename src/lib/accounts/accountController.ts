@@ -266,9 +266,9 @@ export class AccountController extends StaticUtilityClass {
       stored.userId = '' + updatedData.userId;
     }
 
-    await sessionStorage.set({
-      [`account${accountNumber}`]: stored
-    });
+    const storageUpdate: Parameters<typeof sessionStorage.set>[0] = {};
+    storageUpdate[`account${accountNumber}`] = stored;
+    await sessionStorage.set(storageUpdate);
 
     if(accountNumber === 1) {
       await this.updateStorageForLegacy(updatedData);
