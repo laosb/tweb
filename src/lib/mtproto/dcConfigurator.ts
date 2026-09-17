@@ -17,6 +17,7 @@ import {DcId} from '@types';
 import {getEnvironment} from '@environment/utils';
 import SocketProxied from '@lib/mtproto/transports/socketProxied';
 import isValidDcId from '@lib/mtproto/isValidDcId';
+import {getBlahDc} from '@config/blah';
 
 export type TransportType = 'websocket' | 'https' | 'http';
 export type ConnectionType = 'client' | 'download' | 'upload';
@@ -37,7 +38,7 @@ export function getTelegramConnectionSuffix(connectionType: ConnectionType) {
   return connectionType === 'client' ? '' : '-1';
 }
 
-// A dcId can arrive from the service worker's `stream/` route, i.e. from a URL any page can craft: interpolated unchecked it turns the endpoint into an attacker-chosen host (`1.evil.com/` -> wss://kws1.evil.com/-1.web.telegram.org/apiws). Telegram has exactly five DCs, so validate before the value reaches a URL or a storage key
+// A dcId can arrive from the service worker's `stream/` route, i.e. from a URL any page can craft: interpolated unchecked it turns the endpoint into an attacker-chosen host (`1.evil.com/` -> wss://kws1.evil.com/-1.web.telegram.org/apiws). Validate the active backend's range before the value reaches a URL or a storage key
 export function assertValidDcId(dcId: DcId): DcId {
   if(!isValidDcId(dcId)) {
     throw new Error('[MT] invalid dcId: ' + dcId);
@@ -54,6 +55,10 @@ export function constructTelegramWebSocketUrl(_dcId: DcId, connectionType: Conne
   const dcId = assertValidDcId(_dcId);
   const suffix = getTelegramConnectionSuffix(connectionType);
   const path = connectionType !== 'client' ? 'apiws' + TEST_SUFFIX + (premium ? PREMIUM_SUFFIX : '') : ('apiws' + TEST_SUFFIX);
+  const blahDc = getBlahDc(dcId);
+  if(blahDc) {
+    return blahDc.url + path.slice('apiws'.length);
+  }
   const chosenServer = `wss://${App.suffix.toLowerCase()}ws${dcId}${suffix}.web.telegram.org/${path}`;
 
   return chosenServer;

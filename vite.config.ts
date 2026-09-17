@@ -17,6 +17,7 @@ import hotReloadPlugin from './scripts/hot-reload-plugin.mjs';
 import {reachable, stronglyConnected} from './scripts/graph.mjs';
 import inlineScriptsPlugin from './scripts/inline-scripts-plugin';
 import widgetSandboxPlugin, {widgetSandboxBundlesPlugin, widgetSandboxQuickjsPlugin} from './scripts/widget-sandbox-plugin.mjs';
+import {blahPlugin} from './scripts/blah-config.mjs';
 import path from 'path';
 import {createRequire} from 'module';
 import {fileURLToPath} from 'url';
@@ -404,6 +405,7 @@ const MODULE_PRELOAD_LIMIT = 100;
 
 export default defineConfig({
   plugins: [
+    blahPlugin(rootDir),
     process.env.VITEST || process.env.TWEB_PREVIEW ? undefined : devChecks(rootDir),
     process.env.VITEST ? undefined : settingsSearchPlugin(),
     watchTransformCache(),
