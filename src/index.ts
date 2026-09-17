@@ -7,6 +7,7 @@ import '@helpers/dom/previewRaf';
 // starts the MTProto worker before the rest of the entry is evaluated; apiManagerProxy takes it
 import '@lib/mainWorker/startMainWorker';
 import App from '@config/app';
+import blah from '@config/blah';
 import blurActiveElement from '@helpers/dom/blurActiveElement';
 import toViewportUnit from '@helpers/dom/toViewportUnit';
 import {IS_STICKY_INPUT_BUGGED} from '@helpers/dom/fixSafariStickyInputFocusing';
@@ -135,7 +136,7 @@ async function checkLastActiveAccountFromTMe() {
 
 function setManifest() {
   const manifest = document.getElementById('manifest') as HTMLLinkElement;
-  if(manifest) manifest.href = `site${IS_APPLE && !IS_APPLE_MOBILE ? '_apple' : ''}.webmanifest?v=p9R6mT3xKv`;
+  if(manifest) manifest.href = `site${IS_APPLE && !IS_APPLE_MOBILE ? '_apple' : ''}${blah ? '.blah' : ''}.webmanifest?v=p9R6mT3xKv`;
 }
 
 function setViewportHeightListeners() {
