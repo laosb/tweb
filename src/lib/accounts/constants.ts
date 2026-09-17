@@ -1,5 +1,6 @@
 import type {DcAuthKey, DcId, DcServerSalt, TrueDcId} from '@types';
 import type {ActiveAccountNumber} from '@lib/accounts/types';
+import {DC_IDS as BLAH_DC_IDS} from '@config/dc';
 
 export const CURRENT_ACCOUNT_QUERY_PARAM = 'account';
 
@@ -18,7 +19,7 @@ export function getAccountKey<N extends ActiveAccountNumber>(accountNumber: N) {
   return `account${accountNumber}` as const;
 }
 
-export const DC_IDS: TrueDcId[] = [1, 2, 3, 4, 5];
+export const DC_IDS: TrueDcId[] = BLAH_DC_IDS;
 
 /**
  * An account Web A has on the test servers, in a slot of production ones, when the client runs on production: unusable

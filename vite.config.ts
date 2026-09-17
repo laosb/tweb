@@ -17,6 +17,7 @@ import hotReloadPlugin from './scripts/hot-reload-plugin.mjs';
 import {reachable, stronglyConnected} from './scripts/graph.mjs';
 import inlineScriptsPlugin from './scripts/inline-scripts-plugin';
 import widgetSandboxPlugin, {widgetSandboxBundlesPlugin, widgetSandboxQuickjsPlugin} from './scripts/widget-sandbox-plugin.mjs';
+import {blahPlugin} from './scripts/blah-config.mjs';
 import path from 'path';
 import {createRequire} from 'module';
 import {fileURLToPath} from 'url';
@@ -539,6 +540,8 @@ const resolveAliases = USE_OWN_SOLID ? {
 
 function createVitestPlugins() {
   return [
+    // each test project is configured on its own and needs the build's defines too
+    blahPlugin(rootDir),
     vitestCssStubPlugin(),
     solidPlugin({hot: false}),
     widgetSandboxPlugin(rootDir)
@@ -598,6 +601,7 @@ export default defineConfig({
     ...createVitestPlugins(),
     handlebarsPlugin as any
   ] : [
+    blahPlugin(rootDir),
     process.env.TWEB_PREVIEW ? undefined : devChecks(rootDir),
     settingsSearchPlugin(),
     watchTransformCache(),

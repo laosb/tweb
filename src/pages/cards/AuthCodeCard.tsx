@@ -211,6 +211,7 @@ export default function AuthCodeCard(props: {spec: Spec}) {
     }
 
     managers.appAccountManager.signIn(params).then(async(response) => {
+      if(gone) return;
       switch(response._) {
         case 'auth.authorization':
           await managers.apiManager.setUser(response.user);

@@ -1,6 +1,7 @@
 import {JSX, Show, children, createMemo, lazy, onMount} from 'solid-js';
 
 import Scrollable from '@components/scrollable2';
+import blah from '@config/blah';
 import IS_TOUCH_SUPPORTED from '@environment/touchSupport';
 import {IS_MOBILE_SAFARI} from '@environment/userAgent';
 import loadFonts from '@helpers/dom/loadFonts';
@@ -40,6 +41,7 @@ const CARD_IMPORTS: {[K in CardName]: () => Promise<{default: CardComponent<K>}>
   signQR: () => import('@/pages/cards/SignQRCard'),
   signImport: () => import('@/pages/cards/SignImportCard')
 };
+if(blah) CARD_IMPORTS.signIn = () => import('@/pages/cards/BlahSignInCard');
 
 // * a card's import, shared by its preload and its render - not through Solid's `lazy.preload`, whose own chain on it
 // * has no rejection handler: a preload that failed (a card the flow then never opens) would be an unhandled

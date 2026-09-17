@@ -8,6 +8,7 @@
 import type {TrueDcId} from '@types';
 import {BASE_DC_ID} from '@lib/accounts/authKeyFingerprint';
 import {isMainDomain} from '@lib/accounts/redirectedStart';
+import blah from '@config/blah';
 
 export const DEFAULT_BACKGROUND_SLUG = 'pattern';
 
@@ -23,7 +24,7 @@ const App = {
   langPackVersion: +import.meta.env.VITE_LANG_PACK_VERSION,
   langPack: 'webk',
   langPackCode: 'en',
-  baseDcId: BASE_DC_ID as TrueDcId,
+  baseDcId: (blah?.defaultDcId ?? BASE_DC_ID) as TrueDcId,
   isMainDomain: isMainDomain(),
   suffix: 'K',
   threads,
@@ -36,7 +37,7 @@ export function getAppVersionText() {
   return `Telegram Web${App.suffix} ${App.version} (${App.build})`;
 }
 
-if(App.isMainDomain) {
+if(App.isMainDomain && !blah) {
   App.id = 2496;
   App.hash = '8da85b0d5bfe62527e5b244c209159c3';
   App.pushServerKey = 'BHEbKOXt-GD8MCTTYiAYT3I5R4MB0epIE7Tbbymj1uR0xJRE_7m27eXTVAC_P19TeZnO9413lRz-0oZ87JRPKPM';
