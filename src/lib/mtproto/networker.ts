@@ -440,6 +440,11 @@ export default class MTPNetworker {
     return this.pushMessage(message, options);
   }
 
+  /** Only public transport identifiers cross the application proof boundary. */
+  public getIdentityBinding() {
+    return {keyID: longFromBytes(this.authKey.id), sessionID: longFromBytes(this.sessionId)};
+  }
+
   /** Binds the temporary key this networker talks over to the permanent one. The inner message carries the msg_id and session of the call itself, so the call goes as it is with no initConnection around it; re-sent under another msg_id or session it is refused and simply made again */
   public async bindTempAuthKey(): Promise<boolean> {
     const {authKey, permAuthKey, sessionId} = this;

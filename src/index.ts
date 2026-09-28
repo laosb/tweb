@@ -405,6 +405,11 @@ document.addEventListener('DOMContentLoaded', async() => {
   // with their own accounts and passcode, leave them be
   if(Modes.snapshot) settleBootSnapshotOnStart(readIsUsingPasscode);
   else if(!Modes.test) deleteLeftBootSnapshots();
+  if(blah?.home) {
+    await (await import('@lib/blah/identity')).requireHomeStorage();
+    const {installIdentityButton} = await import('@lib/blah/identityButton');
+    installIdentityButton(rootScope.managers);
+  }
   await checkLastActiveAccountFromTMe();
 
   if(IS_INSTALL_PROMPT_SUPPORTED) {
@@ -494,10 +499,10 @@ document.addEventListener('DOMContentLoaded', async() => {
 
   themeController.setThemeListener();
 
-  if((langPack.localVersion !== I18n.getLocalVersion() || true) && IS_BETA) {
+  if(!blah && (langPack.localVersion !== I18n.getLocalVersion() || true) && IS_BETA) {
     I18n.getLangPackAndApply(langPack.lang_code);
   } else {
-    checkLangPackForUpdates();
+    if(!blah) checkLangPackForUpdates();
   }
 
   // multi-tab language change (also fires in the original tab)
