@@ -387,6 +387,11 @@ export default class AppAccountManager extends AppManager {
     });
   }
 
+  public async blahIdentity(request: import('@lib/blah/identity').IdentityRequest) {
+    const {identityAction} = await import('@lib/blah/identity');
+    return identityAction(this.getAccountNumber(), request);
+  }
+
   public async finishPasskeyLogin(credential: InputPasskeyCredential, fromDcId?: TrueDcId) {
     const fromAuthKeyHex = fromDcId ? (await AccountController.get(this.getAccountNumber()))[`dc${fromDcId}_auth_key`] : undefined;
     const fromAuthKey = fromAuthKeyHex ? await this.apiManager.getAuthKeyFromHex(fromAuthKeyHex) : undefined;
