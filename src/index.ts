@@ -356,7 +356,7 @@ if(import.meta.env.DEV || import.meta.env.VITE_PREVIEW) {
   (window as any)['showWidgetSandbox'] = async() => (await import('@lib/widgetSandbox/debug')).default.show();
 }
 
-document.addEventListener('DOMContentLoaded', async() => {
+async function startApplication() {
   const perf = performance.now();
   randomlyChooseVersionFromSearch();
   setSidebarLeftWidth();
@@ -660,4 +660,7 @@ document.addEventListener('DOMContentLoaded', async() => {
   if(takeAddAccountAfterStart() && authState._ === 'authStateSignedIn') {
     hotReloadGuard.appSidebarLeft.addAccount();
   }
-});
+}
+
+if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApplication, {once: true});
+else void startApplication();
