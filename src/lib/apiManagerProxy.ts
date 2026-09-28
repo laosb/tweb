@@ -1,3 +1,4 @@
+import blah from '@config/blah';
 import type {ModifyFunctionsToAsync} from '@types';
 import {STATE_INIT, type State} from '@config/state';
 import type {AvailableReaction, Chat, ChatFull, ChatPhoto, Message, MessagePeerReaction, PeerNotifySettings, Reaction, User, UserProfilePhoto} from '@layer';
