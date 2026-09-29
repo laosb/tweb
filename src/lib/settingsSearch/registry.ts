@@ -1,3 +1,4 @@
+import blah from '@config/blah';
 import {createRoot, createSignal} from 'solid-js';
 import generated from './generated';
 import {A11Y_ONLY_ENTRIES, NON_NAVIGABLE_SECTIONS, WALLET_ENTRIES} from './openers';
@@ -30,7 +31,7 @@ const chainOf = (sectionId: string) => {
   return chain;
 };
 
-const isReachable = (sectionId: string) => chainOf(sectionId).every((id) => !NON_NAVIGABLE_SECTIONS.has(id));
+const isReachable = (sectionId: string) => (sectionId !== 'AppBlahIdentityTab' || !!blah) && chainOf(sectionId).every((id) => !NON_NAVIGABLE_SECTIONS.has(id));
 
 const load = (data: GeneratedSettingsSearchData) => {
   allSections = new Map(data.sections.map((section) => [section.id, section]));
@@ -39,7 +40,8 @@ const load = (data: GeneratedSettingsSearchData) => {
   );
   entries = data.entries.filter((entry) => sections.has(entry.sectionId) &&
     (Modes.a11y || !A11Y_ONLY_ENTRIES.has(entry.id)) &&
-    (isWalletReleased() || !WALLET_ENTRIES.has(entry.id)));
+    (isWalletReleased() || !WALLET_ENTRIES.has(entry.id)) &&
+    (entry.titleLangKey !== 'BlahBrowserIdentity' || !!blah));
   links = data.links.filter((link) => sections.has(link.sectionId));
 };
 
@@ -70,4 +72,3 @@ export const getSectionPathKeys = (sectionId: string, includeSelf = true) => {
 };
 
 export const getSectionDepth = (sectionId: string) => getSectionChain(sectionId).length;
-
