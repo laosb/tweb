@@ -22,6 +22,7 @@ export type MainBroadcastChannelEvents = {
   // * is done with it. The site has more than one when its tabs are of other URLs (a SharedWorker is one per URL) or
   // * have no SharedWorker, and each reads the passcode once, at its start (see listenPasscodeChangesElsewhere)
   passcode: 'changing' | 'changed';
+  blahLogout: import('@lib/rootScope').BroadcastEvents['logging_out'];
 };
 
 // * held by the worker that changes the passcode for as long as it does, alone: whether it is on (the setting) and
