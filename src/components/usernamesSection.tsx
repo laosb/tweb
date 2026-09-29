@@ -103,7 +103,7 @@ export default function UsernamesSection(props: {
     }
 
     if(username.pFlags.editable && !botId) {
-      placeCaretAtEnd(props.usernameInputField.input, true, true);
+      placeCaretAtEnd(props.usernameInputField?.input, true, true);
       return;
     }
 
