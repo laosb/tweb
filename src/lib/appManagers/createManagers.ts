@@ -72,7 +72,7 @@ export function constructManagers(
   stateManager: AppStateManager,
   accountNumber: ActiveAccountNumber
 ) {
-  const dcConfigurator = new DcConfigurator;
+  const dcConfigurator = new DcConfigurator(accountNumber);
   const timeManager = new TimeManager;
   const authorizer = new Authorizer({
     timeManager,

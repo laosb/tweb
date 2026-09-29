@@ -19,7 +19,7 @@ import {DC_IDS} from '@config/dc';
 import {MOUNT_CLASS_TO} from '@config/debug';
 import {IDB} from '@lib/files/idb';
 import ctx from '@environment/ctx';
-import blah, {ensureBlahConfig} from '@config/blah';
+import blah, {ensureBlahConfig, getBlahConfig} from '@config/blah';
 import {invokeBlah} from '@lib/blah/invoke';
 import {requireAccountBinding} from '@lib/blah/identity';
 import noop from '@helpers/noop';
@@ -273,7 +273,7 @@ export class ApiManager extends ApiManagerMethods {
 
         // one waiting to connect again too: on the old address it would be turned away once Premium is over
         // (MTPROTO_CLUSTER_INVALID), and asked again for good
-        const url = constructTelegramWebSocketUrl(dcId, connectionType, isPremium);
+        const url = constructTelegramWebSocketUrl(dcId, connectionType, isPremium, this.getAccountNumber());
         if(url) {
           transport.changeUrl(url);
         }
@@ -728,6 +728,9 @@ export class ApiManager extends ApiManagerMethods {
           }
         });
       }
+      if((blah?.discovery || blah?.home) && signedOutOf) {
+        await (await import('@lib/blah/homeStorage')).shiftHomeStorage(signedOutOf);
+      }
       return toldOf(outcome, signedOutOf, order);
     };
 
@@ -784,7 +787,7 @@ export class ApiManager extends ApiManagerMethods {
   }
 
   public getNetworker(dcId: DcId, options: InvokeApiOptions = {}): Promise<MTPNetworker> {
-    if(blah?.discovery && !blah.home) return ensureBlahConfig().then(() => this.getNetworker(dcId, options));
+    if(blah?.discovery && !getBlahConfig(this.getAccountNumber())) return ensureBlahConfig(this.getAccountNumber()).then(() => this.getNetworker(dcId, options));
     const connectionType: ConnectionType = options.fileDownload ? 'download' : (options.fileUpload ? 'upload' : 'client');
 
     const transportType = this.getTransportType(connectionType);
@@ -858,7 +861,7 @@ export class ApiManager extends ApiManagerMethods {
       AccountController.get(this.getAccountNumber());
     return this.gettingNetworkers[getKey] = accountDataPromise
     .then(async(accountData) => {
-      if(blah?.home) await requireAccountBinding(this.getAccountNumber(), !!accountData.userId);
+      if(getBlahConfig(this.getAccountNumber())?.home) await requireAccountBinding(this.getAccountNumber(), !!accountData.userId);
       return [accountData[ak], accountData[ss]] as const;
     })
     .then(async([authKeyHex, serverSaltHex]) => {
@@ -1238,7 +1241,7 @@ export class ApiManager extends ApiManagerMethods {
         }
       }
 
-      const promise = blah?.home ?
+      const promise = getBlahConfig(this.getAccountNumber())?.home ?
         invokeBlah(this.getAccountNumber(), cachedNetworker, method, params, options) :
         cachedNetworker.wrapApiCall(method, params, options);
 
@@ -1250,7 +1253,7 @@ export class ApiManager extends ApiManagerMethods {
       }
 
       return promise.catch((error: ApiError) => {
-        if(blah?.home && (error.code === 303 || error.type?.startsWith('FILE_MIGRATE_'))) throw error;
+        if(getBlahConfig(this.getAccountNumber())?.home && (error.code === 303 || error.type?.startsWith('FILE_MIGRATE_'))) throw error;
         if(error.type !== 'FILE_REFERENCE_EXPIRED' && error.type !== 'FILE_REFERENCE_INVALID') {
           this.log.error('Error', error.code, error.type, this.baseDcId, dcId, method, params);
         }

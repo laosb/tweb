@@ -1,3 +1,4 @@
+import blah from '@config/blah';
 import ServiceMessagePort from '@lib/serviceWorker/serviceMessagePort';
 import App from '@config/app';
 import {MOUNT_CLASS_TO} from '@config/debug';
@@ -170,13 +171,14 @@ export class AppManagersManager {
 
     rootScope.addEventListener('account_logged_in', async({accountNumber, userId}) => {
       // Web A can leave gaps in the slots, so a newly signed-in account may precede an existing slot for the same user.
-      const existing = await AccountController.findOtherSlotOf(accountNumber, userId);
-      if(existing) {
-        const [otherAccountNumber] = existing;
+      for(const [otherAccountNumber, accountData] of await AccountController.getAccounts()) {
+        if(otherAccountNumber === accountNumber || accountData.userId !== userId) continue;
+        if(blah && !await (await import('@lib/blah/homeStorage')).accountsShareHome(accountNumber, otherAccountNumber)) continue;
         const managers = await this.getManagersForAccount(accountNumber);
         managers.apiManager.logOut(
           (otherAccountNumber > accountNumber ? otherAccountNumber - 1 : otherAccountNumber) as ActiveAccountNumber
         );
+        break;
       }
     });
 

@@ -17,7 +17,7 @@ import {DcId} from '@types';
 import {getEnvironment} from '@environment/utils';
 import SocketProxied from '@lib/mtproto/transports/socketProxied';
 import isValidDcId from '@lib/mtproto/isValidDcId';
-import blah, {getBlahDc} from '@config/blah';
+import {getBlahConfig, getBlahDc} from '@config/blah';
 
 export type TransportType = 'websocket' | 'https' | 'http';
 export type ConnectionType = 'client' | 'download' | 'upload';
@@ -49,7 +49,7 @@ export function assertValidDcId(dcId: DcId): DcId {
   return +dcId as DcId;
 }
 
-export function constructTelegramWebSocketUrl(_dcId: DcId, connectionType: ConnectionType, premium?: boolean) {
+export function constructTelegramWebSocketUrl(_dcId: DcId, connectionType: ConnectionType, premium?: boolean, slot = 1) {
   if(!import.meta.env.VITE_MTPROTO_HAS_WS) {
     return;
   }
@@ -57,9 +57,9 @@ export function constructTelegramWebSocketUrl(_dcId: DcId, connectionType: Conne
   const dcId = assertValidDcId(_dcId);
   const suffix = getTelegramConnectionSuffix(connectionType);
   const path = connectionType !== 'client' ? 'apiws' + TEST_SUFFIX + (premium ? PREMIUM_SUFFIX : '') : ('apiws' + TEST_SUFFIX);
-  const blahDc = getBlahDc(dcId);
+  const blahDc = getBlahDc(dcId, slot);
   if(blahDc) {
-    return blah?.home ? blahDc.url : blahDc.url + path.slice('apiws'.length);
+    return getBlahConfig(slot)?.home ? blahDc.url : blahDc.url + path.slice('apiws'.length);
   }
   const chosenServer = SOCKET_ORIGIN ?
     `${SOCKET_ORIGIN}/${dcId}${suffix}/${path}` :
@@ -69,6 +69,8 @@ export function constructTelegramWebSocketUrl(_dcId: DcId, connectionType: Conne
 }
 
 export class DcConfigurator {
+  constructor(public readonly accountNumber = 1) {}
+
   private sslSubdomains = ['pluto', 'venus', 'aurora', 'vesta', 'flora'];
 
   private dcOptions = Modes.test ?
@@ -92,7 +94,7 @@ export class DcConfigurator {
       return;
     }
 
-    const chosenServer = constructTelegramWebSocketUrl(dcId, connectionType, premium);
+    const chosenServer = constructTelegramWebSocketUrl(dcId, connectionType, premium, this.accountNumber);
     if(!chosenServer) {
       return;
     }
