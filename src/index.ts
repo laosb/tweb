@@ -7,7 +7,7 @@ import '@helpers/dom/previewRaf';
 // starts the MTProto worker before the rest of the entry is evaluated; apiManagerProxy takes it
 import '@lib/mainWorker/startMainWorker';
 import App from '@config/app';
-import blah from '@config/blah';
+import blah, {getBlahConfig} from '@config/blah';
 import blurActiveElement from '@helpers/dom/blurActiveElement';
 import toViewportUnit from '@helpers/dom/toViewportUnit';
 import {IS_STICKY_INPUT_BUGGED} from '@helpers/dom/fixSafariStickyInputFocusing';
@@ -405,10 +405,12 @@ async function startApplication() {
   // with their own accounts and passcode, leave them be
   if(Modes.snapshot) settleBootSnapshotOnStart(readIsUsingPasscode);
   else if(!Modes.test) deleteLeftBootSnapshots();
-  if(blah?.home) {
+  if(blah?.discovery || blah?.home) {
     await (await import('@lib/blah/identity')).requireHomeStorage();
-    const {installIdentityButton} = await import('@lib/blah/identityButton');
-    installIdentityButton(rootScope.managers);
+    if(getBlahConfig(getCurrentAccount())?.home) {
+      const {installIdentityButton} = await import('@lib/blah/identityButton');
+      installIdentityButton(rootScope.managers);
+    }
   }
   await checkLastActiveAccountFromTMe();
 
@@ -535,6 +537,7 @@ async function startApplication() {
   }
 
   let authState = stateResult.state.authState;
+  if(blah?.discovery && !getBlahConfig(getCurrentAccount())?.home) authState = {_: 'authStateSignIn'};
 
   const hash = location.hash;
   const splitted = hash.split('?');

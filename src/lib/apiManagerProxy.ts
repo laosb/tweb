@@ -246,6 +246,7 @@ class ApiManagerProxy extends MTProtoMessagePort {
   public pushSingleManager: ModifyFunctionsToAsync<PushSingleManager>;
 
   private mainBroadcastChannel: BroadcastChannelWrapper<MainBroadcastChannelEvents>;
+  private blahLoggingOut = false;
 
   private cacheStorageThreadedControls: CacheStorageThreadedControls;
   private sharedObjectURLUpdateListeners = new Set<(update: SharedObjectURLUpdate) => void>();
@@ -628,7 +629,11 @@ class ApiManagerProxy extends MTProtoMessagePort {
         return;
       }
 
+      if(blah?.discovery) this.invokeVoid('terminate', undefined);
       this.startAgainForSite(payload ? getURLWithoutFlags(payload.dropFlags) : undefined);
+    });
+    this.mainBroadcastChannel.on('blahLogout', (payload) => {
+      if(blah?.discovery) rootScope.dispatchEventSingle('logging_out', payload);
     });
 
 
@@ -648,6 +653,13 @@ class ApiManagerProxy extends MTProtoMessagePort {
     });
 
     rootScope.addEventListener('logging_out', (loggedOut) => {
+      if(blah?.discovery) {
+        if(this.blahLoggingOut) return;
+        this.blahLoggingOut = true;
+        // Profile rotation can leave other tabs on an older worker. They must
+        // terminate it and apply the same slot move before restoring caches.
+        this.mainBroadcastChannel.emit('blahLogout', loggedOut);
+      }
       // the worker's sign-outs come one after another in the order they were made, each with the slots as the one before
       // left them: the tab goes where all of them together have put its account
       if(this.loggedOut) {

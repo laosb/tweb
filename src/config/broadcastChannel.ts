@@ -23,6 +23,7 @@ export type MainBroadcastChannelEvents = {
   reload: void | {dropFlags: string[], olderThan?: number};
   passcode: 'changing' | 'changed';
   slotsMoved: {from: string, test: boolean};
+  blahLogout: import('@lib/rootScope').BroadcastEvents['logging_out'];
 };
 
 // Held by the worker that changes the passcode, alone; readers of where the accounts are kept hold it shared. The

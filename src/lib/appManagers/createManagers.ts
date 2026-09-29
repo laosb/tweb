@@ -108,7 +108,7 @@ export function constructManagers(
     networkerFactory: new NetworkerFactory,
     rootScope: new RootScope,
     authorizer: undefined as Authorizer,
-    dcConfigurator: new DcConfigurator,
+    dcConfigurator: new DcConfigurator(accountNumber),
     timeManager: new TimeManager,
     appStoragesManager: appStoragesManager,
     appStateManager: stateManager,

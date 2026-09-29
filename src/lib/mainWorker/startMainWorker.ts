@@ -1,6 +1,6 @@
 // Started by the first module the page evaluates (src/index.ts imports this one first), not when apiManagerProxy is made: by then the whole entry has run and the worker could have been at work all that time. Imports next to nothing
 
-import blah from '@config/blah';
+import blah, {getBlahConfig} from '@config/blah';
 import Modes from '@config/modes';
 import IS_PDF_TAB_PAGE from '@config/pdfTabPage';
 import IS_SHARED_WORKER_SUPPORTED from '@environment/sharedWorkerSupport';
@@ -13,7 +13,8 @@ export type MainWorker = SharedWorker | Worker;
 
 function createMainWorker(): MainWorker {
   const workerUrl = makeWorkerURL(MainWorkerURL);
-  if(blah?.profileDigest) workerUrl.searchParams.set('blahProfile', blah.profileDigest);
+  // * a refreshed profile must not reuse a live worker with the previous endpoint/key or expiry
+  if(blah?.discovery) workerUrl.searchParams.set('blahProfile', [1, 2, 3, 4].map((slot) => getBlahConfig(slot)?.profileDigest || '').join(','));
   workerUrl.searchParams.set(THREADED_WORKER_PROTOCOL_QUERY_PARAM, THREADED_WORKER_PROTOCOL_VERSION + '');
   return IS_SHARED_WORKER_SUPPORTED ?
     new SharedWorker(workerUrl, {type: 'module'}) :
