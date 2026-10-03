@@ -21,7 +21,7 @@ import {IDB} from '@lib/files/idb';
 import ctx from '@environment/ctx';
 import blah, {ensureBlahConfig, getBlahConfig} from '@config/blah';
 import {invokeBlah} from '@lib/blah/invoke';
-import {requireAccountBinding} from '@lib/blah/identity';
+import {requireAccountBinding} from '@lib/blah/accountStorage';
 import noop from '@helpers/noop';
 import Modes from '@config/modes';
 import bytesFromHex from '@helpers/bytes/bytesFromHex';
@@ -719,14 +719,11 @@ export class ApiManager extends ApiManagerMethods {
 
     let transport = this.chooseServer(dcId, connectionType, transportType);
     // * a sign-out goes with the keys it took for this worker's, whatever the slot holds by now, and makes none
-    const accountDataPromise = this.loggingOut ?
-      Promise.resolve(this.signingOutAs ?? {} as AccountSessionData) :
-      AccountController.get(this.getAccountNumber());
-    return this.gettingNetworkers[getKey] = accountDataPromise
-    .then(async(accountData) => {
-      if(getBlahConfig(this.getAccountNumber())?.home) await requireAccountBinding(this.getAccountNumber(), !!accountData.userId);
-      return [accountData[ak], accountData[ss]] as const;
-    })
+    return this.gettingNetworkers[getKey] = requireAccountBinding(this.getAccountNumber())
+    .then(() => this.loggingOut ?
+      this.signingOutAs ?? {} as AccountSessionData :
+      AccountController.get(this.getAccountNumber()))
+    .then((accountData) => [accountData[ak], accountData[ss]] as const)
     .then(async([authKeyHex, serverSaltHex]) => {
       await fillTimeManagerOffsetPromise;
 
