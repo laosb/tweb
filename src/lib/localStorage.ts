@@ -166,7 +166,7 @@ export interface LocalStorageProxyTask extends WorkerTaskTemplate {
   }
 };
 
-type EncryptedLocalStorageProxyTaskType = 'get' | 'writeAsStored' | 'getClears';
+type EncryptedLocalStorageProxyTaskType = 'get' | 'writeAsStored' | 'getClears' | 'reEncrypt';
 
 export interface LocalStorageEncryptedProxyTaskPayload {
   type: EncryptedLocalStorageProxyTaskType;
