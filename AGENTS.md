@@ -117,8 +117,8 @@ Never write or keep prose that retells the code, field restatements, file-walkth
 ## What NOT to Do
 
 - **Never commit on your own initiative — only when explicitly asked.** Keep iterating in the working tree; when asked, fold the whole feature into ONE commit (on `master` unless told otherwise) and never push unasked.
-- Never commit downloaded or locally built BlahDiem release assets. Track only the
-  release pin and prepare the ignored assets using the workflow in `docs/blah.md`.
+- BlahDiem JavaScript and WASM load from the CDN at runtime. Keep only its type
+  declarations in `src/vendor/blahdiem/`; the update workflow is in `docs/blah.md`.
 - Do not add `oxlint-disable` (or `eslint-disable`) without a reason.
 - Never hand-edit `src/scripts/out/langPack.strings` or run `format-lang` manually (`watch-lang.js` regenerates it from `lang.ts`/`langSign.ts`).
 - Never hand-edit `src/lib/settingsSearch/generated.ts` or `public/changelogs/`.
