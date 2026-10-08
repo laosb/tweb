@@ -60,7 +60,8 @@ export function constructTelegramWebSocketUrl(_dcId: DcId, connectionType: Conne
   const path = connectionType !== 'client' ? 'apiws' + TEST_SUFFIX + (premium ? PREMIUM_SUFFIX : '') : ('apiws' + TEST_SUFFIX);
   const blahDc = getBlahDcFor(connectionType, dcId, slot);
   if(blahDc) {
-    return getBlahConfig(slot)?.home ? blahDc.url : blahDc.url + path.slice('apiws'.length);
+    const config = getBlahConfig(slot);
+    return config?.home || config?.widget ? blahDc.url : blahDc.url + path.slice('apiws'.length);
   }
   const chosenServer = SOCKET_ORIGIN ?
     `${SOCKET_ORIGIN}/${dcId}${suffix}/${path}` :
