@@ -422,7 +422,7 @@ async function startApplication() {
   if(Modes.snapshot) settleBootSnapshotOnStart(() => readIsUsingPasscode().then((isUsingPasscode) => isUsingPasscode ?? true));
   else if(!Modes.test) deleteLeftBootSnapshots();
   if(blah?.discovery || blah?.home) {
-    await (await import('@lib/blah/identity')).requireHomeStorage();
+    await (await import('@lib/blah/homeStorage')).requireHomeStorage();
   }
   await checkLastActiveAccountFromTMe();
 
