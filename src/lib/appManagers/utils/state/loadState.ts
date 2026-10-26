@@ -531,7 +531,7 @@ async function applyBuildVersionToStorage() {
 }
 
 async function loadStateForAllAccounts() {
-  await (await import('@lib/blah/identity')).requireHomeStorage();
+  await (await import('@lib/blah/homeStorage')).requireHomeStorage();
   await (await import('@lib/blah/accountStorage')).prepareAccountStorage();
   if(TEST_MULTI_MIGRATION) {
     await Promise.all([1, 2, 3, 4].map(async(i) => {
