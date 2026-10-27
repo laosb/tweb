@@ -1238,7 +1238,7 @@ export class ApiManager extends ApiManagerMethods {
       return promise.catch((error: ApiError) => {
         if(getBlahConfig(this.getAccountNumber())?.home && (error.code === 303 || error.type?.startsWith('FILE_MIGRATE_'))) throw error;
         if(error.type !== 'FILE_REFERENCE_EXPIRED' && error.type !== 'FILE_REFERENCE_INVALID') {
-          this.log.error('Error', error.code, error.type, this.baseDcId, dcId, method, params);
+          this.log.error('Error', error.code, error.type, this.baseDcId, dcId, method, method === 'auth.importBotAuthorization' ? undefined : params);
         }
 
         if(error.code === 401 && this.baseDcId === dcId) {
