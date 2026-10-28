@@ -120,7 +120,12 @@ export class DcConfigurator {
     const suffix = getTelegramConnectionSuffix(connectionType);
     const path = Modes.test ? 'apiw_test1' : 'apiw1';
     let chosenServer: string | undefined;
-    if(TRANSPORT_ORIGIN) {
+    const blahDc = getBlahDc(dcId, this.accountNumber);
+    if(blahDc) {
+      const url = new URL('/apiw1', blahDc.url);
+      url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
+      chosenServer = url.href;
+    } else if(TRANSPORT_ORIGIN) {
       chosenServer = `${TRANSPORT_ORIGIN}/${dcId}${suffix}/${path}`;
     } else if(Modes.ssl || !Modes.http) {
       const subdomain = this.sslSubdomains[dcId - 1] + suffix;

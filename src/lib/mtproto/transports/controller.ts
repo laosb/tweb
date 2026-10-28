@@ -1,4 +1,5 @@
 import App from '@config/app';
+import {ensureBlahConfig} from '@config/blah';
 import deferredPromise from '@helpers/cancellablePromise';
 import EventListenerBase from '@helpers/eventListenerBase';
 import pause from '@helpers/schedulers/pause';
@@ -57,6 +58,7 @@ export class MTTransportController extends EventListenerBase<{
   }
 
   private async _pingTransports(): Promise<PingResult> {
+    await ensureBlahConfig(1);
     const dcConfigurator = this.dcConfigurator ??= new DcConfigurator();
     const timeout = 2000;
     const https = dcConfigurator.chooseServer(App.baseDcId, 'client', 'https', false) || undefined;
@@ -113,7 +115,7 @@ export class MTTransportController extends EventListenerBase<{
     this.pinging = true;
 
     while(true) {
-      const {https, websocket} = await this.pingTransports();
+      const {https, websocket} = await this.pingTransports().catch(() => ({https: false, websocket: false}));
       if(https || websocket) {
         this.dispatchEvent('transport', websocket || !https ? 'websocket' : 'https');
       }
