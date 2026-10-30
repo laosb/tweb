@@ -461,7 +461,7 @@ async function startApplication() {
     Modes.snapshot && dropBootSnapshotsOfOtherDirection();
   };
 
-  const langPack = await I18n.getCacheLangPackAndApply();
+  const langPack = await (blah?.widget ? (await import('@/widget/langPack')).applyWidgetEnglish() : I18n.getCacheLangPackAndApply());
   console.timeLog(TIME_LABEL, 'await I18n.getCacheLangPack()');
   const [appSettings] = useAppSettings();
   I18n.setTimeFormat(appSettings.timeFormat);
@@ -505,7 +505,7 @@ async function startApplication() {
 
   // multi-tab language change (also fires in the original tab)
   rootScope.addEventListener('language_change', (langCode) => {
-    I18n.getLangPackAndApply(langCode);
+    if(!blah?.widget) I18n.getLangPackAndApply(langCode);
   });
 
   /** won't fire if font is loaded too fast */
