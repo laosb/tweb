@@ -46,7 +46,7 @@ const load = (data: GeneratedSettingsSearchData) => {
     (HAS_SEND_BY_ENTER || entry.id !== SEND_BY_ENTER_ENTRY) &&
     (!IS_MOBILE || entry.id !== SEND_SHORTCUT_ENTRY) &&
     (isWalletReleased() || !WALLET_ENTRIES.has(entry.id)) &&
-    (entry.titleLangKey !== 'BlahBrowserIdentity' || !!blah));
+    (entry.titleLangKey !== 'BlahIdentity' || !!blah));
   links = data.links.filter((link) => sections.has(link.sectionId));
 };
 
