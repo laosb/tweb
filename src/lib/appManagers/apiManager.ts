@@ -21,6 +21,7 @@ import {IDB} from '@lib/files/idb';
 import ctx from '@environment/ctx';
 import blah, {ensureBlahConfig, getBlahConfig} from '@config/blah';
 import {invokeBlah} from '@lib/blah/invoke';
+import {logoutIdentity, logoutAllIdentities} from '@lib/blah/sessions';
 import {requireAccountBinding} from '@lib/blah/accountStorage';
 import noop from '@helpers/noop';
 import Modes from '@config/modes';
@@ -430,6 +431,7 @@ export class ApiManager extends ApiManagerMethods {
     }
 
     this.loggingOut = true;
+    if(blah) await logoutIdentity(this.getAccountNumber()).catch(() => {});
 
     const accountNumber = this.getAccountNumber();
     // * what is on its way to the slot lands first: a sign-in dropped as a second one of its account is recorded as it
@@ -506,15 +508,19 @@ export class ApiManager extends ApiManagerMethods {
       // * the slot goes only while it holds this worker's session, read and removed at once, and no slot moves meanwhile:
       // * Web A may have put another account into it, or another sign-out moved this one into the slot before. Else
       // * nothing is touched - no slot, nothing kept of them
+      const blahSlots = !!(blah?.discovery || blah?.home);
       const signOutOfSlot = async() => {
         for(const slot of slots) {
-          const removed = await AccountController.removeIf(slot, (data) => {
+          const isIt = (data: AccountSessionData) => {
             userId = data.userId;
             return this.holdsSession(data, slot !== accountNumber);
-          });
+          };
+          const removed = blahSlots ?
+            await (await import('@lib/blah/accountStorage')).relocateAccountIf(slot, isIt) :
+            await AccountController.removeIf(slot, isIt);
 
           if(removed) {
-            signedOutOf = slot;
+            signedOutOf = removed === true ? slot : removed;
             break;
           }
         }
@@ -527,6 +533,11 @@ export class ApiManager extends ApiManagerMethods {
         // * another one still holds the account (a second sign-in to it, dropped by appManagersManager) leaves it here
         if(userId && !await AccountController.findOtherSlotOf(signedOutOf, userId, true)) {
           walletToWipe = 'own';
+        }
+
+        // * Blah's move takes the slots after it down with their records (accountStorage), the last account's too
+        if(blahSlots) {
+          return 'shifted';
         }
 
         if(!await AccountController.getTotalAccounts(true) && signedOutOf === 1 && !migrateAccountTo) {
@@ -601,9 +612,6 @@ export class ApiManager extends ApiManagerMethods {
           }
         });
       }
-      if((blah?.discovery || blah?.home) && signedOutOf) {
-        await (await import('@lib/blah/homeStorage')).shiftHomeStorage(signedOutOf);
-      }
       IDB.closeDatabases();
       this.rootScope.dispatchEvent('logging_out', {
         accountNumber: signedOutOf ?? accountNumber,
@@ -624,6 +632,7 @@ export class ApiManager extends ApiManagerMethods {
   }
 
   public static async forceLogOutAll() {
+    if(blah) await logoutAllIdentities();
     const clearAllStoresPromises = ([1, 2, 3, 4] as ActiveAccountNumber[])
     .map(accountNumber => AppStoragesManager.clearAllStoresForAccount(accountNumber));
 
