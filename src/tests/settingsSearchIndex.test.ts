@@ -97,4 +97,11 @@ describe('settings search index', () => {
     expect(ids.has('AppSpeechToTextTab:SpeechToText.View')).toBe(false);
     expect(ids.has('AppSpeechToTextTab:SpeechToText.TranscriptionCloud')).toBe(true);
   });
+
+  it('indexes Blah settings rows without recovery or hosting popup internals', () => {
+    const keys = generated.entries.filter((entry) => entry.sectionId === 'AppBlahIdentityTab').map((entry) => entry.titleLangKey);
+    expect(keys).toContain('BlahRecoveryWords');
+    expect(keys).toContain('BlahRestoreChatIdentity');
+    for(const key of ['BlahRecoveryWord', 'BlahHostingLabel', 'BlahHostingHost', 'BlahDCDomain', 'BlahIdentityDetails', 'PleaseWait']) expect(keys).not.toContain(key);
+  });
 });
