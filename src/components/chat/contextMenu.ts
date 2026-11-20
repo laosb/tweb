@@ -117,6 +117,7 @@ import isAnchoredEphemeralMessage from '@appManagers/utils/messages/isAnchoredEp
 import isLocalMessage from '@appManagers/utils/messages/isLocalMessage';
 import canReplyToMessage from '@appManagers/utils/messages/canReplyToMessage';
 import {flattenRichMessageSummary, isRichMessagePart} from '@lib/richMessage';
+import {asCopyableMessage, getCustomActionText} from '@lib/blah/customActionText';
 import verifyMenuItem from '@helpers/verifyMenuItem';
 import getStickeredMedia from '@appManagers/utils/stickers/getStickeredMedia';
 import {getStickerSetInputById} from '@appManagers/utils/stickers/getStickerSetInput';
@@ -982,7 +983,7 @@ export default class ChatContextMenu {
     const isGif = this.getMessageDocument()?.type === 'gif';
 
     const canCopySelectedText = () => this.canCopyText() &&
-      !!((this.message as Message.message).message || (this.message as Message.message).rich_message) &&
+      !!((this.message as Message.message).message || (this.message as Message.message).rich_message || getCustomActionText(this.message)) &&
       this.isTextSelected;
 
     const verifyFavoriteSticker = async(toAdd: boolean) => {
@@ -1248,7 +1249,7 @@ export default class ChatContextMenu {
         for(const [peerId, mids] of this.chat.selection.selectedMids) {
           const storageKey: MessagesStorageKey = `${peerId}_${this.chat.type === ChatType.Scheduled ? 'scheduled' : 'history'}`;
           for(const mid of mids) {
-            const message = (await this.managers.appMessagesManager.getMessageFromStorage(storageKey, mid)) as Message.message;
+            const message = asCopyableMessage(await this.managers.appMessagesManager.getMessageFromStorage(storageKey, mid)) as Message.message;
             if(!!(message.message || message.rich_message)) {
               return true;
             }
@@ -2364,10 +2365,10 @@ export default class ChatContextMenu {
         return;
       }
 
-      rawMessages = [message as Message.message];
+      rawMessages = [asCopyableMessage(message) as Message.message];
     } else {
       // read from the selection's own (scheduled vs history) storage: a bare id resolves against history and can pull a same-id message of another peer
-      rawMessages = await this.chat.selection.getSelectedMessages() as Message.message[];
+      rawMessages = (await this.chat.selection.getSelectedMessages()).map(asCopyableMessage) as Message.message[];
     }
 
     const messages = (rawMessages.filter((message) => {

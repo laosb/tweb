@@ -291,6 +291,7 @@ import {isWidgetHorizontalDragTarget} from '@lib/widgetSandbox/gestures';
 import {keepWidgetHeights} from '@lib/widgetSandbox/heights';
 import isEphemeralMessage from '@appManagers/utils/messages/isEphemeralMessage';
 import isContentProtected from '@lib/widgetSandbox/protection';
+import {getCustomActionText} from '@lib/blah/customActionText';
 import isAnchoredEphemeralMessage from '@appManagers/utils/messages/isAnchoredEphemeralMessage';
 import canForwardMessage from '@components/chat/canForwardMessage';
 import canReplyToMessage from '@appManagers/utils/messages/canReplyToMessage';
@@ -9032,6 +9033,7 @@ export default class ChatBubbles {
 
       const s = document.createElement('div');
       s.classList.add('service-msg');
+      if(getCustomActionText(message)) s.classList.add('is-text-selectable');
       let hideServiceText = false;
       if(action) {
         const isGiftCode = action._ === 'messageActionGiftCode';
