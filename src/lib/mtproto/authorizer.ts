@@ -24,6 +24,7 @@ import {bigIntFromBytes} from '@helpers/bigInt/bigIntConversion';
 import bigInt from 'big-integer';
 import Modes from '@config/modes';
 import blah from '@config/blah';
+import {takeEarlyAuthKey} from '@/widget/earlyAuthKey';
 import {randomBytes} from '@helpers/random';
 import {MTAuthKey} from '@lib/mtproto/authKey';
 import safeAssign from '@helpers/object/safeAssign';
@@ -679,7 +680,11 @@ export class Authorizer {
       delete this.cached[dcId];
     }
 
-    return this.cached[dcId] ??= this._auth(dcId, anew).catch((err) => {
+    // * the widget's early exchange (made while the client downloads) is a first key, never one made anew
+    return this.cached[dcId] ??= (anew ?
+      this._auth(dcId, anew) :
+      takeEarlyAuthKey(dcId, this.timeManager, () => this._auth(dcId))
+    ).catch((err) => {
       delete this.cached[dcId];
       throw err;
     });
