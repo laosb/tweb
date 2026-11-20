@@ -3343,6 +3343,10 @@
     word-break: break-word;
     white-space: break-spaces;
 
+    &.is-text-selectable {
+      user-select: auto; // * Blah: a custom action's text selects like the bubble's content
+    }
+
     .expired-story-icon {
       margin-top: -4px;
     }
