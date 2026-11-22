@@ -38,6 +38,7 @@ import safeAssign from '@helpers/object/safeAssign';
 import {MTAuthKey} from '@lib/mtproto/authKey';
 import {MessageKeyUtils} from '@lib/mtproto/messageKeyUtils';
 import type TempAuthKeys from '@lib/mtproto/tempAuthKeys';
+import type {JSONValue} from '@layer';
 import getTransportError from '@lib/mtproto/transports/getTransportError';
 import gzipCompress from '@helpers/gzipCompress';
 
@@ -88,7 +89,8 @@ type InitConnectionParams = {
   version?: string,
   systemLangCode?: string,
   langPack?: string,
-  langCode?: string
+  langCode?: string,
+  params?: JSONValue
 };
 
 /** Whether a transport brings the answer in the response to `send` (HTTP), instead of a read loop of its own: a socket's `send` returns nothing (MTTransport), so what an HTTP send is followed up with (response body, long poll, offline state) belongs to the transport that took the bytes */
@@ -407,6 +409,7 @@ export default class MTPNetworker {
             system_lang_code: initConnectionParams.systemLangCode,
             lang_pack: initConnectionParams.langPack,
             lang_code: initConnectionParams.langCode,
+            params: initConnectionParams.params,
             query: (serializer: TLSerialization) => {
               this.storeApiCall(serializer, method, params, options, log);
             }

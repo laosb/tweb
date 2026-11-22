@@ -3,6 +3,8 @@ import {restoreDC, savedDC} from '@lib/blah/discovery';
 export type BlahConfig = {
   discovery?: boolean,
   profileHostingDomain?: string,
+  /** The application's Diem profile domain and decimal int64 build, for initConnection params. */
+  application?: {domain?: string, version?: string},
   expiresAt?: string,
   profileDigest?: string,
   home?: {domain: string, identity: string, generation: string},

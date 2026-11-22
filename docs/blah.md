@@ -22,7 +22,15 @@ Changed identities or database generations reset incompatible sessions before
 loading caches, after app-passcode unlock when needed. Temporary discovery failures
 retain the verified pin and do not erase a compatible session.
 
-Set `BLAH_API_ID` and `BLAH_API_HASH` for an application accepted by the DC:
+Set `BLAH_APP` to the domain of the application's Diem profile. Every worker fetches and
+verifies that profile once before its first connection and derives the application's
+`api_id`/`api_hash` from its identity, so one build works on every DC. Set `BLAH_API_ID`
+and `BLAH_API_HASH` too: they are used without `BLAH_APP` and whenever the profile cannot
+be fetched or verified (including a runtime release that predates application profiles),
+so set them to the derived pair, or a migrated application's old pair. initConnection
+params carry `blah_app` and `blah_app_version`, an int64 from `BLAH_APP_VERSION` that
+defaults to `VITE_BUILD`. A DC that disabled the version answers `UPDATE_APP_TO_LOGIN`,
+which the sign-in cards show as an update prompt.
 
 ```sh
 pnpm install --frozen-lockfile

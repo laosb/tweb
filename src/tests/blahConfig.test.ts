@@ -93,6 +93,9 @@ describe('Blah release configuration', () => {
     vi.stubEnv('BLAH_API_HASH', 'test-only-not-a-credential');
     vi.stubEnv('BLAH_SERVER_CONFIG_URL', 'https://c3.example.org/api/dcs');
     vi.stubEnv('BLAH_VAPID_PUBLIC_KEY', '');
+    vi.stubEnv('BLAH_APP', '');
+    vi.stubEnv('BLAH_APP_VERSION', '');
+    vi.stubEnv('VITE_BUILD', '');
   }
 
   it('enables runtime domain discovery when no operator bootstrap is supplied', async() => {
@@ -104,6 +107,10 @@ describe('Blah release configuration', () => {
     const defines = await blahBuildDefines('test', process.cwd());
     expect(JSON.parse(defines.__BLAH_CONFIG__)).toEqual({discovery: true, defaultDcId: 1, dcs: [], profileHostingDomain: ''});
     expect(fetch).not.toHaveBeenCalled();
+    vi.stubEnv('BLAH_APP', 'app.example.org');
+    vi.stubEnv('VITE_BUILD', '687');
+    expect(JSON.parse((await blahBuildDefines('test', process.cwd())).__BLAH_CONFIG__).application)
+      .toEqual({domain: 'app.example.org', version: '687'});
   });
 
   it('accepts an optional hosting default without changing the CDN pin', async() => {
