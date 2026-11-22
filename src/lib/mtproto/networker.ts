@@ -38,6 +38,7 @@ import safeAssign from '@helpers/object/safeAssign';
 import {MTAuthKey} from '@lib/mtproto/authKey';
 import {MessageKeyUtils} from '@lib/mtproto/messageKeyUtils';
 import type TempAuthKeys from '@lib/mtproto/tempAuthKeys';
+import type {JSONValue} from '@layer';
 import getTransportError from '@lib/mtproto/transports/getTransportError';
 import gzipCompress from '@helpers/gzipCompress';
 
@@ -95,7 +96,8 @@ type InitConnectionParams = {
   version?: string,
   systemLangCode?: string,
   langPack?: string,
-  langCode?: string
+  langCode?: string,
+  params?: JSONValue
 };
 
 /**
@@ -442,6 +444,7 @@ export default class MTPNetworker {
             system_lang_code: initConnectionParams.systemLangCode,
             lang_pack: initConnectionParams.langPack,
             lang_code: initConnectionParams.langCode,
+            params: initConnectionParams.params,
             query: (serializer: TLSerialization) => {
               this.storeApiCall(serializer, method, params, options, log);
             }

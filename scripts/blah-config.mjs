@@ -103,6 +103,8 @@ export default async function blahBuildDefines(mode, root) {
     throw new Error('BLAH_PROFILE_HOSTING_DOMAIN must be a DNS hostname');
   }
   config.profileHostingDomain = hostingDomain;
+  const application = blahApplication(env);
+  if(application) config.application = application;
 
   return {
     ...runtime,
@@ -114,6 +116,25 @@ export default async function blahBuildDefines(mode, root) {
       VITE_PUSH_SERVER_KEY: env.BLAH_VAPID_PUBLIC_KEY || ''
     }).map(([key, value]) => [`import.meta.env.${key}`, JSON.stringify(value)]))
   };
+}
+
+const int64Max = 9223372036854775807n;
+
+/**
+ * The application this build announces in initConnection params: `BLAH_APP` names its
+ * Diem profile domain, `BLAH_APP_VERSION` its int64 build number (default: `VITE_BUILD`).
+ */
+export function blahApplication(env) {
+  const domain = (env.BLAH_APP || '').trim().toLowerCase();
+  if(domain && (domain.length > 253 || !domainNamePattern.test(domain))) {
+    throw new Error('BLAH_APP must be the application profile\'s DNS domain');
+  }
+  const version = (env.BLAH_APP_VERSION || env.VITE_BUILD || '').trim();
+  if(version && (!/^-?(?:0|[1-9]\d{0,18})$/.test(version) || BigInt(version) > int64Max || BigInt(version) < -int64Max - 1n)) {
+    throw new Error('BLAH_APP_VERSION must be a decimal int64');
+  }
+  if(!domain && !version) return;
+  return {...(domain && {domain}), ...(version && {version})};
 }
 
 /** An operator-provided trust anchor for one independent home, never a directory. */

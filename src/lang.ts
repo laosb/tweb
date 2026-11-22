@@ -95,6 +95,7 @@ const lang = {
   'BlahManagedAccountDescription': 'Sign in to an account an application manages, using the token it gave you.',
   'BlahManagedAccountToken': 'Managed account token',
   'BlahManagedAccountTokenInvalid': 'This token is not valid. Check it and try again.',
+  'BlahUpdateAppToLogin': 'This DC no longer accepts this version of the app. Reload the page or update the app to sign in.',
   'BlahManagedAccountRequired': 'Bots cannot sign in here. Use a managed account token.',
   'BlahManagedAccountOtherHome': 'This account belongs to another home DC. Connect to that DC to sign in.',
   'BlahAdmissionEmail': 'Admission email',
