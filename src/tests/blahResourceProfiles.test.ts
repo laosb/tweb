@@ -9,7 +9,7 @@ vi.mock('@lib/blah/runtime', () => ({diemClient: async() => ({verifyProfile: moc
 vi.mock('@config/blah', () => ({getBlahConfig: (slot: number) => ({home: mocks.home(slot)})}));
 const verified: ProfileInfo = {
   id: 'ab'.repeat(32), kind: 'user', generation: '1', revision: '1', notBefore: '1', expiresAt: '2',
-  lapsed: false, domains: ['alice.example.org', 'also.example.org'], home: {dc: 'cd'.repeat(32), account: '2', epoch: '1'}
+  lapsed: false, domains: ['alice.example.org', 'also.example.org'], home: {dc: 'cd'.repeat(32), account: '2', epoch: '1'}, application: null
 };
 const identity = {identityId: verified.id, domains: verified.domains, lapsed: false, kind: 'user'};
 beforeEach(() => {

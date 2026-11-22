@@ -3,11 +3,12 @@ import {blahApplication} from '../../scripts/blah-config.mjs';
 
 const mocks = vi.hoisted(() => ({
   verify: vi.fn(),
+  wirePair: vi.fn(),
   fetch: vi.fn(),
   blah: {defaultDcId: 1, dcs: [], application: {domain: 'app.example.org', version: '687'}} as any,
   app: {id: 123, hash: 'compiled'}
 }));
-vi.mock('@lib/blah/runtime', () => ({diemClient: async() => ({verifyProfile: mocks.verify}), verifySignature: vi.fn()}));
+vi.mock('@lib/blah/runtime', () => ({diemClient: async() => ({verifyProfile: mocks.verify, applicationWirePair: mocks.wirePair}), verifySignature: vi.fn()}));
 vi.mock('@lib/blah/profile', () => ({fetchProfile: mocks.fetch}));
 vi.mock('@config/blah', () => ({default: mocks.blah}));
 vi.mock('@config/app', () => ({default: mocks.app}));
@@ -15,7 +16,8 @@ vi.mock('@config/app', () => ({default: mocks.app}));
 const identity = (bytes: number[]) => bytes.map((byte) => byte.toString(16).padStart(2, '0')).join('');
 const profile: ProfileInfo = {
   id: identity(Array.from({length: 32}, (_, i) => i)), kind: 'application', generation: '1', revision: '1',
-  notBefore: '1', expiresAt: '2', lapsed: false, domains: ['app.example.org'], home: null
+  notBefore: '1', expiresAt: '2', lapsed: false, domains: ['app.example.org'], home: null,
+  application: {name: 'App', downloadURL: null, bot: null, oauth: null, push: null, versions: null}
 };
 
 async function load() {
@@ -29,19 +31,10 @@ beforeEach(() => {
   mocks.blah.application = {domain: 'app.example.org', version: '687'};
   mocks.fetch.mockReset().mockResolvedValue(new Uint8Array([1]));
   mocks.verify.mockReset().mockResolvedValue(profile);
+  mocks.wirePair.mockReset().mockReturnValue({apiID: 1_705_667_788, apiHash: 'b99b5108426a9bfdbcf8dda934047b31'});
 });
 
 describe('Blah application wire pair', () => {
-  // BlahDiem's ApplicationProfileTests.wirePairVectors.
-  it.each([
-    [Array.from({length: 32}, (_, i) => i), 1_705_667_788, 'b99b5108426a9bfdbcf8dda934047b31'],
-    [Array(32).fill(0), 1_937_526_107, 'a63ac8864bd11244cce21727a68eade1'],
-    [Array(32).fill(0xff), 1_957_165_822, '86fa24c1b11713250836e330034bbd13']
-  ])('derives BlahDiem vector %#', async(bytes, id, hash) => {
-    const {applicationWirePair} = await load();
-    expect(await applicationWirePair(identity(bytes))).toEqual({id, hash});
-  });
-
   it('resolves the verified profile once and rewrites login pairs built before it', async() => {
     const {resolveBlahApplication, blahApplicationResolved, withApplicationPair} = await load();
     expect(blahApplicationResolved()).toBe(false);
@@ -49,6 +42,7 @@ describe('Blah application wire pair', () => {
     await Promise.all([resolveBlahApplication(), resolveBlahApplication()]);
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
     expect(mocks.fetch).toHaveBeenCalledWith('app.example.org');
+    expect(mocks.wirePair).toHaveBeenCalledWith(profile);
     expect(blahApplicationResolved()).toBe(true);
     expect(mocks.app).toEqual({id: 1_705_667_788, hash: 'b99b5108426a9bfdbcf8dda934047b31'});
     expect(withApplicationPair(login)).toEqual({api_id: 1_705_667_788, api_hash: 'b99b5108426a9bfdbcf8dda934047b31', phone_number: 'x'});
@@ -61,6 +55,14 @@ describe('Blah application wire pair', () => {
     ['another domain', {...profile, domains: ['other.example.org']}]
   ])('keeps the compiled pair for %s', async(_, info) => {
     mocks.verify.mockResolvedValue(info);
+    const {resolveBlahApplication, blahApplicationResolved} = await load();
+    await resolveBlahApplication();
+    expect(blahApplicationResolved()).toBe(true);
+    expect(mocks.app).toEqual({id: 123, hash: 'compiled'});
+  });
+
+  it('keeps the compiled pair when the runtime has no wire pair derivation', async() => {
+    mocks.wirePair.mockImplementation(() => { throw new TypeError('applicationWirePair is not a function'); });
     const {resolveBlahApplication, blahApplicationResolved} = await load();
     await resolveBlahApplication();
     expect(blahApplicationResolved()).toBe(true);
