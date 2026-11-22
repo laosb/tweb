@@ -13,6 +13,7 @@ import AccountController from '@lib/accounts/accountController';
 import {getPermAuthKeyFields} from '@lib/accounts/constants';
 import bytesToHex from '@helpers/bytes/bytesToHex';
 import {getEnvironment} from '@environment/utils';
+import {blahInitConnectionParams} from '@lib/blah/application';
 
 export class NetworkerFactory extends AppManager {
   private networkers: MTPNetworker[] = [];
@@ -56,7 +57,8 @@ export class NetworkerFactory extends AppManager {
         version: App.version + (App.isMainDomain ? ' ' + App.suffix : ''),
         systemLangCode: navigator.language || 'en',
         langPack: App.langPack,
-        langCode: this.language
+        langCode: this.language,
+        params: blahInitConnectionParams()
       }),
       getBaseDcId: () => this.apiManager.getBaseDcId(),
       createLogger: this.createLogger.bind(this)

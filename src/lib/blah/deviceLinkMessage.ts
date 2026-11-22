@@ -13,7 +13,8 @@ export function deviceLinkMessage(error: unknown) {
     DEVICE_LINK_PROFILE_STALE: 'BlahLinkProfileStale',
     LOGIN_TOKEN_EXPIRED: 'BlahLinkExpired',
     LOGIN_TOKEN_INVALID: 'BlahLinkExpired',
-    BLAH_LINK_CANCELLED: 'BlahLinkExpired'
+    BLAH_LINK_CANCELLED: 'BlahLinkExpired',
+    UPDATE_APP_TO_LOGIN: 'BlahUpdateAppToLogin'
   };
   return I18n.format(keys[code] || 'BlahLinkFailed', true);
 }
