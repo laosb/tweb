@@ -7,39 +7,24 @@ import {diemClient, verifySignature} from '@lib/blah/runtime';
 
 /**
  * The application this build connects as. `BLAH_APP` names its Diem profile domain; each
- * worker verifies that profile once and derives the public wire pair from its identity,
- * so the same build works on every DC. Without a domain, or when the profile cannot be
+ * worker verifies that profile once and takes the public wire pair BlahDiem derives from
+ * its identity, so the same build works on every DC. Without a domain, or when the profile cannot be
  * fetched or verified, the compiled `BLAH_API_ID`/`BLAH_API_HASH` stay in use.
  */
 const application = blah?.application;
 const compiled = {id: App.id, hash: App.hash};
 const resolveTimeout = 5_000;
-const context = new TextEncoder().encode('Blah/app-id:1');
-
-/**
- * BlahDiem's `ApplicationWirePair`: with d = SHA-256("Blah/app-id:1" ‖ identity), api_id is
- * bit 30 over the low 30 bits of big-endian d[0..<4] and api_hash the hex of d[4..<20].
- */
-export async function applicationWirePair(identity: string): Promise<{id: number, hash: string}> {
-  if(!/^[0-9a-f]{64}$/.test(identity)) throw new Error('Invalid application identity.');
-  const input = new Uint8Array(context.length + 32);
-  input.set(context);
-  for(let i = 0; i < 32; ++i) input[context.length + i] = parseInt(identity.slice(i * 2, i * 2 + 2), 16);
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', input));
-  const prefix = ((d[0] << 24) | (d[1] << 16) | (d[2] << 8) | d[3]) & 0x3FFFFFFF;
-  return {
-    id: 0x40000000 | prefix,
-    hash: Array.from(d.subarray(4, 20), (byte) => byte.toString(16).padStart(2, '0')).join('')
-  };
-}
 
 /** Fetches and verifies the application's profile; undefined when it cannot be used. */
 export async function fetchApplicationPair(domain: string) {
   const encoding = await fetchProfile(domain);
   if(!encoding) return;
-  const profile = await (await diemClient()).verifyProfile(encoding, Math.floor(Date.now() / 1000), {verify: verifySignature});
+  const diem = await diemClient();
+  const profile = await diem.verifyProfile(encoding, Math.floor(Date.now() / 1000), {verify: verifySignature});
   if(profile.kind !== 'application' || profile.lapsed || !profile.domains.includes(domain)) return;
-  return applicationWirePair(profile.id);
+  // The derivation is BlahDiem's. A runtime without it throws, which keeps the compiled pair.
+  const {apiID, apiHash} = diem.applicationWirePair(profile);
+  return {id: apiID, hash: apiHash};
 }
 
 let resolved = !application?.domain;
