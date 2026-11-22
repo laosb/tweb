@@ -166,7 +166,8 @@ type declarations live in `src/vendor/blahdiem/`. The runtime loads lazily from 
 CDN URL in `scripts/blah-config.mjs`; set `BLAH_DIEM_CDN_HOST` to override its DNS host.
 Keep production pins unchanged until the new runtime release is published. Local integration
 fixtures accept `BLAH_DIEM_LOCAL_DIST=/path/to/BlahDiem/Web/dist` for unpublished assets.
-The runtime must expose `seeds`, `deviceKeys`, seed-aware device linking and `enroll`.
+The runtime must expose `seeds`, `deviceKeys`, seed-aware device linking, `enroll` and
+`applicationWirePair` (the application wire pair is BlahDiem's derivation, never a local one).
 
 ```sh
 ./node_modules/.bin/vitest run src/tests/blah src/tests/blah*.test.ts src/tests/blah*.test.tsx

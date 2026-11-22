@@ -142,11 +142,64 @@ export interface ProfileInfo {
     lapsed: boolean;
     domains: string[];
     home: ProfileHomeInfo | null;
+    /**
+     * Decoded content, present only for `application` profiles.
+     */
+    application: ApplicationInfo | null;
 }
 export interface ProfileHomeInfo {
     dc: string;
     account: string | null;
     epoch: string;
+}
+export interface ApplicationBotInfo {
+    id: string;
+    dc: string;
+}
+export interface ApplicationClientKeyInfo {
+    keyID: string;
+    /**
+     * JWS algorithm: `EdDSA` or `ES256`.
+     */
+    algorithm: string;
+    publicKey: number[];
+}
+export interface ApplicationOAuthInfo {
+    publicClient: boolean;
+    redirectURIs: string[];
+    clientKeys: ApplicationClientKeyInfo[];
+}
+export interface ApplicationAPNSInfo {
+    topic: string;
+    productionURL: string;
+    sandboxURL: string;
+}
+export interface ApplicationWebPushInfo {
+    proxyURL: string;
+    vapidPublicKey: number[];
+}
+export interface ApplicationPushInfo {
+    credentialsURL: string;
+    apns: ApplicationAPNSInfo | null;
+    webPush: ApplicationWebPushInfo | null;
+}
+/**
+ * An application profile's decoded content. Version boundaries are decimal strings.
+ */
+export interface ApplicationInfo {
+    name: string;
+    downloadURL: string | null;
+    bot: ApplicationBotInfo | null;
+    oauth: ApplicationOAuthInfo | null;
+    push: ApplicationPushInfo | null;
+    versions: string[] | null;
+}
+/**
+ * The MTProto `api_id` and `api_hash` derived from an application identity.
+ */
+export interface ApplicationWirePairInfo {
+    apiID: number;
+    apiHash: string;
 }
 /**
  * Decimal strings preserve 64-bit identifiers across the JavaScript boundary.
@@ -213,6 +266,11 @@ export type Exports = {
     hostingPlan(domain: string, labels: string[], identity: number[], callbacks: any): Promise<HostingNameInfo[]>;
     hostingPublish(domain: string, encoding: number[], via: string | null, apex: boolean, proofs: HostingProofInfo[], solve: boolean, callbacks: any): Promise<HostingPublishedInfo>;
     hostingProfile(domain: string, label: string | null, apex: boolean, callbacks: any): Promise<number[] | null>;
+    /**
+     * Derives an application's wire pair from its 32-byte identity ID. The caller decides
+     * whether that identity is a verified application; see `verifyProfile`.
+     */
+    applicationWirePair(id: number[]): ApplicationWirePairInfo;
     /**
      * Verifies public profiles without a discovery domain or any private keys.
      */
