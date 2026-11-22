@@ -10,6 +10,7 @@ import IdentityInput from '@lib/blah/IdentityInput';
 
 import type {IdentityRequest, IdentityView} from '@lib/blah/identity';
 import {isManagedAccountToken} from '@lib/blah/managedAccount';
+import {applicationErrorKey} from '@lib/blah/application';
 import identityStyles from '@lib/blah/identity.module.scss';
 import I18n, {LangPackKey} from '@lib/langPack';
 import AuthCard from '@/pages/AuthCard';
@@ -23,6 +24,7 @@ function tokenError(error: {type?: string, message?: string}): LangPackKey | und
   if(code === 'ACCESS_TOKEN_INVALID' || code === 'ACCESS_TOKEN_EXPIRED') return 'BlahManagedAccountTokenInvalid';
   if(code === 'MANAGED_ACCOUNT_REQUIRED') return 'BlahManagedAccountRequired';
   if(code?.startsWith('USER_MIGRATE_')) return 'BlahManagedAccountOtherHome';
+  return applicationErrorKey(error);
 }
 
 export default function BlahSignInCard() {
@@ -98,6 +100,7 @@ export default function BlahSignInCard() {
       const error = cause as {type?: string, message?: string};
       if(error.type === 'SIGNUP_EMAIL_REQUIRED') setNeedsEmail(true);
       else if(error.type === 'SESSION_PASSWORD_NEEDED') flow.navigate({name: 'password'});
+      else if(applicationErrorKey(error)) setError(I18n.format(applicationErrorKey(error), true));
       else setError(error.type || error.message || 'Sign-in failed.');
     }
   }

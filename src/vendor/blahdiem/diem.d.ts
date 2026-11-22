@@ -22,7 +22,7 @@ export interface CryptoBackend {
 /** Verified public facts. All integers are exact decimal strings; IDs are lowercase hex. */
 export interface ProfileInfo {
   id: string;
-  kind: 'user' | 'channel' | 'bot' | 'stickerSet' | 'dc';
+  kind: 'user' | 'channel' | 'bot' | 'stickerSet' | 'dc' | 'application';
   generation: string;
   revision: string;
   notBefore: string;

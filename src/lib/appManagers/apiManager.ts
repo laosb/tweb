@@ -23,6 +23,7 @@ import blah, {ensureBlahConfig, getBlahConfig} from '@config/blah';
 import {invokeBlah} from '@lib/blah/invoke';
 import {logoutIdentity, logoutAllIdentities} from '@lib/blah/sessions';
 import {requireAccountBinding} from '@lib/blah/accountStorage';
+import {blahApplicationResolved, resolveBlahApplication, withApplicationPair} from '@lib/blah/application';
 import noop from '@helpers/noop';
 import Modes from '@config/modes';
 import bytesFromHex from '@helpers/bytes/bytesFromHex';
@@ -438,6 +439,7 @@ export class ApiManager extends ApiManagerMethods {
 
   public getNetworker(dcId: DcId, options: InvokeApiOptions = {}): Promise<MTPNetworker> {
     if(blah?.discovery && !getBlahConfig(this.getAccountNumber())) return ensureBlahConfig(this.getAccountNumber()).then(() => this.getNetworker(dcId, options));
+    if(!blahApplicationResolved()) return resolveBlahApplication().then(() => this.getNetworker(dcId, options));
     const connectionType: ConnectionType = options.fileDownload ? 'download' : (options.fileUpload ? 'upload' : 'client');
     // const connectionType: ConnectionType = 'client';
 
@@ -787,6 +789,7 @@ export class ApiManager extends ApiManagerMethods {
         }
       }
 
+      params = withApplicationPair(params);
       const promise = getBlahConfig(this.getAccountNumber())?.home ?
         invokeBlah(this.getAccountNumber(), cachedNetworker, method, params, options) :
         cachedNetworker.wrapApiCall(method, params, options);
