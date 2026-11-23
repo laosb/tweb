@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {loadEnv} from 'vite';
 import blahBrandingPlugin from './blah-branding.mjs';
 
-export const BLAH_DIEM_WEB_RELEASE = '20261103-6015';
+export const BLAH_DIEM_WEB_RELEASE = '20261123-d66f';
 
 const domainNamePattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
