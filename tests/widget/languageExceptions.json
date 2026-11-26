@@ -14,7 +14,7 @@
   "Chat.Input.Editor.Toolbar.Audio": "ChatInput.constructPeerHelpers creates the attach labels before restrictions.ts rejects every attach icon except image/document.",
   "Chat.Input.UnpinAll": "ChatInput constructs the pinned-view button; the widget rejects pinned ChatType and removes the pinned bar.",
   "Chat.Menu.SendGift": "DC never sends star gifts; gift recipient picker omitted",
-  "Chat.Send.SetReminder": "The send menu constructs its reminder variant for Saved Messages; only the support peer can open. Date-menu reminder items are removed before opening by messageRestrictions.",
+  "Chat.Send.SetReminder": "A formatted date's menu constructs its reminder item; messageRestrictions removes it before the menu opens.",
   "ChatList.Context.Mute": "ChatInput constructs controls for channel/welcome/other ChatTypes; restrictions permits only the ordinary support chat.",
   "Forward": "The retained viewer base constructs its forward icon label before restrictMediaViewer removes the detached button; forward menus and actions are disabled.",
   "General.Keyboard": "ChatInput constructs bot controls; help.getSupport resolves a user, and no bot chat can be opened.",
