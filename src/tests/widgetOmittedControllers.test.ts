@@ -9,9 +9,11 @@ import {createPeakRecorder, readThreadMemory} from '@/widget/omitted/memoryStats
 import {getLogEntries, isLogBufferEnabled, setLogBufferEnabled} from '@/widget/omitted/logsBuffer';
 import {getMemoryLogEntries, isMemoryWatchOn, startMemoryWatch} from '@/widget/omitted/memoryWatch';
 import Countries from '@/widget/omitted/countries';
+import SendMenu, {mountSendMenu} from '@/widget/omitted/sendMenu';
+import showSchedulingPopup, {refuseScheduleTimeInPast} from '@/widget/omitted/scheduling';
 import {formatPhoneNumber} from '@helpers/formatPhoneNumber';
 import I18n from '@lib/langPack';
-import {assertWidgetCleanupAssets, assertWidgetCleanupModules, assertWidgetCleanupReferences, assertWidgetWalletOutput} from '../../scripts/widget-cleanup-guards';
+import {assertWidgetCleanupAssets, assertWidgetCleanupModules, assertWidgetCleanupReferences, assertWidgetWalletOutput, assertWidgetSendOptionsOutput} from '../../scripts/widget-cleanup-guards';
 
 it('never acquires recording devices or creates panels', () => {
   const input = new Proxy({}, {get() { throw new Error('capture touched the input'); }});
@@ -79,6 +81,17 @@ it('keeps worker diagnostic shapes without collecting, scheduling or registering
   expect((window as any).memoryReport).toBeUndefined();
 });
 
+it('builds no send menu or schedule picker and refuses every schedule time', () => {
+  const trigger = document.createElement('button');
+  const menu = new SendMenu({onContextElement: trigger});
+  menu.setPeerParams({peerId: 42, isPaid: false});
+  mountSendMenu(document.createElement('div'), trigger, 'top-left');
+  showSchedulingPopup({onPick: () => { throw new Error('picked'); }});
+  expect(refuseScheduleTimeInPast((Date.now() / 1000 | 0) + 3600)).toBe(true);
+  trigger.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true}));
+  expect(document.querySelector('.menu-send, .popup')).toBeNull();
+});
+
 it('ships no country list and leaves phone numbers as sent', () => {
   expect(Countries).toEqual({_: 'help.countriesList', countries: [], hash: 0});
   expect(I18n.countriesList).toEqual([]);
@@ -86,6 +99,10 @@ it('ships no country list and leaves phone numbers as sent', () => {
 });
 
 it.each([
+  'src/components/chat/sendContextMenu.ts',
+  'src/components/popups/scheduleSendingPopup.tsx',
+  'src/components/popups/sendNow.ts',
+  'src/components/sidebarLeft/tabs/passcodeLock/inlineSelect.tsx',
   'src/components/sidebarLeft/newPanel.tsx',
   'src/components/sidebarRight/tabs/newProfile.tsx',
   'src/components/autonomousDialogList/renamedList.ts',
@@ -150,4 +167,14 @@ it.each([
   'messageActionGramTransfer', 'gram_filled', '.dialog-subtitle-badge-gram', 'payments.getOnrampQuote'
 ])('rejects Wallet code hidden inside shared output: %s', source => {
   expect(() => assertWidgetWalletOutput(source)).toThrow('widget Wallet code is emitted');
+});
+
+it.each(['Schedule.SendWhenOnline', 'Schedule.TimeInPast', 'Schedule.Repeat.Daily', 'Chat.Send.WithoutSound', 'Effect.Remove', '.popup-schedule-repeat', 'date-picker-silent'])(
+  'rejects the omitted send options in output: %s', source => {
+    expect(() => assertWidgetSendOptionsOutput(source)).toThrow('widget omitted send option is emitted');
+  }
+);
+
+it('keeps retained scheduled-message rendering keys and the jump-to-date picker', () => {
+  expect(() => assertWidgetSendOptionsOutput('Schedule.Repeated.Daily ScheduleController.at popup-schedule popup-schedule-secondary')).not.toThrow();
 });
