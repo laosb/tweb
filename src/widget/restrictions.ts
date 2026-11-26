@@ -62,11 +62,12 @@ export function restrictToSupport(supportPeerId: PeerId, usernames: readonly str
     return DENIED_RIGHTS.has(action) ? Promise.resolve(false) : canSend.call(this, action);
   };
 
-  // Photos, videos and files only.
+  // Photos, videos and files only, and no entry into scheduled messages.
   const constructPeerHelpers = chatInput.constructPeerHelpers;
   chatInput.constructPeerHelpers = function(this: any) {
     if(!this.excludeParts) throw new Error('WIDGET_RESTRICTION_TARGET_MISSING: excludeParts');
     this.excludeParts.emoticons = true;
+    this.excludeParts.scheduled = true;
     const result = constructPeerHelpers.call(this);
     for(const button of this.attachMenuButtons as {icon: string, verify: () => boolean}[]) {
       if(!ATTACH_ICONS.has(button.icon)) button.verify = () => false;
