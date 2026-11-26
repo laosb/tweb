@@ -86,7 +86,10 @@ const HIDDEN_CLASS_ROOTS = [
   'popup-stars',
   'popup-star-reaction',
   'popup-star-gift',
-  'popup-chat-preview'
+  'popup-chat-preview',
+  'btn-scheduled',
+  'menu-send',
+  'popup-schedule-repeat'
 ];
 const HIDDEN_ROOTS = new RegExp(
   String.raw`\.(?:${HIDDEN_CLASS_ROOTS.join('|')})(?=[\s.#:[>,+~\]-]|$)|\bpoll-element(?=[\s.#:[>,+~\]]|$)`
@@ -119,7 +122,12 @@ const SHARED_HIDDEN_SELECTORS = new Set([
   '.bubble.is-out poll-element .progress-ring__circle',
   '.bubble.is-out poll-element .c-ripple__circle',
   '.bubble.is-out poll-element .c-ripple__circle:not(.hiding)',
-  '.bubble.is-out.is-sending poll-element'
+  '.bubble.is-out.is-sending poll-element',
+  '.chat-input .btn-scheduled:after',
+  '.popup-schedule-repeat',
+  '.popup-schedule-repeat .row-right',
+  '.menu-send.effects-within-menu .btn-menu-reactions-container',
+  '.menu-send.effects-within-menu .btn-menu-reactions-bubble'
 ]);
 
 export function widgetStyleSelector(selector: string) {

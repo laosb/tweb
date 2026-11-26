@@ -19,8 +19,11 @@ const OMITTED_GRAPHS = [
   /^src\/components\/chat\/(mentionsHelper|autocompletePeerHelper)\./,
   /^src\/helpers\/dom\/createStickersContextMenu\./,
   /^src\/lib\/appDialogsManager\./,
-  // Shared with scheduling and ordinary TTL icons despite their settings paths.
-  /^src\/components\/sidebarLeft\/(?!tabs\/passcodeLock\/inlineSelect(?:\.module)?\.|tabs\/autoDeleteMessages\/options\.)/,
+  // Send options: the send-button menu (silent sending, scheduling, effects) and scheduling screens.
+  /^src\/components\/chat\/sendContextMenu\./,
+  /^src\/components\/popups\/(scheduleSendingPopup|sendNow)\./,
+  // Shared with ordinary TTL icons despite its settings path.
+  /^src\/components\/sidebarLeft\/(?!tabs\/autoDeleteMessages\/options\.)/,
   /^src\/components\/sidebarRight\//,
   /^src\/components\/(appSearchSuper\w*|sharedMedia\w*|searchWebPageRow)\./,
   /^src\/components\/stargifts\/profile(?:List|Store)\./,
@@ -86,5 +89,13 @@ export function assertWidgetUpstreamOutput(source: string) {
   const match = /quickjs|widget-sandbox|telegram-3d-star|appWidgetsManager|widgets__encrypted|messageMediaWidget|botInlineMessageWidget|Widget\.NetworkMarker|watchFirstScreenSight|setChatAvailableReactions|reactionsSaves|shareTheme|noPaidMessagesToken/i.exec(source);
   if(match) {
     throw new Error('widget unreachable upstream feature is emitted: ' + match[0]);
+  }
+}
+
+/** Reject the send-button menu and the schedule picker, whose labels no retained module carries. */
+export function assertWidgetSendOptionsOutput(source: string) {
+  const match = /Schedule\.(?:SendWhenOnline|TimeInPast|Repeat\.)|Chat\.Send\.WithoutSound|Effect\.Remove|popup-schedule-repeat|date-picker-silent/.exec(source);
+  if(match) {
+    throw new Error('widget omitted send option is emitted: ' + match[0]);
   }
 }

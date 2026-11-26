@@ -8,6 +8,9 @@ buttons, panels and autocomplete, sticker/GIF pickers (including in the media
 editor), inline bots, custom emoji sending and attach-menu apps are unavailable.
 Quick reactions and the full reaction-participant list remain, without an expanded
 reaction picker.
+The send button has no menu or long-press/right-click trigger: messages are sent
+at once, never scheduled (no schedule picker, Send When Online or scheduled-messages
+view), silently or with a message effect (the DC offers none).
 
 Wallet and TON Connect are excluded at build time, including their engine and
 network entry points, independently of the ordinary client’s release flag.
@@ -314,8 +317,10 @@ The [build config](../vite.widget.config.ts) reuses the client's chat markup and
 replaces omitted features without changing upstream client files. Runtime
 restrictions guard navigation and message actions before lookups or requests.
 Build guards reject changed replacement targets, eager omitted screens and
-unwanted assets. The unreferenced installable-app touch icon is omitted too;
-release HTML and manifests may not name it. Screens a customer opens only by an
+unwanted assets; the [cleanup guard](../scripts/widget-cleanup-guards.ts) also
+rejects the send-button menu and schedule picker in the graph and their labels in
+the output. The unreferenced installable-app touch icon is omitted too; release
+HTML and manifests may not name it. Screens a customer opens only by an
 action — the media viewer, the attachment preview and a few popups — build into one
 `deferred` script, fetched at the first interaction after the chat appears; small
 facades stand in for them in the client script, and the

@@ -16,7 +16,7 @@ import {widgetStyles, widgetStyleSelector} from './scripts/widget-styles';
 import {assertWidgetServiceWorkerModules} from './scripts/widget-service-worker';
 import {assertWidgetDeferredModules, widgetDeferredFacade, WIDGET_DEFERRED_ORIGINAL} from './scripts/widget-deferred';
 import widgetMethods from './scripts/widget-methods';
-import {assertWidgetCleanupAssets, assertWidgetCleanupModules, assertWidgetCleanupReferences, assertWidgetWalletOutput, assertWidgetUpstreamOutput} from './scripts/widget-cleanup-guards';
+import {assertWidgetCleanupAssets, assertWidgetCleanupModules, assertWidgetCleanupReferences, assertWidgetWalletOutput, assertWidgetUpstreamOutput, assertWidgetSendOptionsOutput} from './scripts/widget-cleanup-guards';
 // @ts-ignore no type declarations
 import keepAsset from './keepAsset.js';
 
@@ -67,9 +67,12 @@ const WIDGET_REPLACED: Record<string, string> = {
   'src/components/chat/inlineHelper.ts': omitted('autocompleteHelper.ts'),
   'src/components/chat/mentionsHelper.ts': omitted('mentionsHelper.ts'),
   'src/components/chat/sendAs.ts': omitted('sendAs.ts'),
+  'src/components/chat/sendContextMenu.ts': omitted('sendMenu.ts'),
   'src/components/chat/stickersHelper.ts': omitted('autocompleteHelper.ts'),
   'src/components/popups/pickUser.tsx': omitted('pickUser.ts'),
   'src/components/popups/requestPeer.ts': omitted('requestPeer.ts'),
+  'src/components/popups/scheduleSendingPopup.tsx': omitted('scheduling.ts'),
+  'src/components/popups/sendNow.ts': omitted('scheduling.ts'),
   'src/components/wrappers/keyboardButton.ts': omitted('keyboardButton.ts'),
   'src/helpers/addAnchorListener.ts': omitted('anchorListener.ts'),
   'src/lib/richTextProcessor/wrapUrl.ts': omitted('wrapUrl.ts'),
@@ -271,8 +274,7 @@ const WIDGET_DEFERRED: Record<string, string | null> = {
   'src/components/popups/deleteMessages.ts': null,
   'src/components/popups/limit.ts': null,
   'src/components/popups/reactedList.tsx': null,
-  'src/components/popups/richMessageLocation.tsx': null,
-  'src/components/popups/scheduleSendingPopup.tsx': null
+  'src/components/popups/richMessageLocation.tsx': null
 };
 const UNREACHABLE = '\0widget-unreachable';
 const omittedLazily = new Set<string>();
@@ -414,6 +416,7 @@ function widgetOmittedModules(requireTargets = true): import('vite').Plugin {
           const source = item.type === 'chunk' ? item.code : String(item.source);
           assertWidgetWalletOutput(source);
           assertWidgetUpstreamOutput(source);
+          assertWidgetSendOptionsOutput(source);
         }
         if(item.type === 'asset' && /\.(?:html|webmanifest)$/.test(item.fileName)) assertWidgetCleanupReferences(String(item.source));
       }

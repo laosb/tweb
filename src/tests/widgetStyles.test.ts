@@ -24,7 +24,7 @@ describe('widget global styles', () => {
   });
 
   it('rejects hidden feature selectors while retaining shared surfaces and RTL/a11y', () => {
-    for(const selector of ['.currency-amount', '.currency-balance', '.transaction-row', '.wallet-panel', '.tonconnect-button', '.ton-address', '.popup-call .button', '.profile-name', '.emoji-dropdown', 'poll-element .poll-answer', '.popup-payment-methods']) {
+    for(const selector of ['.currency-amount', '.currency-balance', '.transaction-row', '.wallet-panel', '.tonconnect-button', '.ton-address', '.popup-call .button', '.profile-name', '.emoji-dropdown', 'poll-element .poll-answer', '.popup-payment-methods', '.chat-input .btn-scheduled', '.menu-send .btn-menu-item']) {
       expect(() => assertWidgetStyleSelector(selector)).toThrow('omitted selector');
     }
     for(const selector of ['.reply-title', '.popup-peer', '.tabs-container', '.popup-reacted-list', '.is-rtl .reply-media', '.a11y .btn-icon:focus-visible', '.media-viewer-buttons']) {
