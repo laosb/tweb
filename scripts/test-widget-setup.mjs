@@ -27,10 +27,10 @@ const runtimeURL = blahDiemRuntimeURL(loadEnv('production', fileURLToPath(new UR
 const rsa = generateKeyPairSync('rsa', {modulusLength: 2048}).publicKey;
 const identitySeed = [...randomBytes(32)];
 const endpoint = {0: 'dc.example.org', 1: 443, 2: true, 3: 1, 4: '/exact/ws?route=one%2Ftwo&client=widget'};
-// The DC's signed profile fields: domains (9), then the DC kind (16), endpoints (18),
-// BIDCOM endpoints (19), RSA transport key (20) and namespace generation (21).
-const data = (overrides = {}) => cbor({9: ['dc.example.org'], 16: 5, 18: [endpoint], 19: [],
-  20: rsa.export({type: 'pkcs1', format: 'pem'}), 21: 1, ...overrides});
+// The DC's signed profile fields: domains (9), then Blah's fields under com.blahim: the DC
+// kind (0), endpoints (2), BIDCOM endpoints (3), RSA transport key (4) and namespace generation (5).
+const data = (overrides = {}) => cbor({9: ['dc.example.org'], 'com.blahim': {0: 5, 2: [endpoint], 3: [],
+  4: rsa.export({type: 'pkcs1', format: 'pem'}), 5: 1, ...overrides}});
 let generatedIndex, failTemplate = false;
 const server = createServer(async(req, res) => {
   try {
@@ -232,7 +232,7 @@ try {
   // profiles must all revoke the previous valid configuration.
   const invalid = Buffer.from(signed.profile); invalid[invalid.length - 1] ^= 1;
   const expired = await page.evaluate(makeDCProfile, {...fixtureOptions, data: data(), now: Math.floor(Date.now() / 1000) - 100 * 86400});
-  const insecure = await page.evaluate(makeDCProfile, {...fixtureOptions, data: data({18: [{...endpoint, 2: false}]})});
+  const insecure = await page.evaluate(makeDCProfile, {...fixtureOptions, data: data({2: [{...endpoint, 2: false}]})});
   for(const test of [
     {body: invalid}, {body: Buffer.from(signed.profile), domain: 'other.example.org'},
     {body: Buffer.from(expired.profile)}, {body: Buffer.from(insecure.profile)},
