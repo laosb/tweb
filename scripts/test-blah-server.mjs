@@ -134,6 +134,13 @@ try {
           req.fixtureProfile = {host: new URL('https://' + req.headers.host).hostname,
             body: Buffer.from(JSON.parse(body).profile, 'base64')};
           proxy.web(req, res, {target: 'http://127.0.0.1:' + dcWeb, buffer: Readable.from([body]), selfHandleResponse: true});
+        } else if(req.method === 'PUT' && path === '/.well-known/diem/profile.cbor') {
+          // The operator's revision is published at the DC apex; mirror it for the test transport.
+          const chunks = [];
+          for await (const chunk of req) chunks.push(chunk);
+          const body = Buffer.concat(chunks);
+          req.fixtureProfile = {host: new URL('https://' + req.headers.host).hostname, body};
+          proxy.web(req, res, {target: 'http://127.0.0.1:' + dcWeb, buffer: Readable.from([body]), selfHandleResponse: true});
         } else proxy.web(req, res, {target: 'http://127.0.0.1:' + dcWeb});
         return;
       }
@@ -327,7 +334,7 @@ try {
   // The ephemeral setup device never had a session and is not retired. Holders keep it.
   await expect.poll(async() => (await inspectIdentity(operator.page)).identity.devices.length).toBe(2);
   await operator.context.close();
-  console.log('PASS DC operator sign-in with words and public POST /api/v1/renewal publication/pruning.');
+  console.log('PASS DC operator sign-in with words and apex publication.');
   await page.locator('.sidebar-tools-button').click();
   await page.getByRole('menuitem', {name: 'Settings', exact: true}).click();
   await expect(page.getByText('My Stars', {exact: true})).toHaveCount(0);
