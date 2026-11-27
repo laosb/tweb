@@ -1,4 +1,5 @@
 import I18n, {LangPackKey} from '@lib/langPack';
+import {upgradeErrorKey} from '@lib/blah/profile';
 
 export function deviceLinkMessage(error: unknown) {
   const code = (error as {type?: string, message?: string})?.type || (error as Error)?.message;
@@ -16,5 +17,5 @@ export function deviceLinkMessage(error: unknown) {
     BLAH_LINK_CANCELLED: 'BlahLinkExpired',
     UPDATE_APP_TO_LOGIN: 'BlahUpdateAppToLogin'
   };
-  return I18n.format(keys[code] || 'BlahLinkFailed', true);
+  return I18n.format(keys[code] || upgradeErrorKey(error) || 'BlahLinkFailed', true);
 }

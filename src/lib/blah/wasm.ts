@@ -5,6 +5,8 @@ import type {CryptoBackend, IdentityResult} from '@blahdiem/diem';
 
 export type DeviceKey = {privateKey: CryptoKey, publicKey: Uint8Array};
 export type IdentitySecret = {
+  /** The identity ID sealed with saved custody. */
+  id?: string,
   domain: string,
   profile: string,
   seed?: Uint8Array,
@@ -43,7 +45,7 @@ export function diem(operation: string, secret: IdentitySecret, extra: Record<st
       dc: Array.from(Uint8Array.from(blah.home.identity.match(/../g), (hex) => parseInt(hex, 16))),
       dcDomain: blah.home.domain, generation: blah.home.generation,
       account: null, device: null, challenge: null, query: null, keyID: null, sessionID: null, expiresAt: null,
-      challengeKind: null, approvedChallenge: null, domains: null,
+      challengeKind: null, approvedChallenge: null, domains: null, fields: null,
       ...extra}, backend);
   });
   queue = run.catch(() => {});

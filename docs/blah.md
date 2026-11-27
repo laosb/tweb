@@ -100,6 +100,32 @@ the seed against the current identity and stores it without changing the device 
 Managed accounts use **Sign in with a managed account token**. The token is not stored;
 bot tokens are refused. Their slots have no account identity or recovery words.
 
+## Profiles signed before Diem v5
+
+The runtime reads only Diem v5 profiles; it rejects older bytes as `invalidEncoding`. An
+identity whose saved profile is older re-enrolls once: the browser fetches
+`https://<home DC>/.well-known/blah/upgrade/<identity ID>` (the DC's v5 conversion of the
+profile it stores, with the same fetch rules as a profile), signs it with `create` and the
+**same** identity and device key, saves it and publishes it like any new revision. The home
+DC takes it in place of the old profile once. Devices other than the upgrading one drop out
+and link again by QR. Account identities and chat identities use the account slot's home.
+
+- **Holders** upgrade automatically on the identity's next use, before the requested
+  operation. If the DC answers `404` or cannot be reached, custody stays unchanged and the
+  operation fails with an explanation; it is tried again on the next use.
+- **Non-holders** cannot sign. **Blah Identity** shows the identity with a note, and
+  **Enter Recovery Words** checks the words against the identity ID saved with custody,
+  stores the seed and upgrades. Until then the device keeps its session but cannot prove
+  its identity.
+- **Sign In with Recovery Words** at a domain that still serves an older profile fetches the
+  upgrade fields by the words' identity from the selected home and signs them with a fresh
+  device. A `404` means the words or the domain are wrong, or the home holds no such profile.
+- An older published profile never counts as newer than custody's own.
+
+A DC whose own profile is still older cannot be connected until its operator signs it again.
+A saved DC profile that is older does not hold back the DC's re-signed one: its version
+floor restarts once, while its identity and database generation stay pinned.
+
 ## Blah Identity and sessions
 
 **Settings → Blah Identity**, also available from the account menu, shows the current
@@ -162,12 +188,15 @@ a blocking request to chat opening.
 ## Runtime and validation
 
 BlahDiem owns the cryptographic rules and the JavaScript/WASM implementation. Only matching
-type declarations live in `src/vendor/blahdiem/`. The runtime loads lazily from the pinned
-CDN URL in `scripts/blah-config.mjs`; set `BLAH_DIEM_CDN_HOST` to override its DNS host.
+type declarations live in `src/vendor/blahdiem/` (`diem.d.ts`, Diem's generic `diem-web.d.ts`
+and `bridge-js.d.ts`). The runtime loads lazily from the pinned CDN URL in
+`scripts/blah-config.mjs` (release `20261127-cef1`, Diem v5 profiles only); set
+`BLAH_DIEM_CDN_HOST` to override its DNS host.
 Keep production pins unchanged until the new runtime release is published. Local integration
 fixtures accept `BLAH_DIEM_LOCAL_DIST=/path/to/BlahDiem/Web/dist` for unpublished assets.
-The runtime must expose `seeds`, `deviceKeys`, seed-aware device linking, `enroll` and
-`applicationWirePair` (the application wire pair is BlahDiem's derivation, never a local one).
+The runtime must expose `seeds`, `deviceKeys`, seed-aware device linking, `enroll`, `create`
+with `fields` (profile fields to sign, used by the upgrade above) and `applicationWirePair`
+(the application wire pair is BlahDiem's derivation, never a local one).
 
 ```sh
 ./node_modules/.bin/vitest run src/tests/blah src/tests/blah*.test.ts src/tests/blah*.test.tsx

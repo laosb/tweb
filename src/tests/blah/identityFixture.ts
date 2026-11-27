@@ -2,13 +2,20 @@ import {webcrypto} from 'node:crypto';
 import {afterEach, beforeEach, vi} from 'vitest';
 
 const state = vi.hoisted(() => ({store: new Map<string, any>(), published: undefined as Uint8Array,
-  serial: 0, transaction: vi.fn(), operation: vi.fn(), publish: vi.fn(), policy: vi.fn(), plan: vi.fn()}));
+  serial: 0, transaction: vi.fn(), operation: vi.fn(), publish: vi.fn(), policy: vi.fn(), plan: vi.fn(), upgrade: vi.fn()}));
 vi.mock('@config/blah', () => ({default: {home: {}}, ensureBlahConfig: async() => {},
   getBlahConfig: () => ({home: {identity: 'ab'.repeat(32), generation: '1', domain: 'dc.example.org'}})}));
 vi.mock('@lib/blah/homeStorage', () => ({bindHomeStorage: vi.fn(), requireHomeStorage: vi.fn(), clearAccountCaches: vi.fn()}));
 vi.mock('@lib/blah/accountStorage', () => ({requireAccountBinding: vi.fn()}));
 vi.mock('@lib/blah/discovery', () => ({dcDomain: (value: string) => value}));
-vi.mock('@lib/blah/profile', () => ({profileDomain: (value: string) => value.trim().toLowerCase(), fetchProfile: async() => state.published}));
+vi.mock('@lib/blah/profile', async(importOriginal) => ({...await importOriginal<object>(),
+  profileDomain: (value: string) => value.trim().toLowerCase(), fetchProfile: async() => state.published, fetchUpgradeContext: state.upgrade}));
+/** The mock runtime's profiles are JSON; anything else stands for a profile that predates Diem v5. */
+function readProfile(bytes: Uint8Array) {
+  const text = new TextDecoder().decode(bytes);
+  if(!text.startsWith('{')) throw new Error('invalidEncoding');
+  return JSON.parse(text);
+}
 vi.mock('@lib/blah/vault', async(importOriginal) => ({...await importOriginal<object>(),
   exclusively: (action: () => Promise<unknown>) => navigator.locks.request('blah-identity-vault', action),
   serializeAccountStorage: (action: () => Promise<unknown>) => navigator.locks.request('blah-account-storage', action),
@@ -36,7 +43,7 @@ vi.mock('@lib/blah/runtime', () => ({verifySignature: vi.fn(), diemClient: async
     return {privateKey: pair.privateKey, publicKey: new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))};
   }},
   verifyProfile: async(bytes: Uint8Array) => {
-    const info = JSON.parse(new TextDecoder().decode(bytes));
+    const info = readProfile(bytes);
     return {...info, home: {dc: 'ab'.repeat(32), epoch: '1', account: info.account || null}, generation: '1', revision: String(info.revision)};
   }, deviceLink: {respond: async() => new Uint8Array([99])},
   hosting: {publish: state.publish, policy: state.policy, plan: state.plan}
@@ -55,7 +62,7 @@ export async function deviceID(bytes: Uint8Array) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes))), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 export async function operate(operation: string, secret: IdentitySecret, extra: any = {}, _slot = 1, kind = 'user') {
-  let info = secret.profile ? JSON.parse(new TextDecoder().decode(decode(secret.profile))) :
+  let info = secret.profile && operation !== 'create' ? readProfile(decode(secret.profile)) :
     {id: secret.seed[0].toString(16).padStart(2, '0').repeat(32), domains: [secret.domain], namespace: 'alice-at-home',
       account: '', notBefore: Date.now() / 1000, expiresAt: Date.now() / 1000 + 180 * 86400, devices: [], revision: 0, kind};
   const currentID = await deviceID(secret.device.publicKey);
@@ -93,6 +100,7 @@ beforeEach(() => {
   state.operation.mockReset().mockImplementation(operate);
   state.policy.mockReset().mockRejectedValue({type: 'unexpectedStatus', status: 404});
   state.plan.mockReset();
+  state.upgrade.mockReset().mockResolvedValue(undefined);
   state.publish.mockReset().mockImplementation(async(_domain: string, bytes: number[]) => {
     state.published = new Uint8Array(bytes);
     return {identity: '01'.repeat(32), revision: '1', domains: JSON.parse(new TextDecoder().decode(state.published)).domains};
