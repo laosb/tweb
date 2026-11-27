@@ -19,6 +19,7 @@ import {detailsSession} from '@lib/blah/detailsSession';
 import {renewalPolicy} from '@lib/blah/renewal';
 import {enterRecoveryWords, showRecoveryWords} from '@lib/blah/RecoveryWords';
 import {exportProfile as exportFile} from '@lib/blah/profileFiles';
+import {upgradeErrorKey} from '@lib/blah/profile';
 import focusWhenSettled from '@helpers/dom/focusWhenSettled';
 import styles from '@lib/blah/identity.module.scss';
 
@@ -119,7 +120,8 @@ export function IdentityDetails(props: DetailsTabPayload) {
       }
       if(!props.session.isClosed()) {
         if(request.action === 'renewal') renewalChanged = true;
-        setMessage(error.type?.startsWith('BlahHosting') ? hostingMessage(cause) : error.type || error.message || 'Identity operation failed.');
+        setMessage(error.type?.startsWith('BlahHosting') ? hostingMessage(cause) : upgradeErrorKey(cause) ? i18n(upgradeErrorKey(cause)) :
+          error.type || error.message || 'Identity operation failed.');
       }
       return false;
     } finally {
@@ -180,7 +182,9 @@ export function IdentityDetails(props: DetailsTabPayload) {
       <Section>
         <Row><Row.Icon icon="username" /><Row.Title>{identity().domain}</Row.Title><Row.Subtitle>{i18n('BlahProfileDomain')}</Row.Subtitle></Row>
         <Row><Row.Icon icon="key" /><Row.Title><code class={styles.identifier} title={identity().id}>{identity().id}</code></Row.Title><Row.Subtitle>{i18n('BlahIdentityID')}</Row.Subtitle></Row>
-        <Row><Row.Icon icon="time_filled" /><Row.Title>{new Date(identity().expiresAt * 1000).toLocaleString()}</Row.Title><Row.Subtitle>{i18n('BlahProfileExpires')}</Row.Subtitle></Row>
+        <Show when={!identity().upgradeRequired}>
+          <Row><Row.Icon icon="time_filled" /><Row.Title>{new Date(identity().expiresAt * 1000).toLocaleString()}</Row.Title><Row.Subtitle>{i18n('BlahProfileExpires')}</Row.Subtitle></Row>
+        </Show>
       </Section>
       <Show when={identity().hosting}>
         <Section name="BlahHomeDC" caption={identity().hosting.current ? 'BlahHomeDCHelp' : 'BlahHostedElsewhere'}
@@ -217,9 +221,9 @@ export function IdentityDetails(props: DetailsTabPayload) {
           </Show>
         </Show>
       </Section>
-      <Section name="BlahPublicProfile">
+      <Show when={!identity().upgradeRequired}><Section name="BlahPublicProfile">
         <Row ref={(element) => exportButton = element} clickable={() => exportFile('profile.cbor', new Uint8Array(identity().profile), 'application/cbor')} disabled={busy()}><Row.Icon icon="document" /><Row.Title>{i18n('BlahExportProfile')}</Row.Title></Row>
-      </Section>
+      </Section></Show>
         <Show when={publicationPending()}><p class={styles.sectionNote}>{i18n('BlahProfileNeedsPublication')}</p></Show>
         <Show when={publicationError()}><p class={styles.sectionNote}>{i18n('BlahPublicationCheckFailed')}</p></Show>
       <Show when={identity().holder}><Section name="BlahRenewalSettings">
@@ -235,6 +239,7 @@ export function IdentityDetails(props: DetailsTabPayload) {
         <Row clickable={() => { flushRenewal(); void run({action: 'renew'}); }} disabled={busy()}><Row.Icon icon="key" /><Row.Title>{i18n('BlahRenewProfile')}</Row.Title></Row>
       </Section>
       </Show>
+      <Show when={identity().upgradeRequired}><p class={styles.sectionNote}>{i18n('BlahProfileUpgradeWords')}</p></Show>
       <Section name="BlahRecoveryWords" caption="BlahIdentityCustody">
         <Show when={identity().holder} fallback={
           <Row clickable={() => enterRecoveryWords(props.session.action, () => { void run({action: 'inspect'}); })}>

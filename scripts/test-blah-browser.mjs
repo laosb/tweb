@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {blahDiemRuntimeURL} from './blah-config.mjs';
 import {localDiemRuntime, routeDiemRuntime} from '../tests/blah/localRuntime.mjs';
+import {cbor} from '../tests/blah/cbor.mjs';
 
 const diemRuntimeURL = blahDiemRuntimeURL(process.env.BLAH_DIEM_CDN_HOST);
 const localRuntime = await localDiemRuntime(diemRuntimeURL);
@@ -193,6 +194,59 @@ try {
   assert.equal(resumedDevice, pendingDevice);
   assert.equal((await page.evaluate(() => fixture.identityAction(1, {action: 'inspect'}))).identity.id, created.identity.id);
   console.log('PASS non-extractable P-256 custody, recovery-word enrollment with a fresh device, holder downgrade/upgrade, chat isolation, renewal, cross-origin QR with/without seed transfer and installed-custody proof continuation after failure/reload.');
+  // A Diem v4 user profile (seed 0x11 x 32, account 1000000) signed by the runtime before v5.
+  const legacyProfile = 'pQBsRGllbS9wcm9maWxlAQQCWDSlAGhEaWVtL2tleQEDAgEDAQRYIAebSnWkKRxU419/qnXjJxrqywEA44TvAfUUOAP811hsA4FY' +
+    'v6IAWHinAGtEaWVtL2RldmljZQEDAlggKC7Gdld8SFGWmjo6L0gln9zCMGRxc9AY20PuHKVMuPkDAgRYNKUAaERpZW0va2V5AQMC' +
+    'AgMBBFggIEBA42TBDyvsnB/lAKHNTCR8idZQoB7X6CyrqGeHfCEFGmVT8QAGGu5rKAABWEDeDCKZdvL2RGLxMa/GaQgxQjTShVYI' +
+    'd4wGZPk4x7Bu1GsCzVMR/MIZBiKuzBPKLXxG+cpDkBlqtWFZKc//T4MKBFkBIqIAWNusAHREaWVtL3Byb2ZpbGUtY29udGVudAEE' +
+    'AlggKC7Gdld8SFGWmjo6L0gln9zCMGRxc9AY20PuHKVMuPkDAgRYIMWk4GWoUiXtR5L8npKPvaj1t634bYTheHtPtW7/4K2mBQMG' +
+    'WCDx97jKJqOUmJorL0E2nHZrhFrJUNW4IAvFasb6yeOV6AcaZVPxAAga7msoAAmBcWFsaWNlLm9uZS5leGFtcGxlEAERpABYIJYx' +
+    'H4qQ7KhPeVKPM6mSF3ZZrSoKU83lSdlTxyZpG/nvAQECGu5rKAADGgAPQkABWEBaqtDmqqBTV9hkUq+wegH13B8tGb45R5KzRcBi' +
+    'OWIX7aoGWgD2GI3NbEY0EEE8js3THICnNb+UOMndi+X+kS4P';
+  // Slot 2's home (browser-entry.ts) serves the v5 fields converted from that profile, as a Teleblah DC does.
+  const upgradeContext = Buffer.from([0xa2, ...cbor(9), ...cbor(['alice.one.example']), ...cbor('com.blahim'),
+    ...cbor({0: 1, 1: {0: new Uint8Array(32).fill(0xcd), 1: 1, 2: 4_000_000_000, 3: 1_000_000}})]);
+  const upgradeRequests = [];
+  await page.route('https://other.example.org/.well-known/blah/upgrade/*', (route) => {
+    upgradeRequests.push(new URL(route.request().url()).pathname.split('/').pop());
+    return route.fulfill({contentType: 'application/cbor', body: upgradeContext});
+  });
+  await page.route('https://alice.one.example/.well-known/blah/profile.cbor', (route) => route.fulfill({
+    contentType: 'application/cbor', body: Buffer.from(legacyProfile, 'base64')}));
+  const legacy = await page.evaluate(async(legacyProfile) => {
+    const client = await fixture.diemClient();
+    const phrase = client.seeds.words(new Uint8Array(32).fill(0x11)).join(' ');
+    const key = fixture.custodyKey(2);
+    const facts = async() => {
+      const {identity} = await fixture.identityAction(2, {action: 'inspect'});
+      const verified = await client.verifyProfile(identity.profile, Math.floor(Date.now() / 1000), {verify: fixture.verifySignature});
+      return {id: identity.id, holder: identity.holder, devices: identity.devices.map((device) => device.id),
+        account: verified.home?.account, revision: verified.revision};
+    };
+    const legacyCustody = async() => fixture.storeEntries([[key, {...await fixture.stored(key), profile: legacyProfile}]]);
+    // Sign in with the words at a domain that still serves the old profile: a fresh device re-signs the DC's fields.
+    await fixture.identityAction(2, {action: 'restore', domain: 'alice.one.example', phrase});
+    const restored = await facts();
+    // Saved custody from before v5: the holder re-signs it with the same device on its next use.
+    await legacyCustody();
+    const upgraded = await facts();
+    await fixture.identityAction(2, {action: 'renew'});
+    // A non-holder sees the identity and upgrades once its words are entered.
+    await fixture.identityAction(2, {action: 'removeWords'});
+    await legacyCustody();
+    const shown = (await fixture.identityAction(2, {action: 'inspect'})).identity;
+    await fixture.identityAction(2, {action: 'enterWords', phrase});
+    return {restored, upgraded, nonHolder: {id: shown.id, holder: shown.holder, upgradeRequired: shown.upgradeRequired},
+      entered: await facts()};
+  }, legacyProfile);
+  assert.equal(legacy.restored.account, '1000000');
+  assert.equal(legacy.restored.devices.length, 1);
+  assert.deepEqual(legacy.upgraded, legacy.restored);
+  assert.deepEqual(legacy.nonHolder, {id: legacy.restored.id, holder: false, upgradeRequired: true});
+  assert.deepEqual(legacy.entered.devices, legacy.restored.devices);
+  assert.equal(legacy.entered.holder, true);
+  assert.deepEqual(upgradeRequests, Array(3).fill(legacy.restored.id));
+  console.log('PASS Diem v4 custody and a v4 domain re-sign the home DC\'s upgrade fields with the real runtime: restore with a fresh device, holder and non-holder upgrade with the same device.');
 } finally {
   await browser?.close();
   await new Promise((resolve) => server.close(resolve));

@@ -1,4 +1,4 @@
-import {fetchProfile} from '@lib/blah/profile';
+import {fetchProfile, unreadableProfile} from '@lib/blah/profile';
 import type {BlahConfig} from '@config/blah';
 import type {DCDiscoveryResult} from '@blahdiem/diem';
 import {diemClient, verifySignature} from '@lib/blah/runtime';
@@ -47,7 +47,13 @@ export async function transportKey(pem: string): Promise<BlahConfig['dcs'][numbe
 }
 
 export async function profileConfig(domain: string, profile: Uint8Array) {
-  const version = await (await diemClient()).verifyDCProfile(domain, profile, Math.floor(Date.now() / 1000), {verify: verifySignature});
+  let version: DCDiscoveryResult;
+  try {
+    version = await (await diemClient()).verifyDCProfile(domain, profile, Math.floor(Date.now() / 1000), {verify: verifySignature});
+  } catch(error) {
+    if(!unreadableProfile(error)) throw error;
+    throw new Error('This DC\'s profile is in an older format that this app no longer reads. Its operator needs to sign it again.');
+  }
   const endpoint = version.endpoints.find((endpoint) => endpoint.transport === 'webSocket' && endpoint.tls);
   if(!endpoint) throw new Error('This DC needs a TLS WebSocket endpoint in its public profile.');
   const host = endpoint.host.includes(':') ? `[${endpoint.host}]` : endpoint.host;
@@ -62,15 +68,16 @@ export async function profileConfig(domain: string, profile: Uint8Array) {
   return {config, version};
 }
 
-export function checkDCUpdate(previous: SavedDC, domain: string, next: DCDiscoveryResult) {
+/** `upgraded`: the saved profile predates Diem v5, so the DC's re-signed one restarts its version once. */
+export function checkDCUpdate(previous: SavedDC, domain: string, next: DCDiscoveryResult, upgraded = false) {
   if(!previous) return;
   const before = previous.version;
   if(previous.domain !== domain || before.id !== next.id || before.namespaceGeneration !== next.namespaceGeneration) {
     throw new Error('This account slot is bound to another DC identity or database. Use another account slot.');
   }
-  if(BigInt(next.generation) < BigInt(before.generation) ||
+  if(!upgraded && (BigInt(next.generation) < BigInt(before.generation) ||
     (next.generation === before.generation && (BigInt(next.revision) < BigInt(before.revision) ||
-      (next.revision === before.revision && next.digest !== before.digest)))) {
+      (next.revision === before.revision && next.digest !== before.digest))))) {
     throw new Error('The DC returned an older or conflicting profile.');
   }
 }
@@ -102,10 +109,25 @@ async function acceptDC(domain: string, profile: Uint8Array, slot: number): Prom
   // Cache admission is independent of network success and runs before accepting transport pins.
   await bindHomeStorage(config.home, slot);
   await exclusively(async() => {
-    checkDCUpdate(await stored<SavedDC>(storageKey(slot)), domain, version);
+    const previous = await stored<SavedDC>(storageKey(slot));
+    try {
+      checkDCUpdate(previous, domain, version);
+    } catch(error) {
+      if(!await unreadableSavedDC(previous)) throw error;
+      checkDCUpdate(previous, domain, version, true);
+    }
     await stored<SavedDC>(storageKey(slot), {domain, profile: encode(profile), version});
   });
   return config;
+}
+
+async function unreadableSavedDC(saved: SavedDC) {
+  try {
+    await (await diemClient()).verifyDCProfile(saved.domain, decode(saved.profile), Math.floor(Date.now() / 1000), {verify: verifySignature});
+    return false;
+  } catch(error) {
+    return unreadableProfile(error);
+  }
 }
 
 export async function restoreDC(slot = 1): Promise<BlahConfig> {

@@ -66,16 +66,6 @@ export interface DCSetupResult {
     expiresAt: number;
     devices: DeviceInfo[];
 }
-export interface DeviceLinkInspection {
-    device: number[];
-    label: string;
-    verifies: number[];
-}
-export interface DeviceLinkBeginning {
-    request: number[];
-    parameter: string;
-    session: string;
-}
 export interface DeviceLinkOpening {
     profile: number[];
     domain: string;
@@ -90,44 +80,6 @@ export interface DeviceLinkApproval {
     seed: number[] | null;
     metadata: number[] | null;
     now: number;
-}
-export interface HostingWorkInfo {
-    algorithm: string;
-    baseBits: number;
-    bitsPerShorterCharacter: number;
-    referenceLength: number;
-}
-export interface HostingNamesInfo {
-    labelPattern: string;
-    maxClaimsPerIdentity: number;
-    maxUpdatesPerIdentityPerHour: number;
-    claimGraceAfterExpiry: number;
-    proofOfWork: HostingWorkInfo;
-}
-export interface HostingPolicyInfo {
-    domain: string;
-    apex: boolean;
-    names: HostingNamesInfo | null;
-}
-export interface HostingPuzzleInfo {
-    label: string;
-    input: number[];
-    requiredBits: number;
-}
-export interface HostingNameInfo {
-    label: string;
-    status: string;
-    requiredBits: number | null;
-    puzzle: HostingPuzzleInfo | null;
-}
-export interface HostingProofInfo {
-    label: string;
-    nonce: number[];
-}
-export interface HostingPublishedInfo {
-    identity: string;
-    revision: string;
-    domains: string[];
 }
 /**
  * Public profile facts. Decimal strings preserve all wire integers exactly.
@@ -225,6 +177,7 @@ export interface IdentityRequest {
     challengeKind: string | null;
     approvedChallenge: number[] | null;
     domains: string[] | null;
+    fields: number[] | null;
 }
 export interface DeviceInfo {
     id: string;
@@ -244,6 +197,54 @@ export interface IdentityResult {
     expiresAt: number;
     devices: DeviceInfo[];
 }
+export interface DeviceLinkInspection {
+    device: number[];
+    label: string;
+    verifies: number[];
+}
+export interface DeviceLinkBeginning {
+    request: number[];
+    parameter: string;
+    session: string;
+}
+export interface HostingWorkInfo {
+    algorithm: string;
+    baseBits: number;
+    bitsPerShorterCharacter: number;
+    referenceLength: number;
+}
+export interface HostingNamesInfo {
+    labelPattern: string;
+    maxClaimsPerIdentity: number;
+    maxUpdatesPerIdentityPerHour: number;
+    claimGraceAfterExpiry: number;
+    proofOfWork: HostingWorkInfo;
+}
+export interface HostingPolicyInfo {
+    domain: string;
+    apex: boolean;
+    names: HostingNamesInfo | null;
+}
+export interface HostingPuzzleInfo {
+    label: string;
+    input: number[];
+    requiredBits: number;
+}
+export interface HostingNameInfo {
+    label: string;
+    status: string;
+    requiredBits: number | null;
+    puzzle: HostingPuzzleInfo | null;
+}
+export interface HostingProofInfo {
+    label: string;
+    nonce: number[];
+}
+export interface HostingPublishedInfo {
+    identity: string;
+    revision: string;
+    domains: string[];
+}
 export type Exports = {
     /**
      * Decodes a DC challenge for the caller to compare with its session or display for consent.
@@ -257,15 +258,15 @@ export type Exports = {
      * Creates or renews a DC profile entirely in the operator's browser.
      */
     dcSetup(input: DCSetupRequest, crypto: any): Promise<DCSetupResult>;
-    inspectDeviceLink(parameter: string, request: number[]): DeviceLinkInspection;
-    destroyDeviceLink(session: string): void;
-    beginDeviceLink(label: string, crypto: any): Promise<DeviceLinkBeginning>;
+    /**
+     * Ends `session` and opens its response as a Blah user homed at `expectedDC`. Blah's
+     * checks run before a transferred seed is opened.
+     */
     openDeviceLink(session: string, response: number[], expectedDC: number[], now: number): Promise<DeviceLinkOpening>;
+    /**
+     * Seals a grant of a Blah user profile, with `metadata` only alongside a seed.
+     */
     respondToDeviceLink(input: DeviceLinkApproval, crypto: any): Promise<number[]>;
-    hostingPolicy(domain: string, callbacks: any): Promise<HostingPolicyInfo>;
-    hostingPlan(domain: string, labels: string[], identity: number[], callbacks: any): Promise<HostingNameInfo[]>;
-    hostingPublish(domain: string, encoding: number[], via: string | null, apex: boolean, proofs: HostingProofInfo[], solve: boolean, callbacks: any): Promise<HostingPublishedInfo>;
-    hostingProfile(domain: string, label: string | null, apex: boolean, callbacks: any): Promise<number[] | null>;
     /**
      * Derives an application's wire pair from its 32-byte identity ID. The caller decides
      * whether that identity is a verified application; see `verifyProfile`.
@@ -276,6 +277,16 @@ export type Exports = {
      */
     verifyProfile(encoding: number[], now: number, crypto: any): Promise<ProfileInfo>;
     identityOperation(input: IdentityRequest, crypto: any): Promise<IdentityResult>;
+    /**
+     * Checks the QR digest before decoding the public request.
+     */
+    inspectDeviceLink(parameter: string, request: number[]): DeviceLinkInspection;
+    destroyDeviceLink(session: string): void;
+    beginDeviceLink(label: string, crypto: any): Promise<DeviceLinkBeginning>;
+    hostingPolicy(domain: string, callbacks: any): Promise<HostingPolicyInfo>;
+    hostingPlan(domain: string, labels: string[], identity: number[], callbacks: any): Promise<HostingNameInfo[]>;
+    hostingPublish(domain: string, encoding: number[], via: string | null, apex: boolean, proofs: HostingProofInfo[], solve: boolean, callbacks: any): Promise<HostingPublishedInfo>;
+    hostingProfile(domain: string, label: string | null, apex: boolean, callbacks: any): Promise<number[] | null>;
 }
 export type Imports = {
 }

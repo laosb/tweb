@@ -123,6 +123,18 @@ it('keeps the saved profile on reload while the DC is unreachable, but checks a 
   expect(state.storage.get('dc-profile:1')).toEqual(saved);
 });
 
+it('explains a DC profile that predates Diem v5, and accepts its re-signed profile once over a saved one', async() => {
+  state.verify.mockRejectedValueOnce(new Error('invalidEncoding'));
+  await expect(connectDC(saved.domain)).rejects.toThrow('older format');
+  state.storage.set('dc-profile:1', saved);
+  const resigned = {...version, generation: '1', revision: '1', digest: 'ef'.repeat(32)};
+  state.verify.mockResolvedValueOnce({...resigned, id: 'ef'.repeat(32)}).mockRejectedValueOnce(new Error('invalidEncoding'));
+  await expect(connectDC(saved.domain)).rejects.toThrow('another DC');
+  state.verify.mockResolvedValueOnce(resigned).mockRejectedValueOnce(new Error('invalidEncoding'));
+  await connectDC(saved.domain);
+  expect(state.storage.get('dc-profile:1').version).toEqual(resigned);
+});
+
 it('keeps independent home pins and version floors for accounts sharing an origin', async() => {
   const first = await connectDC(saved.domain, 1);
   const other = {...version, id: 'ef'.repeat(32), revision: '1', digest: '12'.repeat(32),
