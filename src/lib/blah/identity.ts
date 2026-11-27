@@ -1,7 +1,7 @@
-import type {DeviceLinkApproval, DeviceLinkOpened, HostingPlanName} from '@blahdiem/diem';
+import type {DeviceLinkApproval, DeviceLinkOpened, HostingPlanName, ProfileInfo} from '@blahdiem/diem';
 import {diemClient, verifySignature} from '@lib/blah/runtime';
 import bytesFromHex from '@helpers/bytes/bytesFromHex';
-import {fetchProfile, profileDomain} from '@lib/blah/profile';
+import {fetchProfile, fetchUpgradeContext, profileDomain, unreadableProfile} from '@lib/blah/profile';
 import {renewalDue, renewalPolicy, RenewalPolicy} from '@lib/blah/renewal';
 import {ensureBlahConfig, getBlahConfig} from '@config/blah';
 import {bindHomeStorage} from '@lib/blah/homeStorage';
@@ -16,7 +16,9 @@ export type IdentityMetadata = {kind: IdentityKind, chatId?: ChatId, title?: str
 /** A user identity's hosting from its verified profile, and the DC of the account slot viewing it. */
 export type IdentityHosting = {dc: string, domain?: string, account?: string, epoch: string, current: boolean,
   slot: {dc: string, domain: string}};
-export type IdentityView = Omit<IdentityInfo, 'proof'> & Partial<IdentityMetadata> & {domain: string, renewal: RenewalPolicy,
+/** `upgradeRequired`: a non-holder's saved profile predates Diem v5 and only its words can upgrade it. */
+type CurrentInfo = IdentityInfo & {upgradeRequired?: boolean};
+export type IdentityView = Omit<CurrentInfo, 'proof'> & Partial<IdentityMetadata> & {domain: string, renewal: RenewalPolicy,
   publicationPending: boolean, holder: boolean, hosting?: IdentityHosting, hostedNames?: HostedNames, hostingAvailable?: boolean};
 export type IdentityRequest = {
   action: 'suggestDomain' | 'list' | 'create' | 'restore' | 'inspect' | 'renew' | 'renewal' | 'publication' |
@@ -58,16 +60,16 @@ async function hosting(info: IdentityInfo, slot: number): Promise<IdentityHostin
     slot: {dc: current.identity, domain: current.domain}};
 }
 
-async function view(secret: IdentitySecret, info: IdentityInfo, kind: IdentityKind, slot: number): Promise<IdentityView> {
+async function view(secret: IdentitySecret, info: CurrentInfo, kind: IdentityKind, slot: number): Promise<IdentityView> {
   const {proof: _, ...publicInfo} = info;
   return {...publicInfo, kind, holder: !!secret.seed, domain: secret.domain, renewal: renewalPolicy(secret.renewal), publicationPending: !!secret.publicationPending,
     hostedNames: await stored<HostedNames>('hosting:' + info.id),
     hostingAvailable: !!secret.identity && !!(await diemClient()).hosting,
-    ...(kind === 'user' ? {hosting: await hosting(info, slot)} : {})};
+    ...(kind === 'user' && !info.upgradeRequired ? {hosting: await hosting(info, slot)} : {})};
 }
 
-type IdentityOperation<T> = (secret: IdentitySecret, info: IdentityInfo,
-  save: (info: IdentityInfo, pending?: boolean, entries?: [string, unknown][]) => Promise<void>) => Promise<T>;
+type Save = (info: IdentityInfo, pending?: boolean, entries?: [string, unknown][]) => Promise<void>;
+type IdentityOperation<T> = (secret: IdentitySecret, info: CurrentInfo, save: Save) => Promise<T>;
 
 /** The slot's signer: the user identity this account slot is (or will be) bound to, hosted at its DC. */
 export function withIdentity<T>(slot: number, action: IdentityOperation<T>, maintain = true): Promise<T> {
@@ -80,24 +82,34 @@ export function withResourceIdentity<T>(slot: number, id: string, action: Identi
 }
 
 // Caller holds the vault lock. Seeds exist in memory only for this operation.
-async function useIdentity<T>(slot: number, action: IdentityOperation<T>, maintain = true, id?: string, signer = false): Promise<T> {
+// `showUnreadable` lets a non-holder see a profile that predates Diem v5 (`upgradeRequired`).
+async function useIdentity<T>(slot: number, action: IdentityOperation<T>, maintain = true, id?: string, signer = false,
+  showUnreadable = false): Promise<T> {
   const kind = id ? 'channel' : 'user';
   const secret = await openCustody(slot, id);
   try {
-    let info = await diem('inspect', secret, {}, slot, kind);
+    const save: Save = async(next, pending = true, entries = []) => {
+      secret.profile = encode(new Uint8Array(next.profile));
+      secret.publicationPending = pending;
+      secret.hosting = portableHosting(entries.find(([key]) => key === 'hosting:' + next.id)?.[1] as HostedNames ||
+        await stored<HostedNames>('hosting:' + next.id), next.domains);
+      await storeEntries([[custodyKey(slot, id), await sealCustody(secret, next.id)], ['domain:' + next.id, secret.domain], ...entries]);
+    };
+    let info: CurrentInfo;
+    try {
+      info = await diem('inspect', secret, {}, slot, kind);
+    } catch(error) {
+      if(!unreadableProfile(error)) throw error;
+      if(secret.seed) info = await upgradeProfile(slot, secret, kind, save);
+      else if(showUnreadable && !signer) info = unreadableInfo(secret);
+      else throw new Error('BLAH_PROFILE_UPGRADE_WORDS');
+    }
     if(id && info.id !== id) throw new Error('Identity custody mismatch.');
     if(signer) {
       if(!info.namespace) throw new Error('This identity is hosted on another DC. Change its home DC in Blah Identity to sign in here.');
       const binding = await stored<string>('slot:' + slot);
       if(binding && binding !== info.namespace) throw new Error('This account slot belongs to another identity.');
     }
-    const save = async(next: IdentityInfo, pending = true, entries: [string, unknown][] = []) => {
-      secret.profile = encode(new Uint8Array(next.profile));
-      secret.publicationPending = pending;
-      secret.hosting = portableHosting(entries.find(([key]) => key === 'hosting:' + info.id)?.[1] as HostedNames ||
-        await stored<HostedNames>('hosting:' + info.id), next.domains);
-      await storeEntries([[custodyKey(slot, id), await sealCustody(secret, next.id)], ['domain:' + next.id, secret.domain], ...entries]);
-    };
     if(maintain && secret.seed) {
       try {
         if(await retryHostedPublication(secret, info)) await save(info, false);
@@ -117,6 +129,35 @@ async function useIdentity<T>(slot: number, action: IdentityOperation<T>, mainta
     secret.seed?.fill(0);
     secret.identity = undefined;
   }
+}
+
+/**
+ * Re-signs saved custody whose profile predates Diem v5: the same identity and device sign the
+ * home DC's conversion of its stored profile, which accepts it in place of the old one once.
+ * Caller holds the vault lock; `secret` holds the seed.
+ */
+async function upgradeProfile(slot: number, secret: IdentitySecret, kind: IdentityKind, save: Save) {
+  let fields: Uint8Array;
+  try { fields = await fetchUpgradeContext(getBlahConfig(slot).home.domain, secret.id); } catch{}
+  // Not updated yet, unreachable, or the DC never held this identity's old profile.
+  if(!fields) throw new Error('BLAH_PROFILE_UPGRADE_UNAVAILABLE');
+  const info = await diem('create', secret, {fields}, slot, kind);
+  if(info.id !== secret.id) throw new Error('Identity custody mismatch.');
+  // Bytes kept for an unanswered PUT are in the old format, which no host takes any more.
+  const hosted = await stored<HostedNames>('hosting:' + info.id);
+  await save(info, true, hosted?.pending ? [['hosting:' + info.id, {...hosted, pending: undefined}]] : []);
+  try {
+    if(await publish(secret, info)) await save(info, false);
+  } catch{
+    // Publication is retried with the saved revision, as after any signing.
+  }
+  return info;
+}
+
+/** What a non-holder can show of a profile that predates Diem v5: its words must upgrade it. */
+function unreadableInfo(secret: IdentitySecret): CurrentInfo {
+  return {id: secret.id, namespace: '', domains: [secret.domain], profile: Array.from(decode(secret.profile)), proof: [],
+    account: '', notBefore: 0, expiresAt: 0, devices: [], upgradeRequired: true};
 }
 
 function scheduleRenewal(slot: number, id?: string) {
@@ -210,8 +251,11 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
     return {ids: identities.map((entry) => entry.id), identities};
   }
   const kind = request.kind || (request.id && (await stored<IdentityMetadata>('metadata:' + request.id))?.kind) || 'user';
-  const use = <T>(action: IdentityOperation<T>, maintain = true) => kind === 'channel' ?
-    withResourceIdentity(slot, request.id, action, maintain) : exclusively(() => useIdentity(slot, action, maintain));
+  const showUnreadable = ['inspect', 'enterWords', 'publication'].includes(request.action);
+  const use = <T>(action: IdentityOperation<T>, maintain = true) => {
+    if(kind === 'channel' && !request.id) throw new Error('Select a chat identity.');
+    return exclusively(() => useIdentity(slot, action, maintain, kind === 'channel' ? request.id : undefined, false, showUnreadable));
+  };
   if(request.action === 'hostingPlan') {
     return {hostingPlan: await planHostedName(request.hosted.domain, request.hosted.label, request.id || '0'.repeat(64))};
   }
@@ -225,7 +269,13 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
     const profile = request.action === 'restore' && await fetchProfile(domain);
     if(request.action === 'restore' && !profile) throw new Error('No profile is published at this domain.');
     const runtime = await diemClient();
-    const verified = profile && await runtime.verifyProfile(profile, Math.floor(Date.now() / 1000), {verify: verifySignature});
+    let verified: ProfileInfo;
+    try {
+      if(profile) verified = await runtime.verifyProfile(profile, Math.floor(Date.now() / 1000), {verify: verifySignature});
+    } catch(error) {
+      // A profile that predates Diem v5: the words re-sign the home DC's conversion of it.
+      if(!unreadableProfile(error)) throw error;
+    }
     const hostingDomain = verified ? profileDomain(verified.domains[0]) : domain;
     let restoredHosting: HostedNames;
     const parentDomain = hostingDomain.split('.').slice(1).join('.');
@@ -258,13 +308,19 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
         const identity = await client.seeds.identity(seed);
         if(kind === 'channel' && await stored(custodyKey(slot, identity.id))) throw new Error('This chat identity is already held in this browser.');
         if(verified && verified.id !== identity.id) throw new Error('The recovery words do not match this domain.');
+        let fields: Uint8Array;
+        if(profile && !verified) {
+          try { fields = await fetchUpgradeContext(getBlahConfig(slot).home.domain, identity.id); }
+          catch{ throw new Error('BLAH_PROFILE_UPGRADE_UNAVAILABLE'); }
+          if(!fields) throw new Error('BLAH_PROFILE_UPGRADE_NOT_FOUND');
+        }
         if(request.hosted) {
           await hostingAPI();
           if(domain !== hostedDomain(profileDomain(request.hosted.domain), request.hosted.label)) throw {type: 'BlahHostingInvalid'};
         }
-        secret = {domain, profile: profile ? encode(profile) : '', seed, identity,
+        secret = {domain, profile: verified ? encode(profile) : '', seed, identity,
           device: await client.deviceKeys.generate(), renewal: renewalPolicy(request.renewal), publicationPending: true};
-        const info = await diem(profile ? 'enroll' : 'create', secret, {}, slot, kind);
+        const info = await diem(verified ? 'enroll' : 'create', secret, fields ? {fields} : {}, slot, kind);
         secret.profile = encode(new Uint8Array(info.profile));
         const claim: HostedNames = request.hosted ? {domain: profileDomain(request.hosted.domain), held: [], proofs: {}, unclaimed: request.hosted.label} : restoredHosting;
         secret.hosting = portableHosting(claim, info.domains);
@@ -300,7 +356,8 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
         secret.seed = seed;
         secret.identity = derived;
         await save(current, !!secret.publicationPending);
-        return {identity: await view(secret, current, kind, slot)};
+        const info = current.upgradeRequired ? await upgradeProfile(slot, secret, kind, save) : current;
+        return {identity: await view(secret, info, kind, slot)};
       } finally { seed.fill(0); }
     }
     if(request.action === 'removeWords') {
@@ -495,7 +552,14 @@ async function latestPublishedProfile(slot: number, secret: IdentitySecret, info
   const bytes = await fetchProfile(secret.domain);
   if(!bytes) return info;
   const client = await diemClient();
-  const published = await client.verifyProfile(bytes, Math.floor(Date.now() / 1000), {verify: verifySignature});
+  let published: ProfileInfo;
+  try {
+    published = await client.verifyProfile(bytes, Math.floor(Date.now() / 1000), {verify: verifySignature});
+  } catch(error) {
+    // A profile that predates Diem v5 is never newer than custody's own.
+    if(unreadableProfile(error)) return info;
+    throw error;
+  }
   const local = await client.verifyProfile(new Uint8Array(info.profile), Math.floor(Date.now() / 1000), {verify: verifySignature});
   if(published.id !== info.id) throw new Error('The published identity changed.');
   if(BigInt(published.generation) > BigInt(local.generation) ||

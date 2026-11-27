@@ -1,7 +1,10 @@
+import type {LangPackKey} from '@lib/langPack';
+
 const maximumProfileBytes = 100_000;
 
-export async function fetchProfile(domain: string): Promise<Uint8Array> {
-  const response = await fetch(`https://${domain}/.well-known/blah/profile.cbor`, {
+/** GETs public CBOR without credentials, redirects or caching; undefined on 404. */
+async function fetchCBOR(url: string): Promise<Uint8Array> {
+  const response = await fetch(url, {
     credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer',
     headers: {Accept: 'application/cbor'}, signal: AbortSignal.timeout(15_000)
   });
@@ -33,6 +36,30 @@ export async function fetchProfile(domain: string): Promise<Uint8Array> {
   }
 }
 
+export function fetchProfile(domain: string): Promise<Uint8Array> {
+  return fetchCBOR(`https://${domain}/.well-known/blah/profile.cbor`);
+}
+
+/** The home DC's v5 profile fields for an identity whose stored profile predates Diem v5;
+ * undefined when the DC holds no such profile. */
+export function fetchUpgradeContext(dcDomain: string, id: string): Promise<Uint8Array> {
+  return fetchCBOR(`https://${dcDomain}/.well-known/blah/upgrade/${id}`);
+}
+
+/** The runtime cannot decode the bytes: a profile signed before Diem v5, which it no longer reads. */
+export function unreadableProfile(error: unknown) {
+  return (error as Error)?.message === 'invalidEncoding';
+}
+
+const upgradeErrors: Record<string, LangPackKey> = {
+  BLAH_PROFILE_UPGRADE_UNAVAILABLE: 'BlahProfileUpgradeUnavailable',
+  BLAH_PROFILE_UPGRADE_NOT_FOUND: 'BlahProfileUpgradeNotFound',
+  BLAH_PROFILE_UPGRADE_WORDS: 'BlahProfileUpgradeWords'
+};
+/** The explanation of a failed profile-format upgrade, for screens that show identity errors. */
+export function upgradeErrorKey(error: unknown): LangPackKey | undefined {
+  return upgradeErrors[(error as Error)?.message];
+}
 
 export function profileDomain(value?: string) {
   const domain = value?.trim().toLowerCase();
@@ -41,4 +68,3 @@ export function profileDomain(value?: string) {
   }
   return domain;
 }
-

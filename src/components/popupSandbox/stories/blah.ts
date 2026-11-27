@@ -16,7 +16,7 @@ function fixtureAction(initial = identityFixture()): IdentityActions {
     if(request.action === 'attempt') return {};
     if(request.action === 'generateWords' || request.action === 'words') return {words};
     if(request.action === 'domains') identity = {...identity, domains: request.domains};
-    if(request.action === 'enterWords') identity = {...identity, holder: true};
+    if(request.action === 'enterWords') identity = {...identity, holder: true, upgradeRequired: undefined};
     if(request.action === 'removeWords') identity = {...identity, holder: false};
     if(request.action === 'home') {
       const {slot} = identity.hosting;
@@ -41,13 +41,15 @@ function fixtureAction(initial = identityFixture()): IdentityActions {
   };
 }
 
-defineStories('Blah', (['holder', 'non-holder', 'hosted'] as const).map((mode) => ({
+defineStories('Blah', (['holder', 'non-holder', 'hosted', 'upgrade'] as const).map((mode) => ({
   id: mode === 'holder' ? 'blah/identity-details' : `blah/identity-${mode}`,
   fixtureOnly: true,
   title: `Blah Identity: ${mode}`,
   open: async() => {
     const {default: showIdentityDetails} = await import('@lib/blah/IdentityDetails');
-    const identity = {...identityFixture(), holder: mode !== 'non-holder', hostingAvailable: mode === 'hosted'};
+    const identity = {...identityFixture(), holder: mode === 'holder' || mode === 'hosted', hostingAvailable: mode === 'hosted',
+      // A non-holder's profile from before Diem v5, which its recovery words upgrade.
+      ...(mode === 'upgrade' ? {upgradeRequired: true, hosting: undefined, expiresAt: 0} : {})};
     showIdentityDetails({summary: identity, identity, action: fixtureAction(identity), onIdentity: () => {}});
   }
 })));
