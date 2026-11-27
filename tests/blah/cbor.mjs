@@ -15,6 +15,12 @@ export function cbor(value) {
   if(typeof value === 'string') { const bytes = [...new TextEncoder().encode(value)]; return [...head(3, bytes.length), ...bytes]; }
   if(value instanceof Uint8Array) return [...head(2, value.length), ...value];
   if(Array.isArray(value)) return [...head(4, value.length), ...value.flatMap(cbor)];
-  const entries = Object.entries(value).sort(([a], [b]) => Number(a) - Number(b));
-  return [...head(5, entries.length), ...entries.flatMap(([key, field]) => [...cbor(BigInt(key)), ...cbor(field)])];
+  // Integer keys are Diem's; an application's fields sit under its rDNS text key. Canonical
+  // order compares the encoded keys bytewise.
+  const entries = Object.entries(value).map(([key, field]) => [cbor(/^\d+$/.test(key) ? BigInt(key) : key), field])
+    .sort(([a], [b]) => {
+      for(let i = 0; i < Math.min(a.length, b.length); ++i) if(a[i] !== b[i]) return a[i] - b[i];
+      return a.length - b.length;
+    });
+  return [...head(5, entries.length), ...entries.flatMap(([key, field]) => [...key, ...cbor(field)])];
 }
