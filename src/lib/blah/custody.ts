@@ -1,7 +1,7 @@
 import {stored, storeEntries} from '@lib/blah/vault';
 import type {IdentitySecret} from '@lib/blah/wasm';
 
-type Custody = Omit<IdentitySecret, 'identity' | 'seed'> & {
+type Custody = Omit<IdentitySecret, 'identity' | 'seed' | 'id'> & {
   id: string,
   wrappingKey?: CryptoKey,
   encryptedSeed?: Uint8Array,
@@ -28,9 +28,9 @@ export async function sealCustody(secret: IdentitySecret, id: string): Promise<C
 export async function openCustody(slot: number, id?: string): Promise<IdentitySecret> {
   const record = await stored<Custody>(custodyKey(slot, id));
   if(!record) throw new Error('BLAH_IDENTITY_REQUIRED');
-  const {wrappingKey, encryptedSeed, iv, id: identityId, ...secret} = record;
+  const {wrappingKey, encryptedSeed, iv, ...secret} = record;
   const seed = encryptedSeed ? new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: new Uint8Array(iv),
-    additionalData: new TextEncoder().encode(identityId)}, wrappingKey, new Uint8Array(encryptedSeed))) : undefined;
+    additionalData: new TextEncoder().encode(secret.id)}, wrappingKey, new Uint8Array(encryptedSeed))) : undefined;
   return {...secret, seed};
 }
 
