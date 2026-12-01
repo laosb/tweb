@@ -43,6 +43,8 @@ const stubs = {
     setInnerPeer: () => step('open'), chat: {bubbles: {scrollable: {container: document.querySelector('#history')}}}
   });`,
   '@/widget/theme': 'export const applyWidgetTheme = () => {};',
+  // Its dynamic import reaches the whole deferred client, which only Vite can bundle.
+  '@/widget/deferred/warm': 'export const warmDeferredScreens = () => {};',
   '@/pages/bootstrapIm': `import {step} from 'fixture-state'; export const bootstrapIm = async() => {
     await step('bootstrap'); document.querySelector('#page-chats').style.display = 'block';
   };`,
@@ -87,7 +89,8 @@ try {
       await page.evaluate(() => window.startupFixture.resolve());
       await page.clock.runFor(1);
       await expect(alert).toContainText('took too long');
-      if(stage === 'authorize-pending') assert.equal(await page.evaluate(() => window.startupFixture.counts.support), undefined);
+      // A restored session's support lookup overlaps the revalidation; its result waits for it.
+      if(stage === 'authorize-pending') assert.equal(await page.evaluate(() => window.startupFixture.counts.save), undefined);
       if(stage === 'bootstrap-pending') assert.equal(await page.evaluate(() => window.startupFixture.counts.open), undefined);
     } else if(stage.endsWith('-error')) {
       await expect(alert).toHaveText('Could not connect to support. Please try again.');
