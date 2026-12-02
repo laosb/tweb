@@ -144,6 +144,24 @@ try {
   assert.equal(channel.identity.kind, 'channel');
   assert.deepEqual(channel.users.ids, []);
   await page.evaluate(() => fixture.numberIdentity(1, '42'));
+  // A community identity signs the `community` kind, which the real runtime numbers only in its band.
+  const community = await page.evaluate(async() => {
+    const {words} = await fixture.identityAction(1, {action: 'generateWords'});
+    const {identity} = await fixture.identityAction(1, {action: 'create', kind: 'channel', profileKind: 'community',
+      domain: 'hub.example.org', phrase: words.join(' '), attempt: 'community'});
+    let outside = '';
+    try { await fixture.numberIdentity(1, '42', identity.id); } catch(error) { outside = error.message || String(error); }
+    await fixture.numberIdentity(1, '1002147483650', identity.id);
+    const {identity: numbered} = await fixture.identityAction(1, {action: 'inspect', id: identity.id});
+    const bytes = new Uint8Array(numbered.profile);
+    const verified = await (await fixture.diemClient()).verifyProfile(bytes, Math.floor(Date.now() / 1000), {verify: fixture.verifySignature});
+    const resource = await fixture.verifyResourceProfile(1, 'channel', '1002147483650', bytes);
+    return {outside, kind: verified.kind, account: verified.home.account, resource: resource?.kind, metadata: await fixture.stored('metadata:' + identity.id)};
+  });
+  assert.notEqual(community.outside, '');
+  assert.deepEqual({kind: community.kind, account: community.account, resource: community.resource, profileKind: community.metadata.profileKind},
+    {kind: 'community', account: '1002147483650', resource: 'community', profileKind: 'community'});
+  console.log('PASS community chat identity signed as `community` and numbered only in its band by the real runtime (' + community.outside + ').');
   for(const transfer of [false, true]) {
     const linked = await page.evaluate(async({transfer, home}) => {
       fixture.setBlahConfig(4, {discovery: true, home, defaultDcId: 1, dcs: [], expiresAt: '9999999999'});

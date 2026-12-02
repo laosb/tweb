@@ -11,6 +11,7 @@ import type {IdentityActions} from '@lib/blah/identity';
 import type {ChatIdentityChange, ChatIdentityRequest, ChatIdentityResponse, ChatIdentityResult} from '@lib/blah/chatIdentity';
 import focusWhenSettled from '@helpers/dom/focusWhenSettled';
 import {chatIdentityError} from '@lib/blah/chatIdentityError';
+import {changeProfileKind} from '@lib/blah/chatProfileKind';
 import styles from '@lib/blah/identity.module.scss';
 
 if(import.meta.hot) import.meta.hot.accept();
@@ -99,7 +100,8 @@ export default function showChatIdentitySetup(props: Props): Promise<ChatIdentit
         }
       };
       const generate = () => run(async() => {
-        const result = await props.action({action: 'prepare', domain: props.domain, phrase: words().join(' '), attempt: props.attempt});
+        const result = await props.action({action: 'prepare', domain: props.domain, phrase: words().join(' '), attempt: props.attempt,
+          profileKind: changeProfileKind(props.change)});
         accept(result);
         if(!closed) setWords(undefined);
       });
@@ -148,7 +150,7 @@ export default function showChatIdentitySetup(props: Props): Promise<ChatIdentit
             }}
             prepare={(host, label) => track((async() => {
               const result = await props.action({action: 'prepare', domain: label + '.' + host, phrase: words().join(' '),
-                attempt: props.attempt, hosted: {domain: host, label}});
+                attempt: props.attempt, hosted: {domain: host, label}, profileKind: changeProfileKind(props.change)});
               accept(result);
               if(!closed) setWords(undefined);
               return result.identity;
