@@ -63,7 +63,8 @@ export class AppProfileManager extends AppManager {
     const results = new Map<PeerId, PeerResourceProfile>();
     const users = peerIds.filter((peer) => peer.isUser());
     const channels = peerIds.filter((peer) => peer.isAnyChat() &&
-      this.appChatsManager.isChannel(peer.toChatId()) && !this.appChatsManager.isMonoforum(peer.toChatId()));
+      (this.appChatsManager.isChannel(peer.toChatId()) || this.appChatsManager.isCommunity(peer.toChatId())) &&
+      !this.appChatsManager.isMonoforum(peer.toChatId()));
     for(const peers of [users, channels]) {
       for(let offset = 0; offset < peers.length; offset += 100) {
         const chunk = peers.slice(offset, offset + 100);

@@ -4,6 +4,7 @@ import rootScope from '@lib/rootScope';
 import {getCurrentAccount} from '@lib/accounts/getCurrentAccount';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import {diemClient, verifySignature} from '@lib/blah/runtime';
+import {isChatProfileKind} from '@lib/blah/chatProfileKind';
 
 /** Bind signed facts to the requested resource in this slot's home namespace. */
 export async function verifyResourceProfile(
@@ -17,7 +18,9 @@ export async function verifyResourceProfile(
   if(!home) return;
   try {
     const profile = await (await diemClient()).verifyProfile(encoding, Math.floor(Date.now() / 1000), {verify: verifySignature});
-    if(kind === 'user' ? profile.kind !== 'user' && profile.kind !== 'bot' : profile.kind !== kind) return;
+    // A chat signs `channel` or `community` by its id's band; BlahDiem bounds each kind's account.
+    if(kind === 'user' ? profile.kind !== 'user' && profile.kind !== 'bot' :
+      kind === 'channel' ? !isChatProfileKind(profile.kind) : profile.kind !== kind) return;
     if(!profile.home || (profile.home.dc === home && profile.home.account !== id && !(allowUnnumbered && !profile.home.account))) return;
     // Foreign home account numbers belong to another namespace. The DC maps the peer ID.
     return {identityId: profile.id, domains: profile.domains, lapsed: profile.lapsed, kind: profile.kind};

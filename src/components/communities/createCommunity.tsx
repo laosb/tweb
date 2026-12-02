@@ -1,3 +1,5 @@
+import blah from '@config/blah';
+import useCrossServer from '@lib/blah/CrossServer';
 import {createSignal, createUniqueId, onCleanup} from 'solid-js';
 import {i18n} from '@lib/langPack';
 import AvatarEdit, {AvatarEditPayload} from '@components/avatarEdit';
@@ -28,6 +30,7 @@ import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 
 export default function CreateCommunity() {
   const [tab] = useSuperTab<typeof AppCreateCommunityTab>();
+  const crossServer = blah && useCrossServer();
   const {peerId} = tab.payload;
   const [title, setTitle] = createSignal('');
   const [mode, setMode] = createSignal<CommunityAddMode>('all');
@@ -72,11 +75,12 @@ export default function CreateCommunity() {
     try {
       if(!createdCommunityId) {
         const creatingState = getCurrentState();
-        const communityId = await tab.managers.appCommunitiesManager.createCommunity({
+        const options = {
           title: trimmedTitle,
           peerId,
           hidden: creatingState.visibility === 'hidden'
-        });
+        };
+        const communityId = await (crossServer?.enabled() ? crossServer.createCommunity(options) : tab.managers.appCommunitiesManager.createCommunity(options));
         if(!middleware()) {
           return;
         }
@@ -178,7 +182,7 @@ export default function CreateCommunity() {
       }
 
       console.error('create community error', error);
-      toastNew({langPackKey: 'Error.AnError'});
+      if((error as Error)?.message !== 'BLAH_CHAT_CANCELLED') toastNew({langPackKey: 'Error.AnError'});
     } finally {
       if(middleware()) {
         setSaving(false);
@@ -213,6 +217,7 @@ export default function CreateCommunity() {
             onRawInput={setTitle}
           />
         </div>
+        {crossServer?.row}
       </Section>
 
       <Section name="Community.WhoCanAddChats">

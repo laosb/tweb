@@ -23,6 +23,7 @@ import {chatIdentityAction, ChatIdentityChange} from '@lib/blah/chatIdentity';
 
 const chat = {_: 'channel', id: 25, title: 'News', pFlags: {creator: true}};
 const updates = {_: 'updates', chats: [chat], users: [], updates: []} as Updates.updates;
+const community = {_: 'community', id: 1_002_147_483_650, title: 'Hub', pFlags: {creator: true}};
 function managers() {
   return {
     apiManager: {invokeApi: vi.fn().mockResolvedValue(updates)},
@@ -147,4 +148,58 @@ it('prepares hosted channel custody without a bot or user creation path', async(
     hosted: {domain: 'id.example', label: 'news'}} as const;
   await chatIdentityAction(2, managers() as any, request);
   expect(mock.identity).toHaveBeenCalledWith(2, {...request, action: 'create', kind: 'channel'});
+});
+
+it('creates a community with the proof, signed as a community identity', async() => {
+  const manager = managers();
+  mock.store.set('metadata:resource', {kind: 'channel', profileKind: 'community'});
+  const created = {...updates, chats: [chat, community]};
+  manager.apiManager.invokeApi.mockResolvedValue(created);
+  const options = {title: 'Hub', hidden: true, peer: {_: 'inputPeerChannel', channel_id: 25, access_hash: '1'}} as const;
+  const result = await bind(manager, {action: 'createCommunity', options});
+  expect(manager.apiManager.invokeApi).toHaveBeenCalledExactlyOnceWith('communities.create', options,
+    {blahResourceIdentity: 'resource', ignoreErrors: true, rawError: true});
+  expect(manager.apiUpdatesManager.processUpdateMessage).toHaveBeenCalledWith(created);
+  expect(result.result).toEqual({chatId: community.id, missingInvitees: []});
+  expect(mock.store.get('metadata:resource')).toMatchObject({chatId: community.id, title: 'Hub'});
+});
+
+it.each([
+  ['a channel identity for a new community', {}, {action: 'createCommunity', options: {title: 'Hub', peer: {_: 'inputPeerEmpty'}}}],
+  ['a community identity for a new channel', {profileKind: 'community'}, {action: 'createChannel', options: {title: 'News', about: ''}}],
+  ['a channel identity for a community-band id', {}, {action: 'edit', chatId: community.id, title: 'Hub'}],
+  ['a community identity for a regular-band id', {profileKind: 'community'}, {action: 'edit', chatId: 25, title: 'News'}]
+] as const)('refuses %s before any RPC', async(_name, metadata, change) => {
+  const manager = managers();
+  mock.store.set('metadata:resource', {kind: 'channel', ...metadata});
+  await expect(bind(manager, change as ChatIdentityChange)).rejects.toThrow('another kind of chat');
+  expect(manager.apiManager.invokeApi).not.toHaveBeenCalled();
+});
+
+it('binds an existing community by a no-op edit only after confirming its community identity', async() => {
+  const manager = managers();
+  manager.appChatsManager.getChat = () => community as any;
+  mock.store.set('metadata:resource', {kind: 'channel', profileKind: 'community'});
+  manager.apiManager.invokeApi.mockRejectedValueOnce({type: 'CHAT_NOT_MODIFIED'}).mockResolvedValueOnce([{id: String(community.id), profile: [1]}] as any);
+  mock.verify.mockResolvedValue({kind: 'community', id: 'resource', home: {dc: 'home'}});
+  expect((await bind(manager, {action: 'edit', chatId: community.id, title: 'Hub'})).result.chatId).toBe(community.id);
+  expect(manager.apiManager.invokeApi).toHaveBeenNthCalledWith(1, 'channels.editTitle', expect.anything(), expect.objectContaining({blahResourceIdentity: 'resource'}));
+  // A `channel` profile at a community-band id is not this binding.
+  manager.apiManager.invokeApi.mockRejectedValueOnce({type: 'CHAT_NOT_MODIFIED'}).mockResolvedValueOnce([{id: String(community.id), profile: [1]}] as any);
+  mock.verify.mockResolvedValue({kind: 'channel', id: 'resource', home: {dc: 'home'}});
+  mock.store.set('metadata:resource', {kind: 'channel', profileKind: 'community'});
+  await expect(bind(manager, {action: 'edit', chatId: community.id, title: 'Hub'})).rejects.toMatchObject({type: 'CHAT_NOT_MODIFIED'});
+});
+
+it('refuses to bind a community the account did not create', async() => {
+  const manager = managers();
+  manager.appChatsManager.getChat = () => ({...community, pFlags: {}}) as any;
+  mock.store.set('metadata:resource', {kind: 'channel', profileKind: 'community'});
+  await expect(bind(manager, {action: 'edit', chatId: community.id, title: 'Hub'})).rejects.toThrow('CHAT_ADMIN_REQUIRED');
+});
+
+it('passes the proposed community kind through to custody creation', async() => {
+  const request = {action: 'prepare', domain: 'hub.example.org', phrase: 'recovery words', attempt: 'community', profileKind: 'community'} as const;
+  await chatIdentityAction(1, managers() as any, request);
+  expect(mock.identity).toHaveBeenCalledWith(1, {...request, action: 'create', kind: 'channel'});
 });

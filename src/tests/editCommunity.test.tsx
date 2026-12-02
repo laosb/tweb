@@ -30,6 +30,8 @@ const mocks = vi.hoisted(() => ({
   togglePeerLink: vi.fn()
 }));
 
+// Blah's cross-server row pulls in the popup graph; these tests cover the stock form.
+vi.mock('@lib/blah/CrossServer', () => ({default: (): undefined => undefined}));
 vi.mock('@components/avatarEdit', () => ({
   default: class {
     public container = document.createElement('div');
