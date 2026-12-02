@@ -190,7 +190,7 @@ a blocking request to chat opening.
 BlahDiem owns the cryptographic rules and the JavaScript/WASM implementation. Only matching
 type declarations live in `src/vendor/blahdiem/` (`diem.d.ts`, Diem's generic `diem-web.d.ts`
 and `bridge-js.d.ts`). The runtime loads lazily from the pinned CDN URL in
-`scripts/blah-config.mjs` (release `20261127-cef1`, Diem v5 profiles only); set
+`scripts/blah-config.mjs` (release `20261202-3544`, Diem v5 profiles only); set
 `BLAH_DIEM_CDN_HOST` to override its DNS host.
 Keep production pins unchanged until the new runtime release is published. Local integration
 fixtures accept `BLAH_DIEM_LOCAL_DIST=/path/to/BlahDiem/Web/dist` for unpublished assets.
