@@ -12,7 +12,7 @@ import {Readable} from 'node:stream';
 import assert from 'node:assert/strict';
 import {saveAndVerifyWords} from '../tests/blah/recoveryWords.mjs';
 import {checkDeviceLink} from '../tests/blah/deviceLink.mjs';
-import {inspectIdentity, sessionDevices, signInWords, checkSessionTermination, logoutAndCheck, checkChatIdentity} from '../tests/blah/identityIntegration.mjs';
+import {inspectIdentity, sessionDevices, signInWords, checkSessionTermination, logoutAndCheck, checkChatIdentity, checkCommunityIdentity, checkCreateChat} from '../tests/blah/identityIntegration.mjs';
 import {checkChatMenus} from '../tests/blah/chatMenus.mjs';
 import {loadEnv} from 'vite';
 import {blahDiemRuntimeURL} from './blah-config.mjs';
@@ -32,7 +32,7 @@ const proxy = require('http-proxy').createProxyServer({
   ws: true
 });
 const dir = await mkdtemp(process.env.TMPDIR ? process.env.TMPDIR + '/tweb-e2e-' : '/tmp/tweb-e2e-');
-const chatDomains = ['news.alice.example.org', 'updates.alice.example.org'];
+const chatDomains = ['news.alice.example.org', 'updates.alice.example.org', 'hub.alice.example.org', 'hub2.alice.example.org'];
 const profileDomains = ['dc.example.org', 'other.example.org', 'alice.example.org', 'bob.example.org', 'carol.example.org', ...chatDomains];
 async function publishProfile(domain, bytes) {
   assert(profileDomains.includes(domain) || /^[a-z0-9-]+\.id\.example$/.test(domain));
@@ -75,7 +75,7 @@ try {
     database: dir + '/hosting.sqlite', maxUpdatesPerIdentityPerHour: 100,
     proofOfWork: {baseBits: 8, bitsPerShorterCharacter: 0, referenceLength: 0}}));
   const startDC = (domain, port, web, peerPort) => {
-    const server = spawn(tele + '/.build/debug/BlahMTProtoServer', ['--port', String(port), '--web-port', String(web),
+    const server = spawn(process.env.BLAH_SERVER_BIN || tele + '/.build/debug/BlahMTProtoServer', ['--port', String(port), '--web-port', String(web),
       '--bidcom-listen-port', String(peerPort), '--data-dir', dir + '/' + domain,
       '--data-db', dir + '/' + domain + '-data.sqlite', '--auth-db', dir + '/' + domain + '-auth.sqlite',
       '--jobs-db', dir + '/' + domain + '-jobs.sqlite', '--federation-domain', domain,
@@ -325,6 +325,8 @@ try {
   await expect.poll(async() => (await inspectIdentity(next.page)).identity.devices.some((device) => device.id === retiredDevice)).toBe(false);
   console.log('PASS recovery-word sign-in, ordinary logout custody deletion, and background pruning of the retired device.');
   await checkChatIdentity({page, recovery: next.page, publishProfile});
+  await checkCommunityIdentity({page, publishProfile});
+  await checkCreateChat({page});
   await next.context.close();
   const operator = await signInWords({browser, origin, domain: 'dc.example.org', words: signedDC.words, http: testHttp});
   const operatorIdentity = (await inspectIdentity(operator.page)).identity;

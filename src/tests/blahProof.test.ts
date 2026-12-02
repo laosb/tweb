@@ -8,7 +8,8 @@ vi.mock('@lib/blah/identity', () => ({
   bindIdentity: mocks.bind,
   numberIdentity: mocks.number,
   withResourceIdentity: mocks.resource,
-  withIdentity: (_slot: number, action: (secret: object) => unknown) => action({})
+  withIdentity: (_slot: number, action: (secret: object) => unknown) => action({}),
+  identityDiemKind: async(id?: string) => id ? 'channel' : 'user'
 }));
 vi.mock('@lib/blah/wasm', () => ({diem: mocks.diem}));
 import {invokeBlah, provenCall} from '@lib/blah/invoke';

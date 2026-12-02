@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn()
 }));
 
+// Blah's cross-server row pulls in the popup graph; these tests cover the stock form.
+vi.mock('@lib/blah/CrossServer', () => ({default: (): undefined => undefined}));
 vi.mock('@lib/langPack', () => ({
   i18n: (key: string) => document.createTextNode(key)
 }));

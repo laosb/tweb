@@ -11,15 +11,16 @@ import {getCurrentAccount} from '@lib/accounts/getCurrentAccount';
 import {verifyResourceProfile} from '@lib/blah/resourceProfiles';
 import {profileDomain} from '@lib/blah/profile';
 import type {ChatIdentityChange} from '@lib/blah/chatIdentity';
+import {canBindChatIdentity} from '@lib/blah/chatProfileKind';
 import {HostedNameChoice} from '@lib/blah/HostedNameChooser';
 import showChatIdentitySetup, {chatIdentityError} from '@lib/blah/ChatIdentitySetup';
 import styles from '@lib/blah/identity.module.scss';
 
 /** Form-local state keeps the upstream hooks small and the cancelled attempt reusable. */
-export default function useCrossServer(chat?: Chat.chat | Chat.channel) {
+export default function useCrossServer(chat?: Chat.chat | Chat.channel | Chat.community | Chat.communityForbidden) {
   const managers = bindManagersToSession(rootScope.managers);
   const accountNumber = getCurrentAccount();
-  const eligible = !chat || (chat._ === 'channel' && chat.pFlags.creator && !chat.pFlags.monoforum);
+  const eligible = !chat || canBindChatIdentity(chat);
   const [visible, setVisible] = createSignal(!chat);
   const [enabled, setEnabled] = createSignal(false);
   const [boundDomain, setBoundDomain] = createSignal<string>();
@@ -56,9 +57,13 @@ export default function useCrossServer(chat?: Chat.chat | Chat.channel) {
     setError('');
     try {
       const checked = hosted() ? undefined : profileDomain(domain());
-      return await showChatIdentitySetup({domain: checked, hosted: hosted(), attempt, change,
+      const result = await showChatIdentitySetup({domain: checked, hosted: hosted(), attempt, change,
         action: (request) => managers.appAccountManager.blahChatIdentity(request),
         identityAction: (request) => managers.appAccountManager.blahIdentity(request)});
+      // A form that stays open (a community's) now shows the binding instead of offering another.
+      const {identity} = await managers.appAccountManager.blahIdentity({action: 'attempt', kind: 'channel', attempt}).catch((): {identity?: undefined} => ({}));
+      if(alive) setBoundDomain(identity?.domain || checked);
+      return result;
     } catch(error) {
       if(alive && (error as Error).message !== 'BLAH_CHAT_CANCELLED') setError(chatIdentityError(error));
       throw error;
@@ -81,6 +86,23 @@ export default function useCrossServer(chat?: Chat.chat | Chat.channel) {
     </div></Show>,
     createChannel: async(options: ChannelsCreateChannel) => (await execute({action: 'createChannel', options})).chatId,
     createChat: (title: string, userIds: UserId[]) => execute({action: 'createChat', title, userIds}),
+    createCommunity: async(options: {title: string, about?: string, peerId: PeerId, hidden?: boolean}) => {
+      const {chatId} = await execute({action: 'createCommunity', options: {title: options.title, about: options.about || undefined,
+        hidden: options.hidden || undefined, peer: await managers.appPeersManager.getInputPeerById(options.peerId)}});
+      // What appCommunitiesManager.createCommunity does after its own RPC: learn the joined list and the full community.
+      await managers.appCommunitiesManager.reloadCommunity(chatId.toChatId());
+      return chatId.toChatId();
+    },
+    /** Binds with an unchanged title; the form then saves its own edits as usual. */
+    bind: async(chatId: ChatId, title: string) => {
+      try {
+        await execute({action: 'edit', chatId, title});
+        return true;
+      } catch(error) {
+        if((error as Error).message === 'BLAH_CHAT_CANCELLED') return false;
+        throw error;
+      }
+    },
     save: async(change: Omit<Extract<ChatIdentityChange, {action: 'edit'}>, 'action' | 'photo'> & {uploadAvatar?: AvatarEditPayload},
       setSaving: (value: boolean) => void, close: () => void) => {
       setSaving(true);

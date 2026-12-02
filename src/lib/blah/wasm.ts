@@ -17,11 +17,13 @@ export type IdentitySecret = {
   hosting?: import('@lib/blah/hosting').PortableHosting
 };
 export type IdentityInfo = IdentityResult;
+/** The runtime's hosted profile kind: an account's `user`, or a chat's `channel`/`community`. */
+export type DiemKind = 'user' | import('@lib/blah/chatProfileKind').ChatProfileKind;
 
 let queue: Promise<unknown> = Promise.resolve();
 
 /** Serialize use of the Swift bridge; never let one account borrow another's signer. */
-export function diem(operation: string, secret: IdentitySecret, extra: Record<string, unknown> = {}, slot = 1, kind: 'user' | 'channel' = 'user'): Promise<IdentityInfo> {
+export function diem(operation: string, secret: IdentitySecret, extra: Record<string, unknown> = {}, slot = 1, kind: DiemKind = 'user'): Promise<IdentityInfo> {
   const run = queue.then(async() => {
     const blah = getBlahConfig(slot);
     if(!blah?.home) throw new Error('A decentralized Blah home bootstrap is required.');
