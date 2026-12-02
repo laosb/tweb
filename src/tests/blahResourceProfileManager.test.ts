@@ -11,8 +11,9 @@ function manager() {
     apiManager: {invokeApi},
     appUsersManager: {getUserInput: (id: number) => ({_: 'inputUser', user_id: id, access_hash: '123'})},
     appChatsManager: {
-      isChannel: (id: number) => id !== 5,
+      isChannel: (id: number) => id !== 5 && id !== 1_002_147_483_650,
       isMonoforum: (id: number) => id === 6,
+      isCommunity: (id: number) => id === 1_002_147_483_650,
       getChannelInput: (id: number) => ({_: 'inputChannel', channel_id: id, access_hash: '456'})
     }
   });
@@ -40,6 +41,15 @@ it('does not classify basic groups or monoforums as missing identities', async()
   const {manager: profileManager, invokeApi} = manager();
   expect(await profileManager.getBlahResourceProfiles([-5, -6])).toEqual([undefined, undefined]);
   expect(invokeApi).not.toHaveBeenCalled();
+});
+
+it('looks up a community, numbered in the band monoforums use, as a channel', async() => {
+  const {manager: profileManager, invokeApi} = manager();
+  const id = 1_002_147_483_650;
+  const profile = {_: 'blah.resourceProfile', id: String(id), profile: new Uint8Array([3])};
+  invokeApi.mockResolvedValueOnce([profile]);
+  expect(await profileManager.getBlahResourceProfiles([-id])).toEqual([{status: 'present', profile}]);
+  expect(invokeApi).toHaveBeenCalledExactlyOnceWith('blah.getChannelProfile', {id: [{_: 'inputChannel', channel_id: id, access_hash: '456'}]});
 });
 
 it('never converts an RPC error to an absent identity', async() => {

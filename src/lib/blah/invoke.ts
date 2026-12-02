@@ -3,7 +3,7 @@ import type MTPNetworker from '@lib/mtproto/networker';
 import Schema from '@lib/mtproto/schema';
 import {TLSerialization} from '@lib/mtproto/tl_utils';
 import type {InvokeApiOptions} from '@types';
-import {bindIdentity, chatIdentityForId, numberIdentity, completeEnrollment, pruneSessionDevices, withIdentity, withResourceIdentity} from '@lib/blah/identity';
+import {bindIdentity, chatIdentityForId, identityDiemKind, numberIdentity, completeEnrollment, pruneSessionDevices, withIdentity, withResourceIdentity} from '@lib/blah/identity';
 import {diem} from '@lib/blah/wasm';
 
 // Keep chat dispatch in the same static worker graph as its signer/custody. A lazy
@@ -51,6 +51,7 @@ export async function provenCall(slot: number, networker: MTPNetworker, method: 
   const use = resourceId ? <T>(action: Parameters<typeof withIdentity<T>>[1]) => withResourceIdentity(slot, resourceId, action, false) :
     <T>(action: Parameters<typeof withIdentity<T>>[1]) => withIdentity(slot, action);
   const domain = resourceId ? await use(async(secret) => secret.domain) : await bindIdentity(slot);
+  const kind = await identityDiemKind(resourceId);
   const challenge = await networker.wrapApiCall('blah.requestIdentityChallenge', {domain}, {ignoreErrors: true});
   // Sending the challenge first establishes/binds a PFS key on a cold networker.
   const binding = networker.getIdentityBinding();
@@ -60,7 +61,7 @@ export async function provenCall(slot: number, networker: MTPNetworker, method: 
   const proof = await use(async(secret) => {
     const result = await diem('prove', secret, {challengeKind: 'invocation',
       challenge: challenge.data, approvedChallenge: challenge.data, expiresAt: challenge.expires_at,
-      query: queryBytes, ...binding}, slot, resourceId ? 'channel' : 'user');
+      query: queryBytes, ...binding}, slot, kind);
     return new Uint8Array(result.proof);
   });
   const current = networker.getIdentityBinding();

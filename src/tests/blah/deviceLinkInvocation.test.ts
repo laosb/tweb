@@ -4,7 +4,7 @@ import {TLDeserialization, TLSerialization} from '@lib/mtproto/tl_utils';
 
 const mock = vi.hoisted(() => ({bind: vi.fn(), number: vi.fn(), use: vi.fn(), diem: vi.fn()}));
 vi.mock('@config/blah', () => ({getBlahConfig: () => ({home: {identity: '0a0b'}})}));
-vi.mock('@lib/blah/identity', () => ({bindIdentity: mock.bind, numberIdentity: mock.number, withIdentity: mock.use, completeEnrollment: vi.fn(), pruneSessionDevices: async(_slot: number, snapshot: () => Promise<unknown>) => { await snapshot(); }}));
+vi.mock('@lib/blah/identity', () => ({bindIdentity: mock.bind, numberIdentity: mock.number, withIdentity: mock.use, completeEnrollment: vi.fn(), identityDiemKind: async() => 'user', pruneSessionDevices: async(_slot: number, snapshot: () => Promise<unknown>) => { await snapshot(); }}));
 vi.mock('@lib/blah/wasm', () => ({diem: mock.diem}));
 vi.mock('@lib/blah/chatIdentity', () => ({chatIdentityAction: vi.fn()}));
 vi.mock('@appManagers/blahDeviceLink', () => ({deviceLinkAction: vi.fn()}));

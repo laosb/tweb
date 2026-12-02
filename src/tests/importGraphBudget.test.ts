@@ -6,7 +6,7 @@ import {measure, readBudget} from '../../scripts/import-graph.mjs';
 
 // Blah config/discovery, worker fallback and sandbox stories count towards reloadPage, including dynamic imports.
 // Seed custody and session management are shared with workers and cannot accept page HMR.
-const BLAH_RELOAD_PAGE_ALLOWANCE = 20;
+const BLAH_RELOAD_PAGE_ALLOWANCE = 21;
 
 describe('import graph budget', () => {
   it('stays within the budget', async() => {

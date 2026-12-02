@@ -1,8 +1,8 @@
 import {beforeEach, expect, it, vi} from 'vitest';
 import type MTPNetworker from '@lib/mtproto/networker';
-const mock = vi.hoisted(() => ({lookup: vi.fn(), resource: vi.fn(), diem: vi.fn()}));
+const mock = vi.hoisted(() => ({lookup: vi.fn(), resource: vi.fn(), diem: vi.fn(), kind: vi.fn()}));
 vi.mock('@config/blah', () => ({getBlahConfig: () => ({home: {identity: 'home'}})}));
-vi.mock('@lib/blah/identity', () => ({chatIdentityForId: mock.lookup, withResourceIdentity: mock.resource}));
+vi.mock('@lib/blah/identity', () => ({chatIdentityForId: mock.lookup, withResourceIdentity: mock.resource, identityDiemKind: mock.kind}));
 vi.mock('@lib/blah/wasm', () => ({diem: mock.diem}));
 import {invokeBlah} from '@lib/blah/invoke';
 
@@ -10,6 +10,7 @@ beforeEach(() => {
   mock.lookup.mockReset();
   mock.resource.mockReset().mockImplementation((_slot, _id, action) => action({domain: 'news.example.org'}));
   mock.diem.mockReset().mockResolvedValue({proof: [8, 9]});
+  mock.kind.mockReset().mockImplementation(async(id?: string) => id ? 'community' : 'user');
 });
 
 const requests = [
@@ -29,6 +30,9 @@ it.each(requests)('automatically routes %s by its chat identity automatically fr
   expect(wrapApiCall.mock.calls.map(([method]) => method)).toEqual(['blah.requestIdentityChallenge', 'blah.invokeWithIdentityProof']);
   expect(wrapApiCall).toHaveBeenLastCalledWith('blah.invokeWithIdentityProof', expect.anything(), expect.objectContaining({blahResourceIdentity: identity.id}));
   expect(mock.resource).toHaveBeenCalledWith(1, identity.id, expect.any(Function), false);
+  // The proof is signed as the kind the chat identity's custody holds, e.g. a community's.
+  expect(mock.kind).toHaveBeenCalledWith(identity.id);
+  expect(mock.diem).toHaveBeenCalledWith('prove', expect.anything(), expect.objectContaining({challengeKind: 'invocation'}), 1, 'community');
   wrapApiCall.mockClear();
   mock.lookup.mockResolvedValue(undefined);
   const options = {ignoreErrors: true} as const;

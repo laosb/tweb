@@ -163,9 +163,18 @@ revisions use the same apex hosting discovery and publication as any other ident
 
 ## Chat identities
 
-Cross-server channel/group creation displays and verifies the chat's own recovery words
-before creating custody. Publish its initial profile, bind/create through the existing
-chat managers, then publish the numbered profile. A committed chat RPC is recorded before
+Cross-server channel, group and community creation displays and verifies the chat's own
+recovery words before creating custody. Publish its initial profile, bind/create through
+the existing chat managers, then publish the numbered profile. The **Cross-server** row
+appears in the new channel, new group and create-community forms, and for a creator in
+Edit Channel/Group and Edit Community.
+
+A chat identity signs the kind its chat id calls for (`src/lib/blah/chatProfileKind.ts`):
+ids in Telegram's regular channel band sign `channel`; ids from 1002147483649 up to
+3000000000000, the band communities are numbered in, sign `community`. Every new community
+proposes `community`, and channels, groups and communities numbered before that move keep
+`channel`. Custody records the kind it was created or restored with; custody saved before
+communities had one is `channel`. Verification accepts either kind for a chat. A committed chat RPC is recorded before
 numbering so retrying cannot create a duplicate. Cancellation preserves already-created
 custody for the form's retry and for **Blah Identity → Chat identities**.
 
@@ -208,7 +217,9 @@ BLAH_SERVER_REPO=/path/to/Teleblah node scripts/test-blah-server.mjs
 
 Unit tests use runtime mocks and real WebCrypto custody checks. Browser/server fixtures
 exercise the unpublished runtime and disposable DCs; they are a separate integration
-stage. Popup stories cover recovery words, restore, holder/non-holder settings, public
+stage. The server fixture runs `<BLAH_SERVER_REPO>/.build/debug/BlahMTProtoServer` unless
+`BLAH_SERVER_BIN` names another build; it also creates and binds community identities and
+checks `messages.createChat`'s already-upgraded group. Popup stories cover recovery words, restore, holder/non-holder settings, public
 publication, hosted names and QR approval. The e2e specs include narrow layouts and RTL.
 Screen-reader and touch-device checks remain manual.
 

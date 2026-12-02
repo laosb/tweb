@@ -7,12 +7,14 @@ import {ensureBlahConfig, getBlahConfig} from '@config/blah';
 import {bindHomeStorage} from '@lib/blah/homeStorage';
 import {dcDomain, fetchDCProfile, profileConfig, type SavedDC} from '@lib/blah/discovery';
 import {decode, encode, exclusively, identityIDs, stored, storeEntries} from '@lib/blah/vault';
-import {diem, IdentityInfo, IdentitySecret} from '@lib/blah/wasm';
+import {diem, DiemKind, IdentityInfo, IdentitySecret} from '@lib/blah/wasm';
+import {ChatProfileKind, isChatProfileKind} from '@lib/blah/chatProfileKind';
 import {custodyKey, openCustody, sealCustody} from '@lib/blah/custody';
 import {HostedNames, hostedDomain, hostingAPI, planHostedName, portableHosting, publishHosted} from '@lib/blah/hosting';
 
 export type IdentityKind = 'user' | 'channel';
-export type IdentityMetadata = {kind: IdentityKind, chatId?: ChatId, title?: string, namespace?: string, home?: string};
+/** `profileKind`: a chat identity's signed kind; custody saved before communities had one is `channel`. */
+export type IdentityMetadata = {kind: IdentityKind, profileKind?: ChatProfileKind, chatId?: ChatId, title?: string, namespace?: string, home?: string};
 /** A user identity's hosting from its verified profile, and the DC of the account slot viewing it. */
 export type IdentityHosting = {dc: string, domain?: string, account?: string, epoch: string, current: boolean,
   slot: {dc: string, domain: string}};
@@ -26,6 +28,8 @@ export type IdentityRequest = {
     'generateWords' | 'words' | 'enterWords' | 'removeWords' | 'attempt' | 'discardEnrollment',
   id?: string,
   kind?: IdentityKind,
+  /** The kind a new chat identity signs; see `changeProfileKind`. */
+  profileKind?: ChatProfileKind,
   attempt?: string,
   domain?: string,
   domains?: string[],
@@ -76,6 +80,12 @@ export function withIdentity<T>(slot: number, action: IdentityOperation<T>, main
   return exclusively(() => useIdentity(slot, action, maintain, undefined, true));
 }
 
+/** The kind the runtime signs custody as: the account's `user`, or the chat identity's saved kind. */
+export async function identityDiemKind(id?: string): Promise<DiemKind> {
+  if(!id) return 'user';
+  return (await stored<IdentityMetadata>('metadata:' + id))?.profileKind || 'channel';
+}
+
 export function withResourceIdentity<T>(slot: number, id: string, action: IdentityOperation<T>, maintain = true): Promise<T> {
   if(!id) throw new Error('Select a chat identity.');
   return exclusively(() => useIdentity(slot, action, maintain, id));
@@ -85,7 +95,7 @@ export function withResourceIdentity<T>(slot: number, id: string, action: Identi
 // `showUnreadable` lets a non-holder see a profile that predates Diem v5 (`upgradeRequired`).
 async function useIdentity<T>(slot: number, action: IdentityOperation<T>, maintain = true, id?: string, signer = false,
   showUnreadable = false): Promise<T> {
-  const kind = id ? 'channel' : 'user';
+  const kind = await identityDiemKind(id);
   const secret = await openCustody(slot, id);
   try {
     const save: Save = async(next, pending = true, entries = []) => {
@@ -136,7 +146,7 @@ async function useIdentity<T>(slot: number, action: IdentityOperation<T>, mainta
  * home DC's conversion of its stored profile, which accepts it in place of the old one once.
  * Caller holds the vault lock; `secret` holds the seed.
  */
-async function upgradeProfile(slot: number, secret: IdentitySecret, kind: IdentityKind, save: Save) {
+async function upgradeProfile(slot: number, secret: IdentitySecret, kind: DiemKind, save: Save) {
   let fields: Uint8Array;
   try { fields = await fetchUpgradeContext(getBlahConfig(slot).home.domain, secret.id); } catch{}
   // Not updated yet, unreachable, or the DC never held this identity's old profile.
@@ -251,6 +261,7 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
     return {ids: identities.map((entry) => entry.id), identities};
   }
   const kind = request.kind || (request.id && (await stored<IdentityMetadata>('metadata:' + request.id))?.kind) || 'user';
+  const diemKind = kind === 'channel' ? await identityDiemKind(request.id) : 'user';
   const showUnreadable = ['inspect', 'enterWords', 'publication'].includes(request.action);
   const use = <T>(action: IdentityOperation<T>, maintain = true) => {
     if(kind === 'channel' && !request.id) throw new Error('Select a chat identity.');
@@ -296,12 +307,17 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
       const seed = await client.seeds.restore(request.phrase || '');
       let secret: IdentitySecret;
       try {
-        if(verified && (verified.kind === 'channel' ? 'channel' : 'user') !== kind) throw new Error('The profile has a different identity kind.');
+        if(verified && (isChatProfileKind(verified.kind) ? 'channel' : 'user') !== kind) throw new Error('The profile has a different identity kind.');
+        // A restored chat identity keeps its signed kind; a new one proposes the target's.
+        const profileKind: DiemKind = kind === 'user' ? 'user' :
+          verified ? verified.kind as ChatProfileKind : request.profileKind || 'channel';
         const attemptKey = request.attempt && kind === 'channel' && chatAttemptKey(slot, request.attempt);
         const previous = attemptKey && await stored<string>(attemptKey);
         if(previous) return await useIdentity(slot, async(secret, info) => {
           const derived = await client.seeds.identity(seed);
-          if(derived.id !== info.id || secret.domain !== domain) throw new Error('This chat setup already has different recovery words or a domain.');
+          if(derived.id !== info.id || secret.domain !== domain || await identityDiemKind(previous) !== profileKind) {
+            throw new Error('This chat setup already has different recovery words or a domain.');
+          }
           return {identity: await view(secret, info, kind, slot)};
         }, false, previous);
         if(kind === 'user' && await stored(custodyKey(slot))) throw new Error('This account slot already has an identity.');
@@ -320,12 +336,13 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
         }
         secret = {domain, profile: verified ? encode(profile) : '', seed, identity,
           device: await client.deviceKeys.generate(), renewal: renewalPolicy(request.renewal), publicationPending: true};
-        const info = await diem(verified ? 'enroll' : 'create', secret, fields ? {fields} : {}, slot, kind);
+        const info = await diem(verified ? 'enroll' : 'create', secret, fields ? {fields} : {}, slot, profileKind);
         secret.profile = encode(new Uint8Array(info.profile));
         const claim: HostedNames = request.hosted ? {domain: profileDomain(request.hosted.domain), held: [], proofs: {}, unclaimed: request.hosted.label} : restoredHosting;
         secret.hosting = portableHosting(claim, info.domains);
         await storeEntries([[custodyKey(slot, kind === 'channel' ? info.id : undefined), await sealCustody(secret, info.id)],
           ['domain:' + info.id, domain], ['metadata:' + info.id, {kind, namespace: info.namespace, home: identityHome(slot),
+            ...(profileKind !== 'user' ? {profileKind} : {}),
             ...(kind === 'channel' && info.account ? {chatId: Number(info.account)} : {})}],
           ...(kind === 'user' ? [['enrollment:' + slot, {id: info.id, kind: 'words'}] as [string, unknown]] : []),
           ...(attemptKey ? [[attemptKey, info.id] as [string, unknown]] : []),
@@ -356,7 +373,7 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
         secret.seed = seed;
         secret.identity = derived;
         await save(current, !!secret.publicationPending);
-        const info = current.upgradeRequired ? await upgradeProfile(slot, secret, kind, save) : current;
+        const info = current.upgradeRequired ? await upgradeProfile(slot, secret, diemKind, save) : current;
         return {identity: await view(secret, info, kind, slot)};
       } finally { seed.fill(0); }
     }
@@ -387,7 +404,7 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
       const domains = current.domains.filter((name) => name !== abandoned);
       domains.push(name);
       const unique = [...new Set(domains)];
-      if(unique.join() !== current.domains.join()) info = await diem('domains', secret, {domains: unique}, slot, kind);
+      if(unique.join() !== current.domains.join()) info = await diem('domains', secret, {domains: unique}, slot, diemKind);
       secret.domain = info.domains[0];
       entries = [['hosting:' + current.id, {domain, held: (state?.held || []).filter((label) => label !== request.hosted.label || !request.hosted.proofs?.[label]), unclaimed: request.hosted.label, proofs: {...state?.proofs, ...request.hosted.proofs}}]];
     } else if(request.action === 'renewal') {
@@ -395,11 +412,11 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
       await save(info, !!secret.publicationPending);
       return {identity: await view(secret, info, kind, slot)};
     } else if(request.action === 'domains') {
-      info = await diem('domains', secret, {domains: request.domains}, slot, kind);
+      info = await diem('domains', secret, {domains: request.domains}, slot, diemKind);
       secret.domain = info.domains[0];
     } else {
-      info = await latestPublishedProfile(slot, secret, info, kind);
-      info = await diem(request.action, secret, {}, slot, kind);
+      info = await latestPublishedProfile(slot, secret, info, diemKind);
+      info = await diem(request.action, secret, {}, slot, diemKind);
     }
     await save(info, true, entries); // Signed bytes and claim proofs are durable before PUT.
     if(await publish(secret, info)) await save(info, false);
@@ -437,7 +454,7 @@ async function changeHome(slot: number, request: IdentityRequest, kind: Identity
 }
 
 export async function numberIdentity(slot: number, account: string, id?: string) {
-  const kind = id ? 'channel' : 'user';
+  const kind = await identityDiemKind(id);
   const operation: IdentityOperation<void> = async(secret, info, save) => {
     if(info.account && info.account !== account) throw new Error('The DC returned a different identity account.');
     if(info.account && !secret.publicationPending) return;
@@ -548,7 +565,7 @@ export async function removeSessionDevices(slot: number, devices: Uint8Array[], 
 }
 
 /** Holders reconcile other devices' signed revisions before editing their device set. */
-async function latestPublishedProfile(slot: number, secret: IdentitySecret, info: IdentityInfo, kind: IdentityKind = 'user') {
+async function latestPublishedProfile(slot: number, secret: IdentitySecret, info: IdentityInfo, kind: DiemKind = 'user') {
   const bytes = await fetchProfile(secret.domain);
   if(!bytes) return info;
   const client = await diemClient();

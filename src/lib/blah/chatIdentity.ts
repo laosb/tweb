@@ -4,18 +4,21 @@ import type {AppChatsManager} from '@appManagers/appChatsManager';
 import type {AppUsersManager} from '@appManagers/appUsersManager';
 import type {AppPeersManager} from '@appManagers/appPeersManager';
 import type {AppProfileManager} from '@appManagers/appProfileManager';
-import type {ChannelsCreateChannel, InputFile, MissingInvitee, Updates} from '@layer';
+import type {ChannelsCreateChannel, CommunitiesCreate, InputFile, MissingInvitee, Updates} from '@layer';
 import {getBlahConfig} from '@config/blah';
 import {identityAction, IdentityMetadata, IdentityRequest, IdentityResponse, numberIdentity, publicationPending, withResourceIdentity} from '@lib/blah/identity';
 import type {BlahInvokeOptions} from '@lib/blah/invoke';
 import {diemClient, verifySignature} from '@lib/blah/runtime';
 import {stored} from '@lib/blah/vault';
+import {canBindChatIdentity, changeProfileKind, ChatProfileKind} from '@lib/blah/chatProfileKind';
 import '@lib/blah/resourceProfileTypes';
 
 export type ChatIdentityChange = {action: 'createChannel', options: ChannelsCreateChannel} |
   {action: 'createChat', title: string, userIds: UserId[]} |
+  {action: 'createCommunity', options: CommunitiesCreate} |
   {action: 'edit', chatId: ChatId, title: string, changedTitle?: string, about?: string, photo?: InputFile};
-export type ChatIdentityRequest = {action: 'prepare', domain: string, phrase: string, attempt: string, hosted?: IdentityRequest['hosted']} |
+export type ChatIdentityRequest = {action: 'prepare', domain: string, phrase: string, attempt: string, hosted?: IdentityRequest['hosted'],
+  profileKind?: ChatProfileKind} |
   {action: 'claim', id: string} |
   {action: 'bind', id: string, change: ChatIdentityChange};
 export type ChatIdentityResult = {chatId: ChatId, missingInvitees: MissingInvitee[]};
@@ -63,6 +66,9 @@ async function bindChat(slot: number, managers: Managers, id: string, change: Ch
   const {apiManager, apiUpdatesManager, appChatsManager, appUsersManager, appPeersManager, appProfileManager} = managers;
   let attachment = await stored<Attachment>('metadata:' + id);
   if(attachment?.kind !== 'channel') throw new Error('Select a chat identity.');
+  // The signed kind must match the id the chat has or will be given (BlahDiem bounds it by band).
+  const profileKind = attachment.profileKind || 'channel';
+  if(profileKind !== changeProfileKind(change)) throw new Error('This identity is for another kind of chat.');
   const info = await withResourceIdentity(slot, id, async(_secret, info) => info, false);
   if(attachment.chatId && change.action === 'edit' && attachment.chatId !== change.chatId) throw new Error('This identity belongs to another chat.');
   const resuming = !!attachment.chatId;
@@ -76,7 +82,15 @@ async function bindChat(slot: number, managers: Managers, id: string, change: Ch
     const options: BlahInvokeOptions = {blahResourceIdentity: id, ignoreErrors: true, rawError: true};
     let result: ChatIdentityResult;
     let title: string;
-    if(change.action === 'createChannel' || change.action === 'createChat') {
+    if(change.action === 'createCommunity') {
+      // The page reloads the joined list afterwards (useCrossServer), as appCommunitiesManager would.
+      const updates = await apiManager.invokeApi('communities.create', change.options, options);
+      apiUpdatesManager.processUpdateMessage(updates);
+      const community = (updates._ === 'updates' || updates._ === 'updatesCombined') && updates.chats.find((chat) => chat._ === 'community');
+      if(!community) throw new Error('The server returned no community.');
+      result = {chatId: community.id, missingInvitees: []};
+      title = community.title;
+    } else if(change.action === 'createChannel' || change.action === 'createChat') {
       const invited = change.action === 'createChat' ? await apiManager.invokeApi('messages.createChat', {
         title: change.title, users: change.userIds.map((userId) => appUsersManager.getUserInput(userId))
       }, options) : undefined;
@@ -88,7 +102,7 @@ async function bindChat(slot: number, managers: Managers, id: string, change: Ch
     } else {
       const {chatId} = change;
       const chat = appChatsManager.getChat(chatId);
-      if(chat?._ !== 'channel' || !chat.pFlags.creator || chat.pFlags.monoforum) throw new Error('CHAT_ADMIN_REQUIRED');
+      if(!canBindChatIdentity(chat)) throw new Error('CHAT_ADMIN_REQUIRED');
       const channel = appChatsManager.getChannelInput(chatId);
       try {
         if(change.changedTitle !== undefined || (change.about === undefined && !change.photo)) {
@@ -107,7 +121,7 @@ async function bindChat(slot: number, managers: Managers, id: string, change: Ch
         const profiles = await apiManager.invokeApi('blah.getChannelProfile', {id: [channel]}, {ignoreErrors: true});
         const profile = profiles.find((entry) => String(entry.id) === String(chatId));
         const verified = profile && await (await diemClient()).verifyProfile(profile.profile, Math.floor(Date.now() / 1000), {verify: verifySignature});
-        if(verified?.kind !== 'channel' || verified.id !== id || verified.home?.dc !== getBlahConfig(slot).home.identity ||
+        if(verified?.kind !== profileKind || verified.id !== id || verified.home?.dc !== getBlahConfig(slot).home.identity ||
           (verified.home.account && verified.home.account !== String(chatId))) throw error;
       }
       result = {chatId, missingInvitees: []};

@@ -3,6 +3,7 @@ import {Portal} from 'solid-js/web';
 import {Chat, ChatFull, CommunityPeer} from '@layer';
 import {i18n} from '@lib/langPack';
 import blah from '@config/blah';
+import useCrossServer from '@lib/blah/CrossServer';
 import getPeerId from '@appManagers/utils/peers/getPeerId';
 import AvatarEdit, {AvatarEditPayload} from '@components/avatarEdit';
 import Button from '@components/buttonTsx';
@@ -87,6 +88,7 @@ function EditCommunityForm(props: {
   initialFull: ChatFull.communityFull
 }) {
   const [tab] = useSuperTab<typeof AppEditCommunityTab>();
+  const crossServer = blah && useCrossServer(props.initialCommunity);
   const {communityId} = tab.payload;
   const communityStore = useCommunity(() => communityId);
   const fullStore = useCommunityFull(() => communityId);
@@ -127,14 +129,14 @@ function EditCommunityForm(props: {
     };
   };
   const isDirty = createMemo(() => {
-    return hasCommunityEditChanges({
+    return !!crossServer?.enabled() || hasCommunityEditChanges({
       ...editState(),
       canEditInfo: canEditInfo(),
       canManageChats: canManageChats()
     });
   });
   const canSave = createMemo(() => {
-    return canSaveCommunityEdit({
+    return (!!crossServer?.enabled() && !saving()) || canSaveCommunityEdit({
       ...editState(),
       canEditInfo: canEditInfo(),
       canManageChats: canManageChats(),
@@ -237,6 +239,7 @@ function EditCommunityForm(props: {
 
     setSaving(true);
     try {
+      if(crossServer?.enabled() && !await crossServer.bind(communityId, savedTitle())) return;
       if(editInfo && trimmedTitle !== savedTitle()) {
         await tab.managers.appChatsManager.editTitle(communityId, trimmedTitle);
         setSavedTitle(trimmedTitle);
@@ -330,6 +333,7 @@ function EditCommunityForm(props: {
             disabled={!canEditInfo()}
           />
         </div>
+        {crossServer?.row}
       </Section>
 
       <Show when={canManageChats()}>
