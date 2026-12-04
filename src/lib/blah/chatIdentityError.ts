@@ -1,5 +1,4 @@
 import I18n, {LangPackKey} from '@lib/langPack';
-import {upgradeErrorKey} from '@lib/blah/profile';
 
 export function chatIdentityError(cause: unknown, claiming = false) {
   const error = cause as {type?: string, message?: string};
@@ -17,6 +16,6 @@ export function chatIdentityError(cause: unknown, claiming = false) {
     }
   }
   if(/^FLOOD_WAIT_\d+$/.test(code)) return I18n.format('BlahChatFloodWait', true, [code.slice(11)]);
-  const key = keys[code] || upgradeErrorKey(error);
+  const key = keys[code];
   return key ? I18n.format(key, true) : code || I18n.format('Error.AnError', true);
 }

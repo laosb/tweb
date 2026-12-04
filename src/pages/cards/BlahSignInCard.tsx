@@ -11,7 +11,6 @@ import IdentityInput from '@lib/blah/IdentityInput';
 import type {IdentityRequest, IdentityView} from '@lib/blah/identity';
 import {isManagedAccountToken} from '@lib/blah/managedAccount';
 import {applicationErrorKey} from '@lib/blah/application';
-import {upgradeErrorKey} from '@lib/blah/profile';
 import identityStyles from '@lib/blah/identity.module.scss';
 import I18n, {LangPackKey} from '@lib/langPack';
 import AuthCard from '@/pages/AuthCard';
@@ -70,7 +69,7 @@ export default function BlahSignInCard() {
         const saved = await action({action: 'inspect'});
         if(!cancelled && saved.identity) batch(() => { setIdentity(saved.identity); setUnfinished(saved.unfinished); setStep('publication'); setWords(undefined); });
       } catch{}
-      if(!cancelled) setError(upgradeErrorKey(error) ? I18n.format(upgradeErrorKey(error), true) : (error as Error).message);
+      if(!cancelled) setError((error as Error).message);
     } finally { setBusy(false); }
   }
   async function discard() {
@@ -101,7 +100,7 @@ export default function BlahSignInCard() {
       const error = cause as {type?: string, message?: string};
       if(error.type === 'SIGNUP_EMAIL_REQUIRED') setNeedsEmail(true);
       else if(error.type === 'SESSION_PASSWORD_NEEDED') flow.navigate({name: 'password'});
-      else if(applicationErrorKey(error) || upgradeErrorKey(error)) setError(I18n.format(applicationErrorKey(error) || upgradeErrorKey(error), true));
+      else if(applicationErrorKey(error)) setError(I18n.format(applicationErrorKey(error), true));
       else setError(error.type || error.message || 'Sign-in failed.');
     }
   }
