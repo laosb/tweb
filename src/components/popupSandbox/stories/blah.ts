@@ -16,7 +16,7 @@ function fixtureAction(initial = identityFixture()): IdentityActions {
     if(request.action === 'attempt') return {};
     if(request.action === 'generateWords' || request.action === 'words') return {words};
     if(request.action === 'domains') identity = {...identity, domains: request.domains};
-    if(request.action === 'enterWords') identity = {...identity, holder: true, upgradeRequired: undefined};
+    if(request.action === 'enterWords') identity = {...identity, holder: true};
     if(request.action === 'removeWords') identity = {...identity, holder: false};
     if(request.action === 'home') {
       const {slot} = identity.hosting;

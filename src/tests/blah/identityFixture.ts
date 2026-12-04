@@ -2,14 +2,14 @@ import {webcrypto} from 'node:crypto';
 import {afterEach, beforeEach, vi} from 'vitest';
 
 const state = vi.hoisted(() => ({store: new Map<string, any>(), published: undefined as Uint8Array,
-  serial: 0, transaction: vi.fn(), operation: vi.fn(), publish: vi.fn(), policy: vi.fn(), plan: vi.fn(), upgrade: vi.fn()}));
+  serial: 0, transaction: vi.fn(), operation: vi.fn(), publish: vi.fn(), policy: vi.fn(), plan: vi.fn()}));
 vi.mock('@config/blah', () => ({default: {home: {}}, ensureBlahConfig: async() => {},
   getBlahConfig: () => ({home: {identity: 'ab'.repeat(32), generation: '1', domain: 'dc.example.org'}})}));
 vi.mock('@lib/blah/homeStorage', () => ({bindHomeStorage: vi.fn(), requireHomeStorage: vi.fn(), clearAccountCaches: vi.fn()}));
 vi.mock('@lib/blah/accountStorage', () => ({requireAccountBinding: vi.fn()}));
 vi.mock('@lib/blah/discovery', () => ({dcDomain: (value: string) => value}));
 vi.mock('@lib/blah/profile', async(importOriginal) => ({...await importOriginal<object>(),
-  profileDomain: (value: string) => value.trim().toLowerCase(), fetchProfile: async() => state.published, fetchUpgradeContext: state.upgrade}));
+  profileDomain: (value: string) => value.trim().toLowerCase(), fetchProfile: async() => state.published}));
 /** The mock runtime's profiles are JSON; anything else stands for a profile that predates Diem v5. */
 function readProfile(bytes: Uint8Array) {
   const text = new TextDecoder().decode(bytes);
@@ -100,7 +100,6 @@ beforeEach(() => {
   state.operation.mockReset().mockImplementation(operate);
   state.policy.mockReset().mockRejectedValue({type: 'unexpectedStatus', status: 404});
   state.plan.mockReset();
-  state.upgrade.mockReset().mockResolvedValue(undefined);
   state.publish.mockReset().mockImplementation(async(_domain: string, bytes: number[]) => {
     state.published = new Uint8Array(bytes);
     return {identity: '01'.repeat(32), revision: '1', domains: JSON.parse(new TextDecoder().decode(state.published)).domains};

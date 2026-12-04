@@ -102,25 +102,10 @@ bot tokens are refused. Their slots have no account identity or recovery words.
 
 ## Profiles signed before Diem v5
 
-The runtime reads only Diem v5 profiles; it rejects older bytes as `invalidEncoding`. An
-identity whose saved profile is older re-enrolls once: the browser fetches
-`https://<home DC>/.well-known/blah/upgrade/<identity ID>` (the DC's v5 conversion of the
-profile it stores, with the same fetch rules as a profile), signs it with `create` and the
-**same** identity and device key, saves it and publishes it like any new revision. The home
-DC takes it in place of the old profile once. Devices other than the upgrading one drop out
-and link again by QR. Account identities and chat identities use the account slot's home.
-
-- **Holders** upgrade automatically on the identity's next use, before the requested
-  operation. If the DC answers `404` or cannot be reached, custody stays unchanged and the
-  operation fails with an explanation; it is tried again on the next use.
-- **Non-holders** cannot sign. **Blah Identity** shows the identity with a note, and
-  **Enter Recovery Words** checks the words against the identity ID saved with custody,
-  stores the seed and upgrades. Until then the device keeps its session but cannot prove
-  its identity.
-- **Sign In with Recovery Words** at a domain that still serves an older profile fetches the
-  upgrade fields by the words' identity from the selected home and signs them with a fresh
-  device. A `404` means the words or the domain are wrong, or the home holds no such profile.
-- An older published profile never counts as newer than custody's own.
+The runtime reads only Diem v5 profiles; it rejects older bytes as `invalidEncoding`, and
+the browser no longer converts them (the DCs' upgrade endpoint was removed). Such saved
+custody or a domain still serving an older profile fails with that error. A published older
+profile never counts as newer than custody's own.
 
 A DC whose own profile is still older cannot be connected until its operator signs it again.
 A saved DC profile that is older does not hold back the DC's re-signed one: its version
@@ -204,7 +189,7 @@ and `bridge-js.d.ts`). The runtime loads lazily from the pinned CDN URL in
 Keep production pins unchanged until the new runtime release is published. Local integration
 fixtures accept `BLAH_DIEM_LOCAL_DIST=/path/to/BlahDiem/Web/dist` for unpublished assets.
 The runtime must expose `seeds`, `deviceKeys`, seed-aware device linking, `enroll`, `create`
-with `fields` (profile fields to sign, used by the upgrade above) and `applicationWirePair`
+with `fields` and `applicationWirePair`
 (the application wire pair is BlahDiem's derivation, never a local one).
 
 ```sh
