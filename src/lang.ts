@@ -112,6 +112,8 @@ const lang = {
   'BlahChatClaimJoinFirst': 'Join this chat with your current account before claiming ownership. Open the chat using its profile domain or an invite link, then return here.',
   'BlahChatClaimDenied': 'This account is not eligible to claim this chat. Join the chat and check that you imported its current identity.',
   'BlahChatClaimed': 'Your account now owns this chat.',
+  'BlahChatActorProfileInvalid': 'Your identity’s profile has expired or could not be verified, so it cannot claim this chat. Renew it in Blah Identity and try again.',
+  'BlahChatActorWrongHome': 'Your identity is not hosted on this account’s DC, so this account cannot claim the chat. Check its home DC in Blah Identity.',
   'BlahChatHandover': 'To hand over this chat, give the recipient its domain and recovery words. They restore the identity, join the chat, and claim ownership for their account. Giving the words does not revoke your custody.',
   'BlahIdentityNotAttachedSubtitle': 'Not attached',
   'BlahHomeDC': 'Home DC',

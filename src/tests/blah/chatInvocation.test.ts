@@ -31,7 +31,7 @@ it.each(requests)('automatically routes %s by its chat identity automatically fr
   const identity = {id: 'chat-identity', domain: 'news.example.org'};
   mock.lookup.mockResolvedValue(identity);
   await invokeBlah(1, networker, method, params, {});
-  expect(mock.lookup).toHaveBeenCalledWith(1, 25);
+  expect(mock.lookup).toHaveBeenCalledWith(1, 25, expect.any(Function));
   expect(wrapApiCall.mock.calls.map(([method]) => method)).toEqual(['blah.requestIdentityChallenge', 'blah.invokeWithIdentityProof']);
   expect(wrapApiCall).toHaveBeenLastCalledWith('blah.invokeWithIdentityProof', expect.anything(), expect.objectContaining({blahResourceIdentity: identity.id}));
   expect(mock.resource).toHaveBeenCalledWith(1, identity.id, expect.any(Function), false);
@@ -71,4 +71,25 @@ it('fails before requesting a challenge when the slot\'s own profile cannot be r
   await expect(invokeBlah(1, networker, 'messages.editChatCreator', requests[2][1], {})).rejects.toThrow('another identity');
   expect(wrapApiCall).not.toHaveBeenCalled();
   expect(mock.diem).not.toHaveBeenCalled();
+});
+
+it('resolves a chat homed elsewhere to this DC\'s number through its domain', async() => {
+  const {networker, wrapApiCall} = connection();
+  wrapApiCall.mockResolvedValueOnce({_: 'contacts.resolvedPeer', peer: {_: 'peerChannel', channel_id: 77}, chats: [], users: []});
+  mock.lookup.mockImplementation(async(_slot, _chatId, resolve) => {
+    expect(await resolve('news.example.org')).toBe(77);
+    return undefined;
+  });
+  await invokeBlah(1, networker, ...requests[0], {});
+  expect(wrapApiCall).toHaveBeenNthCalledWith(1, 'contacts.resolveUsername', {username: 'news.example.org'}, {ignoreErrors: true});
+  // No chat identity matched: the call goes out unproven, for the server to refuse.
+  expect(wrapApiCall).toHaveBeenLastCalledWith(...requests[0], {});
+});
+
+it('signs with a named chat identity without looking one up', async() => {
+  const {networker, wrapApiCall} = connection();
+  await invokeBlah(1, networker, ...requests[2], {blahResourceIdentity: 'chat-identity'});
+  expect(mock.lookup).not.toHaveBeenCalled();
+  expect(mock.resource).toHaveBeenCalledWith(1, 'chat-identity', expect.any(Function), false);
+  expect(wrapApiCall).toHaveBeenLastCalledWith('blah.invokeWithIdentityProof', expect.anything(), expect.objectContaining({blahResourceIdentity: 'chat-identity'}));
 });

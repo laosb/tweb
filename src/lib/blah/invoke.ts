@@ -40,10 +40,14 @@ Schema.API.methods.push(
 export type BlahInvokeOptions = InvokeApiOptions & {blahResourceIdentity?: string, blahDeviceLink?: Uint8Array};
 
 async function chatIdentityCall(slot: number, networker: MTPNetworker, method: string, params: any, options: BlahInvokeOptions) {
+  if(options.blahResourceIdentity) return provenCall(slot, networker, method, params, options);
   const target = method === 'channels.deleteChannel' ? params.channel : params.peer;
-  const identity = target?.channel_id && await chatIdentityForId(slot, Number(target.channel_id));
+  const identity = target?.channel_id && await chatIdentityForId(slot, Number(target.channel_id), async(domain) => {
+    const {peer} = await networker.wrapApiCall('contacts.resolveUsername', {username: domain}, {ignoreErrors: true});
+    return peer._ === 'peerChannel' ? Number(peer.channel_id) : undefined;
+  });
   return identity ? provenCall(slot, networker, method, params, {...options, blahResourceIdentity: identity.id}) :
-    options.blahResourceIdentity ? provenCall(slot, networker, method, params, options) : networker.wrapApiCall(method, params, options);
+    networker.wrapApiCall(method, params, options);
 }
 
 export async function provenCall(slot: number, networker: MTPNetworker, method: string, params: unknown, options: BlahInvokeOptions = {}) {
