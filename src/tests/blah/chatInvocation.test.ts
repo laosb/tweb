@@ -1,14 +1,19 @@
 import {beforeEach, expect, it, vi} from 'vitest';
 import type MTPNetworker from '@lib/mtproto/networker';
-const mock = vi.hoisted(() => ({lookup: vi.fn(), resource: vi.fn(), diem: vi.fn(), kind: vi.fn()}));
+const mock = vi.hoisted(() => ({lookup: vi.fn(), resource: vi.fn(), user: vi.fn(), bind: vi.fn(), diem: vi.fn(), kind: vi.fn()}));
 vi.mock('@config/blah', () => ({getBlahConfig: () => ({home: {identity: 'home'}})}));
-vi.mock('@lib/blah/identity', () => ({chatIdentityForId: mock.lookup, withResourceIdentity: mock.resource, identityDiemKind: mock.kind}));
+vi.mock('@lib/blah/identity', () => ({chatIdentityForId: mock.lookup, withResourceIdentity: mock.resource, withIdentity: mock.user,
+  bindIdentity: mock.bind, identityDiemKind: mock.kind}));
 vi.mock('@lib/blah/wasm', () => ({diem: mock.diem}));
-import {invokeBlah} from '@lib/blah/invoke';
+import {invokeBlah, provenCall} from '@lib/blah/invoke';
+
+const ownProfile = [7, 7, 7];
 
 beforeEach(() => {
   mock.lookup.mockReset();
   mock.resource.mockReset().mockImplementation((_slot, _id, action) => action({domain: 'news.example.org'}));
+  mock.user.mockReset().mockImplementation((_slot, action) => action({domain: 'alice.example.org'}, {profile: ownProfile}));
+  mock.bind.mockReset().mockResolvedValue('alice.example.org');
   mock.diem.mockReset().mockResolvedValue({proof: [8, 9]});
   mock.kind.mockReset().mockImplementation(async(id?: string) => id ? 'community' : 'user');
 });
@@ -33,9 +38,37 @@ it.each(requests)('automatically routes %s by its chat identity automatically fr
   // The proof is signed as the kind the chat identity's custody holds, e.g. a community's.
   expect(mock.kind).toHaveBeenCalledWith(identity.id);
   expect(mock.diem).toHaveBeenCalledWith('prove', expect.anything(), expect.objectContaining({challengeKind: 'invocation'}), 1, 'community');
+  // Relayed to a chat homed elsewhere, the runtime signs v2 naming the slot's own user as the actor.
+  expect(mock.user).toHaveBeenCalledWith(1, expect.any(Function), false);
+  expect(mock.diem.mock.calls[0][2].actorProfile).toBe(ownProfile);
   wrapApiCall.mockClear();
+  mock.user.mockClear();
   mock.lookup.mockResolvedValue(undefined);
   const options = {ignoreErrors: true} as const;
   await invokeBlah(1, networker, method, params, options);
   expect(wrapApiCall).toHaveBeenCalledExactlyOnceWith(method, params, options);
+  expect(mock.user).not.toHaveBeenCalled();
+});
+
+function connection() {
+  const wrapApiCall = vi.fn().mockResolvedValue({data: [1], expires_at: 100});
+  return {wrapApiCall, networker: {dcId: 1, wrapApiCall, getIdentityBinding: () => ({keyID: '1', sessionID: '2'}), isStopped: () => false} as unknown as MTPNetworker};
+}
+
+it('names no actor in the account\'s own proofs', async() => {
+  const {networker} = connection();
+  await provenCall(1, networker, 'account.getAuthorizations', {});
+  expect(mock.bind).toHaveBeenCalledWith(1);
+  // The account signs with its own identity once; no separate profile read.
+  expect(mock.user).toHaveBeenCalledExactlyOnceWith(1, expect.any(Function));
+  expect(mock.diem).toHaveBeenCalledExactlyOnceWith('prove', expect.anything(), expect.objectContaining({challengeKind: 'invocation', actorProfile: null}), 1, 'user');
+});
+
+it('fails before requesting a challenge when the slot\'s own profile cannot be read', async() => {
+  const {networker, wrapApiCall} = connection();
+  mock.lookup.mockResolvedValue({id: 'chat-identity', domain: 'news.example.org'});
+  mock.user.mockRejectedValue(new Error('This account slot belongs to another identity.'));
+  await expect(invokeBlah(1, networker, 'messages.editChatCreator', requests[2][1], {})).rejects.toThrow('another identity');
+  expect(wrapApiCall).not.toHaveBeenCalled();
+  expect(mock.diem).not.toHaveBeenCalled();
 });

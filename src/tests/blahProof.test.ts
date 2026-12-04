@@ -8,7 +8,7 @@ vi.mock('@lib/blah/identity', () => ({
   bindIdentity: mocks.bind,
   numberIdentity: mocks.number,
   withResourceIdentity: mocks.resource,
-  withIdentity: (_slot: number, action: (secret: object) => unknown) => action({}),
+  withIdentity: (_slot: number, action: (secret: object, info: object) => unknown) => action({}, {profile: [7]}),
   identityDiemKind: async(id?: string) => id ? 'channel' : 'user'
 }));
 vi.mock('@lib/blah/wasm', () => ({diem: mocks.diem}));
@@ -89,7 +89,7 @@ describe('Blah invocation boundary', () => {
     expect(mocks.bind).not.toHaveBeenCalled();
     expect(mocks.resource).toHaveBeenCalledWith(1, 'channel-id', expect.any(Function), false);
     expect(wrapApiCall).toHaveBeenCalledWith('blah.requestIdentityChallenge', {domain: 'news.example.org'}, expect.anything());
-    expect(mocks.diem).toHaveBeenLastCalledWith('prove', {domain: 'news.example.org'}, expect.objectContaining({keyID: '123', sessionID: '456'}), 1, 'channel');
+    expect(mocks.diem).toHaveBeenLastCalledWith('prove', {domain: 'news.example.org'}, expect.objectContaining({keyID: '123', sessionID: '456', actorProfile: [7]}), 1, 'channel');
     mocks.diem.mockImplementationOnce(async() => { change(); return {proof: [1]}; });
     await expect(invokeBlah(1, networker, 'channels.editTitle', {channel: {_: 'inputChannel', channel_id: 25, access_hash: '1'}, title: 'News'}, {blahResourceIdentity: 'channel-id'})).rejects.toThrow('session changed');
   });
