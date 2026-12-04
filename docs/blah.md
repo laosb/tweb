@@ -174,6 +174,9 @@ ownership to the current account through the existing identity-proven manager pa
 Every chat-identity proof also passes the account slot's own user profile as
 `actorProfile`: for a chat homed on another DC, whose call is relayed there, the runtime
 signs that user as the acting user (invocation statement v2); at the chat's home it is ignored.
+The saved chat number is the one the chat's home allocated. Another DC numbers the chat with
+its own alias, so for a chat homed elsewhere the ownership row, the claim and protected
+deletion resolve the chat's domain on the connected DC (once per session) instead.
 Handover means giving the recipient the chat's domain and recovery words. They restore,
 join, and claim ownership. Sharing words does not revoke the sender's custody.
 
