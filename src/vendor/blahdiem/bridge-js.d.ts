@@ -23,6 +23,8 @@ export interface ChallengeInfo {
     appID: string | null;
     appName: string | null;
     appVersion: string | null;
+    appIdentityID: number[] | null;
+    appDomain: string | null;
     redirectURI: string | null;
     scopes: string[] | null;
     codeChallenge: string | null;
@@ -178,6 +180,11 @@ export interface IdentityRequest {
     approvedChallenge: number[] | null;
     domains: string[] | null;
     fields: number[] | null;
+    /**
+     * The caller's own user profile, for a relayed invocation proof: its identity and home
+     * epoch are signed as the acting user (statement version 2).
+     */
+    actorProfile: number[] | null;
 }
 export interface DeviceInfo {
     id: string;
