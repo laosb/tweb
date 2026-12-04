@@ -48,6 +48,9 @@ async function chatIdentityCall(slot: number, networker: MTPNetworker, method: s
 
 export async function provenCall(slot: number, networker: MTPNetworker, method: string, params: unknown, options: BlahInvokeOptions = {}) {
   const resourceId = options.blahResourceIdentity;
+  // A chat identity homed on another DC is relayed there: the runtime then signs this slot's
+  // user as the acting user (statement v2). At the chat's own home it ignores the profile.
+  const actorProfile = resourceId ? await withIdentity(slot, async(_secret, info) => info.profile, false) : null;
   const use = resourceId ? <T>(action: Parameters<typeof withIdentity<T>>[1]) => withResourceIdentity(slot, resourceId, action, false) :
     <T>(action: Parameters<typeof withIdentity<T>>[1]) => withIdentity(slot, action);
   const domain = resourceId ? await use(async(secret) => secret.domain) : await bindIdentity(slot);
@@ -61,7 +64,7 @@ export async function provenCall(slot: number, networker: MTPNetworker, method: 
   const proof = await use(async(secret) => {
     const result = await diem('prove', secret, {challengeKind: 'invocation',
       challenge: challenge.data, approvedChallenge: challenge.data, expiresAt: challenge.expires_at,
-      query: queryBytes, ...binding}, slot, kind);
+      query: queryBytes, actorProfile, ...binding}, slot, kind);
     return new Uint8Array(result.proof);
   });
   const current = networker.getIdentityBinding();
