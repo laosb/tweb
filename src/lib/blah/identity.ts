@@ -9,6 +9,7 @@ import {dcDomain, fetchDCProfile, profileConfig, type SavedDC} from '@lib/blah/d
 import {decode, encode, exclusively, identityIDs, stored, storeEntries} from '@lib/blah/vault';
 import {diem, DiemKind, IdentityInfo, IdentitySecret} from '@lib/blah/wasm';
 import {ChatProfileKind, isChatProfileKind} from '@lib/blah/chatProfileKind';
+import {localChatId, type ResolveChat} from '@lib/blah/chatLocalId';
 import {custodyKey, openCustody, sealCustody} from '@lib/blah/custody';
 import {HostedNames, hostedDomain, hostingAPI, planHostedName, portableHosting, publishHosted} from '@lib/blah/hosting';
 
@@ -170,15 +171,23 @@ async function listIdentities() {
     ...await stored<IdentityMetadata>('metadata:' + id)})));
 }
 
-/** A saved attachment binds the chat to its local custody. */
-export async function chatIdentityForId(slot: number, chatId: ChatId) {
-  const identity = (await listIdentities()).find((entry) => entry.kind === 'channel' && entry.chatId === chatId &&
-    (!entry.home || entry.home === identityHome(slot)));
-  if(!identity) return;
-  return identity;
+/** Whether a saved chat number is the connected DC's own: the identity was saved hosted at this slot's DC. */
+export function chatHomedAtSlot(slot: number, entry: Partial<IdentityMetadata>) {
+  return !!entry.namespace && entry.home === identityHome(slot);
 }
 
-function identityHome(slot: number) {
+/** The chat identity whose chat has this number on the slot's DC; one homed elsewhere is found by its domain. */
+export async function chatIdentityForId(slot: number, chatId: ChatId, resolve: ResolveChat) {
+  const home = identityHome(slot);
+  const held = (await listIdentities()).filter((entry) => entry.kind === 'channel' && entry.chatId && (!entry.home || entry.home === home));
+  const local = held.find((entry) => chatHomedAtSlot(slot, entry) && entry.chatId === chatId);
+  if(local) return local;
+  const foreign = held.filter((entry) => !chatHomedAtSlot(slot, entry));
+  const numbers = await Promise.all(foreign.map((entry) => localChatId(entry, false, resolve, `${slot}:${home}`).catch((): undefined => undefined)));
+  return foreign.find((_entry, index) => numbers[index] === chatId);
+}
+
+export function identityHome(slot: number) {
   const home = getBlahConfig(slot).home;
   return `${home.identity}:${home.generation}`;
 }

@@ -10,6 +10,8 @@ vi.mock('@lib/blah/identity', () => ({
     if(!mock.account) await mock.save(await mock.diem('account', {}, {account}, slot, 'channel'));
   },
   publicationPending: mock.publication,
+  identityHome: () => 'home:1',
+  chatHomedAtSlot: (_slot: number, entry: {namespace?: string, home?: string}) => !!entry.namespace && entry.home === 'home:1',
   withResourceIdentity: async(_slot: number, _id: string, action: (...args: any[]) => unknown) =>
     action({}, {account: mock.account, domains: ['news.example.org'], profile: [1]}, mock.save)
 }));
@@ -20,6 +22,7 @@ vi.mock('@lib/blah/vault', () => ({stored: async(key: string, value?: unknown) =
   return mock.store.get(key);
 }}));
 import {chatIdentityAction, ChatIdentityChange} from '@lib/blah/chatIdentity';
+import {forgetLocalChatIds} from '@lib/blah/chatLocalId';
 
 const chat = {_: 'channel', id: 25, title: 'News', pFlags: {creator: true}};
 const updates = {_: 'updates', chats: [chat], users: [], updates: []} as Updates.updates;
@@ -40,6 +43,7 @@ function bind(manager: ReturnType<typeof managers>, change: ChatIdentityChange) 
   return chatIdentityAction(1, manager as any, {action: 'bind', id: 'resource', change});
 }
 beforeEach(() => {
+  forgetLocalChatIds();
   mock.identity.mockReset().mockImplementation(async() => ({identity: {id: 'resource', account: mock.account}}));
   mock.store.clear(); mock.store.set('metadata:resource', {kind: 'channel'}); mock.account = '';
   mock.publication.mockReset().mockResolvedValue(false);
@@ -50,7 +54,7 @@ beforeEach(() => {
 
 it('claims a bound chat for self with an empty password, its own proof and processed updates', async() => {
   const manager = managers();
-  mock.store.set('metadata:resource', {kind: 'channel', chatId: 25});
+  mock.store.set('metadata:resource', {kind: 'channel', chatId: 25, namespace: 'news-at-home', home: 'home:1'});
   await chatIdentityAction(1, manager as any, {action: 'claim', id: 'resource'});
   expect(manager.apiManager.invokeApi).toHaveBeenCalledWith('messages.editChatCreator', {
     peer: {_: 'inputPeerChannel', channel_id: 25, access_hash: '1'},
@@ -58,6 +62,36 @@ it('claims a bound chat for self with an empty password, its own proof and proce
   }, {blahResourceIdentity: 'resource', ignoreErrors: true, rawError: true});
   expect(manager.apiUpdatesManager.processUpdateMessage).toHaveBeenCalledWith(updates);
   expect(mock.diem).not.toHaveBeenCalled();
+});
+
+it('claims a chat homed on another DC by this DC\'s own number for it, resolved from its domain', async() => {
+  const manager = managers();
+  const resolveUsername = vi.fn().mockResolvedValue({_: 'channel', id: 77});
+  Object.assign(manager.appUsersManager, {resolveUsername});
+  // Restored here, the chat's saved number (25) is its home's; this DC knows it as 77.
+  mock.store.set('metadata:resource', {kind: 'channel', chatId: 25, namespace: '', home: 'home:1'});
+  mock.store.set('domain:resource', 'news.example.org');
+  await chatIdentityAction(1, manager as any, {action: 'claim', id: 'resource'});
+  await chatIdentityAction(1, manager as any, {action: 'claim', id: 'resource'});
+  expect(manager.apiManager.invokeApi).toHaveBeenCalledWith('messages.editChatCreator', expect.objectContaining({
+    peer: {_: 'inputPeerChannel', channel_id: 77, access_hash: '1'}}), expect.objectContaining({blahResourceIdentity: 'resource'}));
+  expect(manager.apiManager.invokeApi.mock.calls.every(([, params]) => params.peer.channel_id === 77)).toBe(true);
+  // One lookup per session.
+  expect(resolveUsername).toHaveBeenCalledExactlyOnceWith('news.example.org');
+  // Saved for another DC's slot, even a namespace does not make the saved number this DC's.
+  forgetLocalChatIds(); manager.apiManager.invokeApi.mockClear();
+  mock.store.set('metadata:resource', {kind: 'channel', chatId: 25, namespace: 'news-at-other', home: 'other:1'});
+  await chatIdentityAction(1, manager as any, {action: 'claim', id: 'resource'});
+  expect(manager.apiManager.invokeApi.mock.calls[0][1].peer.channel_id).toBe(77);
+});
+
+it('refuses to claim a chat homed elsewhere that does not resolve to a channel here', async() => {
+  const manager = managers();
+  Object.assign(manager.appUsersManager, {resolveUsername: vi.fn().mockResolvedValue({_: 'user', id: 77})});
+  mock.store.set('metadata:resource', {kind: 'channel', chatId: 25, namespace: ''});
+  mock.store.set('domain:resource', 'news.example.org');
+  await expect(chatIdentityAction(1, manager as any, {action: 'claim', id: 'resource'})).rejects.toEqual({type: 'CHANNEL_INVALID'});
+  expect(manager.apiManager.invokeApi).not.toHaveBeenCalled();
 });
 
 it('rejects an unattached identity before attempting a claim', async() => {

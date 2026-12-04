@@ -6,7 +6,8 @@ import type {AppPeersManager} from '@appManagers/appPeersManager';
 import type {AppProfileManager} from '@appManagers/appProfileManager';
 import type {ChannelsCreateChannel, CommunitiesCreate, InputFile, MissingInvitee, Updates} from '@layer';
 import {getBlahConfig} from '@config/blah';
-import {identityAction, IdentityMetadata, IdentityRequest, IdentityResponse, numberIdentity, publicationPending, withResourceIdentity} from '@lib/blah/identity';
+import {chatHomedAtSlot, identityAction, identityHome, IdentityMetadata, IdentityRequest, IdentityResponse, numberIdentity, publicationPending, withResourceIdentity} from '@lib/blah/identity';
+import {channelResolver, localChatId} from '@lib/blah/chatLocalId';
 import type {BlahInvokeOptions} from '@lib/blah/invoke';
 import {diemClient, verifySignature} from '@lib/blah/runtime';
 import {stored} from '@lib/blah/vault';
@@ -54,8 +55,12 @@ export function chatIdentityAction(slot: number, managers: Managers, request: Ch
 async function claimChat(slot: number, managers: Managers, id: string): Promise<ChatIdentityResponse> {
   const attachment = await stored<IdentityMetadata>('metadata:' + id);
   if(attachment?.kind !== 'channel' || !attachment.chatId) throw new Error('Select a bound chat identity.');
+  // The saved number is the chat's home's; a chat homed elsewhere has another number here.
+  const chatId = await localChatId({...attachment, domain: await stored<string>('domain:' + id)}, chatHomedAtSlot(slot, attachment),
+    channelResolver(managers.appUsersManager), `${slot}:${identityHome(slot)}`);
+  if(!chatId) throw {type: 'CHANNEL_INVALID'};
   const updates = await managers.apiManager.invokeApi('messages.editChatCreator', {
-    peer: managers.appChatsManager.getChannelInputPeer(attachment.chatId),
+    peer: managers.appChatsManager.getChannelInputPeer(chatId),
     user_id: {_: 'inputUserSelf'}, password: {_: 'inputCheckPasswordEmpty'}
   }, {blahResourceIdentity: id, ignoreErrors: true, rawError: true} as BlahInvokeOptions);
   managers.apiUpdatesManager.processUpdateMessage(updates);

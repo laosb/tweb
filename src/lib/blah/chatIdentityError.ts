@@ -11,6 +11,9 @@ export function chatIdentityError(cause: unknown, claiming = false) {
   };
   if(claiming) {
     keys.CHAT_ADMIN_REQUIRED = 'BlahChatClaimDenied';
+    // The runtime refuses the account's own profile as the actor of a relayed claim.
+    keys.invalidProfile = 'BlahChatActorProfileInvalid';
+    keys.wrongHome = 'BlahChatActorWrongHome';
     for(const code of ['USER_NOT_PARTICIPANT', 'USER_CHANNELS_TOO_MUCH', 'CHANNEL_PRIVATE', 'CHANNEL_INVALID', 'CHANNEL_PUBLIC_GROUP_NA']) {
       keys[code] = 'BlahChatClaimJoinFirst';
     }
