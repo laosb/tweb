@@ -43,8 +43,9 @@ export function SuccessionFlow(props: SuccessionPopupProps & {onClose?: () => vo
   const [status, setStatus] = createSignal<SuccessionStatus>();
   const [busy, setBusy] = createSignal(false);
   const [message, setMessage] = createSignal<JSX.Element>('');
-  let closed = false;
-  onCleanup(() => { closed = true; });
+  let closed = false, finished = false, passwordChecked = false;
+  // Closed after the DC accepted, by OK or by the close button: custody was swapped, so the account reloads.
+  onCleanup(() => { closed = true; if(status()?.done) finish(); });
   const step = (): SuccessionStep | undefined => status() ? successionStep(status()) : undefined;
 
   async function call(request: Omit<SuccessionRequest, 'id'>) {
@@ -64,10 +65,24 @@ export function SuccessionFlow(props: SuccessionPopupProps & {onClose?: () => vo
       shakeOnWrongPassword: true, rejectOtherErrors: true, callback: (password) => call({action: 'commit', password})});
   }
 
+  /**
+   * The DC's check asks for the password last, after the names moved: a set password is checked before anything
+   * moves, so that a user who forgot it stops here instead of halfway. Once per popup; not after the names moved.
+   */
+  async function checkPassword() {
+    if(passwordChecked || status()?.moved || status()?.transferring) return;
+    if((await managers.passwordManager.getState()).pFlags.has_password) {
+      await passwordPopup({titleLangKey: 'PleaseEnterCurrentPassword', button: {langKey: 'BlahSuccessionStart'},
+        shakeOnWrongPassword: true, rejectOtherErrors: true, callback: (password) => call({action: 'checkPassword', password})});
+    }
+    passwordChecked = true;
+  }
+
   async function advance(first: 'start' | 'transfer' | 'commit') {
     if(busy()) return;
     setBusy(true); setMessage('');
     try {
+      if(first !== 'commit') await checkPassword();
       let current = first === 'commit' ? status() : await call({action: first});
       if(first === 'start') current = await call({action: 'transfer'});
       if(current.phase === 'transferred' && !current.done) await commit();
@@ -78,10 +93,21 @@ export function SuccessionFlow(props: SuccessionPopupProps & {onClose?: () => vo
     } finally { if(!closed) setBusy(false); }
   }
 
+  /** Before a host was asked to move the names (a host that can't, `successionUnsupported`): drop the update. */
+  async function cancel() {
+    if(busy()) return;
+    setBusy(true); setMessage('');
+    try { await call({action: 'discard'}); } catch(error) {
+      if(!closed) setMessage(successionErrorText(error, props.cutoff));
+    } finally { if(!closed) setBusy(false); }
+  }
+
   onMount(() => { void call({action: 'status'}).catch((error) => setMessage(successionErrorText(error, props.cutoff))); });
 
   function finish() {
-    if(props.id) { props.onDone?.(); props.onClose?.(); }
+    if(finished) return;
+    finished = true;
+    if(props.id) { props.onDone?.(); if(!closed) props.onClose?.(); }
     // The account continues as the successor: every tab starts again and drops what it cached (refetch.ts).
     else apiManagerProxy.reloadEveryTab();
   }
@@ -98,6 +124,9 @@ export function SuccessionFlow(props: SuccessionPopupProps & {onClose?: () => vo
         <Show when={status().publish?.length} fallback={<>
           <p>{i18n('BlahSuccessionMovingNames')}</p>
           <Button primaryFilled text="BlahSuccessionStart" disabled={busy()} onClick={() => advance('transfer')} />
+          <Show when={!status().transferring && !status().moved}>
+            <Button primaryTransparent text="Cancel" disabled={busy()} onClick={cancel} />
+          </Show>
         </>}>
           <p>{i18n('BlahSuccessionPublishOwn', [status().publish.join(', ')])}</p>
           <Row clickable={() => exportProfile('profile.cbor', new Uint8Array(status().profile), 'application/cbor')} disabled={busy()}>

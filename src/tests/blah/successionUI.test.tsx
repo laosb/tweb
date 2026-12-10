@@ -107,3 +107,54 @@ it('shows the own domain to publish at, and the host\'s refusal with the journal
   await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionHostUnsupported'));
   expect(managers.appAccountManager.blahSuccession).toHaveBeenCalledWith({action: 'transfer', id: 'chat'});
 });
+
+it('checks a set password before anything moves, and stops there when it is cancelled', async() => {
+  const answers: Record<string, SuccessionStatus> = {
+    status: status(), checkPassword: status(), start: status({phase: 'signed'}),
+    transfer: status({phase: 'transferred', moved: true, publish: []}), commit: status({legacy: false, done: true})
+  };
+  managers.appAccountManager.blahSuccession.mockReset().mockImplementation(async({action}: any) => answers[action]);
+  managers.passwordManager.getState.mockResolvedValue({pFlags: {has_password: true}});
+  password.mockReset().mockRejectedValueOnce(undefined);
+  render(() => <SuccessionFlow cutoff={cutoff} />, document.body);
+  await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionExplain'));
+  document.querySelector('button').click();
+  await vi.waitFor(() => expect(password).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(document.querySelector('button').disabled).toBe(false));
+  expect(managers.appAccountManager.blahSuccession.mock.calls.map(([request]) => request.action)).toEqual(['status', 'status']);
+  // Entered: checked by the DC first, then the update runs, and the DC's own check asks once more.
+  password.mockImplementation(async({callback}: any) => callback({_: 'inputCheckPasswordSRP'}));
+  document.querySelector('button').click();
+  await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionDone'));
+  expect(managers.appAccountManager.blahSuccession.mock.calls.map(([request]) => request.action).slice(2))
+  .toEqual(['checkPassword', 'start', 'transfer', 'commit']);
+  expect(managers.appAccountManager.blahSuccession).toHaveBeenCalledWith({action: 'checkPassword', password: {_: 'inputCheckPasswordSRP'}, id: undefined});
+});
+
+it('reloads the account when the finished popup is closed instead of confirmed', async() => {
+  reload.mockReset();
+  managers.appAccountManager.blahSuccession.mockReset().mockResolvedValue(status({phase: 'transferred'}));
+  managers.passwordManager.getState.mockResolvedValue({pFlags: {}});
+  const dispose = render(() => <SuccessionFlow cutoff={cutoff} />, document.body);
+  await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionConfirming'));
+  managers.appAccountManager.blahSuccession.mockResolvedValue(status({legacy: false, done: true}));
+  document.querySelector('button').click();
+  await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionDone'));
+  dispose();
+  expect(reload).toHaveBeenCalledOnce();
+});
+
+it('offers to cancel the update while no host was asked to move the names', async() => {
+  managers.appAccountManager.blahSuccession.mockReset().mockImplementation(async({action}: any) =>
+    action === 'discard' ? status() : status({phase: 'signed', publish: []}));
+  render(() => <SuccessionFlow cutoff={cutoff} />, document.body);
+  await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionMovingNames'));
+  [...document.querySelectorAll('button')].find((button) => button.textContent === 'Cancel').click();
+  await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionExplain'));
+  expect(managers.appAccountManager.blahSuccession).toHaveBeenLastCalledWith({action: 'discard', id: undefined});
+  document.body.replaceChildren();
+  managers.appAccountManager.blahSuccession.mockReset().mockResolvedValue(status({phase: 'signed', transferring: true, publish: []}));
+  render(() => <SuccessionFlow cutoff={cutoff} />, document.body);
+  await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionMovingNames'));
+  expect([...document.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['BlahSuccessionStart']);
+});
