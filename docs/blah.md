@@ -235,7 +235,8 @@ there is no extra recovery-word step.
 3. The successor's device proves `blah.succeedIdentity` on the account's session, with the
    cloud password when one is set. Then custody, slot binding, metadata and names move in
    one write and every tab reloads. A lost answer is resolved with
-   `blah.getIdentitySuccession`.
+   `blah.getIdentitySuccession`. A refusal on the DC's ID follows the DC once and retries,
+   as any proven call does; the successor then re-points like any other identity.
 
 Each step resumes from the journal with the same bytes; it can be discarded only before a
 name moved. Held chat identities homed at the slot's DC succeed one by one from their row

@@ -10,6 +10,7 @@ import {logoutIdentity} from '@lib/blah/sessions';
 import {successionAction, type SuccessionRequest} from '@lib/blah/succession';
 import {identityErrorKey} from '@lib/blah/identityError';
 import type {IdentitySecret} from '@lib/blah/wasm';
+import rootScope from '@lib/rootScope';
 
 const cutoff = 1798761600;
 /** A Diem identity-key encoding whose byte 16 names Ed25519 (code 1). */
@@ -210,6 +211,34 @@ describe('identity succession', () => {
     expect(await run({action: 'commit', password})).toMatchObject({done: true});
     expect(proofs).toHaveLength(2);
     expect([queries[0][4], queries[1][4]]).toEqual([0, 1]);
+  });
+
+  it('follows a DC that re-keyed since signing once, and retries with a fresh proof', async() => {
+    const {identity} = await create();
+    await legacy();
+    const {run, refuse, queries} = session();
+    await run({action: 'start'});
+    state.published = new Uint8Array(state.store.get('succession:' + identity.id).profile);
+    await run({action: 'transfer'});
+    // The DC did not re-key: the refusal stands and the journal stays.
+    refuse({type: 'IDENTITY_HOME_INVALID'});
+    state.followDC.mockResolvedValueOnce(undefined);
+    await expect(run({action: 'commit'})).rejects.toMatchObject({type: 'IDENTITY_HOME_INVALID'});
+    expect(state.store.get('succession:' + identity.id)).toMatchObject({phase: 'transferred'});
+    expect(proofs).toHaveLength(1);
+    // It did: the slot re-pins, tells its tabs, and the successor proves again on a new challenge.
+    const dispatch = vi.spyOn(rootScope, 'dispatchEventOfAccount').mockImplementation(() => {});
+    const followed = {home: {identity: 'ef'.repeat(32), predecessor: 'ab'.repeat(32), generation: '1', domain: 'dc.example.org'}};
+    refuse({type: 'IDENTITY_HOME_INVALID'});
+    state.followDC.mockResolvedValueOnce(followed);
+    expect(await run({action: 'commit'})).toMatchObject({done: true});
+    expect(state.followDC).toHaveBeenCalledTimes(2);
+    expect(state.setConfig).toHaveBeenCalledWith(1, followed);
+    expect(dispatch).toHaveBeenCalledWith(1, 'blah_home_followed', 1);
+    dispatch.mockRestore();
+    expect(proofs).toHaveLength(3);
+    expect(queries).toHaveLength(3);
+    expect(state.store.get('custody:slot:1').id).toBe(successorID);
   });
 
   it('finishes from the DC\'s record when its first answer was lost, and only for this successor', async() => {
