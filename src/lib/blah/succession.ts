@@ -8,7 +8,7 @@ import {diem, type DeviceKey, type DiemKind, type IdentitySecret} from '@lib/bla
 import {custodyKey, openCustody, sealCustody} from '@lib/blah/custody';
 import {identityAlgorithm} from '@lib/blah/signing';
 import {fetchProfile} from '@lib/blah/profile';
-import {identityDiemKind, identityHome, latestPublishedProfile, publicationPending, useIdentity,
+import {followingDC, identityDiemKind, identityHome, latestPublishedProfile, publicationPending, useIdentity,
   type IdentityMetadata} from '@lib/blah/identity';
 import {hostedDomain, hostedLabels, portableHosting, publishHosted, transferHosted, type HostedNames} from '@lib/blah/hosting';
 import {provenCallWith, type ProofSigner} from '@lib/blah/invoke';
@@ -216,7 +216,12 @@ async function transfer(slot: number, id?: string) {
   await updateJournal(journal, publish.length ? {publish} : {publish: [], phase: 'transferred'});
 }
 
-/** Accepted: the successor's new device proves `blah.succeedIdentity` on this slot's session. */
+/**
+ * Accepted: the successor's new device proves `blah.succeedIdentity` on this slot's session. A proof refused on
+ * the DC's ID (`IDENTITY_HOME_INVALID`: the DC re-keyed since the successor was signed) follows the DC once and
+ * retries with a fresh challenge. The journaled successor keeps its home at the DC's former ID, which the DC
+ * accepts until the cutoff; the successor re-points like any custody at its first use after `finish`.
+ */
 async function commit(slot: number, api: ApiManager, request: SuccessionRequest): Promise<SuccessionStatus> {
   const {journal} = await predecessorJournal(slot, request.id);
   if(!journal) throw new Error('No identity key update is in progress.');
@@ -225,8 +230,8 @@ async function commit(slot: number, api: ApiManager, request: SuccessionRequest)
   const signer: ProofSigner = {domain: journal.domain, kind: journal.kind,
     use: (action) => action({domain: journal.domain, profile: encode(new Uint8Array(journal.profile)), device: journal.device})};
   try {
-    await provenCallWith(slot, networker, signer, 'blah.succeedIdentity',
-      {succession: new Uint8Array(journal.record), password: request.password});
+    await followingDC(slot, () => provenCallWith(slot, networker, signer, 'blah.succeedIdentity',
+      {succession: new Uint8Array(journal.record), password: request.password}));
   } catch(error) {
     // A retry after the DC accepted (its answer was lost) finishes from the record the DC holds.
     if((error as {type?: string}).type !== 'IDENTITY_SUCCEEDED' || !await accepted(api, journal)) throw error;

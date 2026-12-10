@@ -3,12 +3,12 @@ import {afterEach, beforeEach, vi} from 'vitest';
 
 const state = vi.hoisted(() => ({store: new Map<string, any>(), published: undefined as Uint8Array,
   serial: 0, transaction: vi.fn(), operation: vi.fn(), publish: vi.fn(), policy: vi.fn(), plan: vi.fn(),
-  succession: vi.fn(), verifySuccession: vi.fn(), transfer: vi.fn()}));
+  succession: vi.fn(), verifySuccession: vi.fn(), transfer: vi.fn(), followDC: vi.fn(), setConfig: vi.fn()}));
 vi.mock('@config/blah', () => ({default: {home: {}}, ensureBlahConfig: async() => {},
-  getBlahConfig: () => ({home: {identity: 'ab'.repeat(32), generation: '1', domain: 'dc.example.org'}})}));
+  getBlahConfig: () => ({home: {identity: 'ab'.repeat(32), generation: '1', domain: 'dc.example.org'}}), setBlahConfig: state.setConfig}));
 vi.mock('@lib/blah/homeStorage', () => ({bindHomeStorage: vi.fn(), requireHomeStorage: vi.fn(), clearAccountCaches: vi.fn()}));
 vi.mock('@lib/blah/accountStorage', () => ({requireAccountBinding: vi.fn()}));
-vi.mock('@lib/blah/discovery', () => ({dcDomain: (value: string) => value}));
+vi.mock('@lib/blah/discovery', () => ({dcDomain: (value: string) => value, followDC: state.followDC}));
 vi.mock('@lib/blah/profile', async(importOriginal) => ({...await importOriginal<object>(),
   profileDomain: (value: string) => value.trim().toLowerCase(), fetchProfile: async() => state.published}));
 /** The mock runtime's profiles are JSON; anything else stands for a profile that predates Diem v5. */
