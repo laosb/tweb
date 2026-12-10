@@ -10,6 +10,7 @@ import {WordsDisplay, WordsEntry, WordsVerify, splitWords} from '@lib/blah/Recov
 import {exportProfile} from '@lib/blah/profileFiles';
 import {profileDomain} from '@lib/blah/profile';
 import type {IdentityActions, IdentityRequest, IdentityView} from '@lib/blah/identity';
+import {identityErrorText} from '@lib/blah/identityError';
 import I18n, {i18n, type LangPackKey} from '@lib/langPack';
 import styles from '@lib/blah/identity.module.scss';
 
@@ -86,7 +87,7 @@ export function BlahPublicationCard(props: {identity: IdentityView, action: Iden
       const {publication} = await props.action({action: 'publication'});
       if(publication.pending) throw new Error(I18n.format('BlahProfileNeedsPublication', true));
       if(!controller.signal.aborted) await props.onReady();
-    } catch(error) { if(!controller.signal.aborted) setError((error as Error).message); }
+    } catch(error) { if(!controller.signal.aborted) setError(identityErrorText(error, props.identity.cutoff) || (error as Error).message); }
     finally { setBusy(false); }
   }
   return <Card title="BlahSignIn">
