@@ -45,7 +45,7 @@ export async function prepareAccountStorage() {
   }
 }
 
-const prefixes = ['home:', 'dc-profile:', 'slot:', 'reset-slot:', 'custody:slot:', 'enrollment:'];
+const prefixes = ['home:', 'dc-profile:', 'slot:', 'reset-slot:', 'custody:slot:', 'enrollment:', 'refetch-slot:', 'refetch-done:'];
 type Relocation = {removed: ActiveAccountNumber, destination: ActiveAccountNumber,
   source?: ActiveAccountNumber, sourceBinding?: string,
   phase: 'caches' | 'credentials' | 'vault' | 'finish'};
