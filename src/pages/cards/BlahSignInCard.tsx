@@ -46,6 +46,8 @@ export default function BlahSignInCard() {
   onMount(() => { void action({action: 'inspect'}).then((result) => {
     if(!cancelled && result.identity) { setIdentity(result.identity); setUnfinished(result.unfinished); setStep('publication'); }
   }).catch(() => {}); });
+  // Why this slot was signed out: a legacy identity past the cutoff (identity succession).
+  onMount(() => { void flow.managers.appAccountManager.blahSuccession({action: 'notice'}).then(({notice, cutoff}) => { if(!cancelled && notice) setError(identityErrorText({type: notice}, cutoff) || ''); }).catch(() => {}); });
   async function address(value: string, name?: IdentityRequest['hosted']) {
     if(busy()) return;
     domain = value; hosted = name; setError('');

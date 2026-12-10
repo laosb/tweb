@@ -109,6 +109,7 @@ const generated: GeneratedSettingsSearchData = {
     {id: 'AppBlahIdentityTab:BlahRenewalSettings', sectionId: 'AppBlahIdentityTab', kind: 'subsection', titleLangKey: 'BlahRenewalSettings'},
     {id: 'AppBlahIdentityTab:BlahRenewProfile', sectionId: 'AppBlahIdentityTab', kind: 'row', titleLangKey: 'BlahRenewProfile'},
     {id: 'AppBlahIdentityTab:BlahRestoreChatIdentity', sectionId: 'AppBlahIdentityTab', kind: 'row', titleLangKey: 'BlahRestoreChatIdentity'},
+    {id: 'AppBlahIdentityTab:BlahSuccessionChat', sectionId: 'AppBlahIdentityTab', kind: 'row', titleLangKey: 'BlahSuccessionChat'},
     {id: 'AppBlahIdentityTab:BlahUserID', sectionId: 'AppBlahIdentityTab', kind: 'row', titleLangKey: 'BlahUserID'},
     {id: 'AppBlahIdentityTab:BlahUserIDNotAllocated', sectionId: 'AppBlahIdentityTab', kind: 'row', titleLangKey: 'BlahUserIDNotAllocated'},
     {id: 'AppBlockedUsersTab:BlockedUsers', sectionId: 'AppBlockedUsersTab', kind: 'row', titleLangKey: 'BlockedUsers'},

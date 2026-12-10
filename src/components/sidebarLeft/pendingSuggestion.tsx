@@ -7,6 +7,7 @@ import createEmailSetupSuggestion from '@components/sidebarLeft/emailSetupSugges
 import createFrozenSuggestion from '@components/sidebarLeft/frozenSuggestion';
 import createNotificationsSuggestion from '@components/sidebarLeft/notificationsSuggestion';
 import createPasskeySetupSuggestion from '@components/sidebarLeft/passkeySetupSuggestion';
+import createSuccessionSuggestion from '@lib/blah/SuccessionSuggestion';
 import type {PendingSuggestionController} from '@components/sidebarLeft/pendingSuggestionController';
 import styles from '@components/sidebarLeft/pendingSuggestion.module.scss';
 import collapsedPanelStyles from '@components/sidebarLeft/collapsedPanelButton.module.scss';
@@ -110,6 +111,7 @@ export function renderPendingSuggestion(toElement: HTMLElement) {
     const birthdaySuggestions = createBirthdaySuggestions();
     const suggestions: Record<PendingSuggestionType, PendingSuggestionController> = {
       frozen: createFrozenSuggestion(),
+      blahSuccession: createSuccessionSuggestion(),
       notifications: createNotificationsSuggestion(),
       passkey: createPasskeySetupSuggestion(),
       birthdayContacts: birthdaySuggestions.contacts,
@@ -125,6 +127,7 @@ export function renderPendingSuggestion(toElement: HTMLElement) {
 
       const type = selectPendingSuggestion({
         frozen: suggestions.frozen.available(),
+        blahSuccession: suggestions.blahSuccession.available(),
         notifications: suggestions.notifications.available(),
         passkey: suggestions.passkey.available(),
         birthdayContacts: suggestions.birthdayContacts.available(),
