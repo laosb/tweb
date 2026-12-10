@@ -32,3 +32,5 @@ export {sealCustody} from '@lib/blah/custody';
 export {linkedAccountIdentity} from '@lib/blah/identity';
 export {deviceAlgorithm, identityAlgorithm, rawIdentityKey, signWith} from '@lib/blah/signing';
 export {fetchApplicationPair} from '@lib/blah/application';
+export {connectDC, refreshDC} from '@lib/blah/discovery';
+export {accountsShareHome} from '@lib/blah/homeStorage';
