@@ -129,13 +129,14 @@ export async function refreshDC(slot = 1): Promise<BlahConfig | undefined> {
 
 /**
  * Refetches the saved DC's profile after a proof failed on its ID, and accepts it as `refreshDC` does.
- * Returns the new configuration only when the DC re-keyed (the pin changed); the caller installs it.
+ * Returns the new configuration only when its pin differs from `pinned`, the caller's: another tab may have
+ * saved the re-keyed profile already, which this context has not installed yet. The caller installs it.
  */
-export async function followDC(slot: number): Promise<BlahConfig | undefined> {
+export async function followDC(slot: number, pinned: string): Promise<BlahConfig | undefined> {
   const saved = await savedDC(slot);
   if(!saved) return;
   const config = await acceptDC(saved.domain, await fetchDCProfile(saved.domain), slot);
-  return config.home.identity !== saved.version.id ? config : undefined;
+  return config.home.identity !== pinned ? config : undefined;
 }
 
 async function acceptDC(domain: string, profile: Uint8Array, slot: number): Promise<BlahConfig> {
