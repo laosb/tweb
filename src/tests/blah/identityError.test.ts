@@ -22,7 +22,8 @@ describe('identity error texts', () => {
     [{type: 'IDENTITY_SUCCESSION_INVALID'}, 'BlahSuccessionRefused'],
     [{type: 'hostingProblem', code: 'invalid-succession'}, 'BlahSuccessionRefused'],
     [{type: 'successionUnsupported'}, 'BlahSuccessionHostUnsupported'],
-    [{type: 'CHAT_ADMIN_REQUIRED'}, 'BlahChatCreatorRequired']
+    [{type: 'CHAT_ADMIN_REQUIRED'}, 'BlahChatCreatorRequired'],
+    [new Error('BLAH_DC_RETIRED'), 'BlahDCRetired']
   ])('maps %o to %s', (error, key) => {
     expect(identityErrorKey(error)).toBe(key);
   });
@@ -43,6 +44,7 @@ describe('identity error texts', () => {
     expect(identityErrorText({type: 'IDENTITY_ALGORITHM_RETIRED'})).toBeUndefined();
     runtime.cutoff = cutoff;
     expect(identityErrorText({type: 'IDENTITY_SUCCESSION_CLOSED'})).toBe(`BlahSuccessionClosed(${cutoffDate(cutoff)})`);
+    expect(identityErrorText({message: 'BLAH_DC_RETIRED'})).toBe(`BlahDCRetired(${cutoffDate(cutoff)})`);
   });
 
   it('backs chat identity errors, after their own texts', () => {

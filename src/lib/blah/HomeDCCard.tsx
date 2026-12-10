@@ -9,6 +9,7 @@ import {useAuthFlow} from '@/pages/authFlow';
 import apiManagerProxy from '@lib/apiManagerProxy';
 import {connectDC, savedDC} from '@lib/blah/discovery';
 import {i18n} from '@lib/langPack';
+import {identityErrorText} from '@lib/blah/identityError';
 import AuthCard from '@/pages/AuthCard';
 import styles from '@/pages/authFlow.module.scss';
 
@@ -16,7 +17,9 @@ import styles from '@/pages/authFlow.module.scss';
 export default function HomeDCCard() {
   const {accountNumber: slot, isLeaving} = useAuthFlow();
   const [busy, setBusy] = createSignal(false);
-  const [error, setError] = createSignal(blahStartupErrors.get(slot) || '');
+  // A retired DC's code reads as its dated text; other discovery errors are already sentences.
+  const text = (message: string) => message && (identityErrorText({message}) ?? message);
+  const [error, setError] = createSignal(text(blahStartupErrors.get(slot) || ''));
   let cancelled = false;
   let edited = false;
   const isGone = () => cancelled || isLeaving();
@@ -36,7 +39,7 @@ export default function HomeDCCard() {
     void savedDC(slot).then((saved) => {
       if(isGone() || edited) return;
       field.value = saved?.domain || new URL(location.href).searchParams.get('dc') || '';
-      setError(blahStartupErrors.get(slot) || '');
+      setError(text(blahStartupErrors.get(slot) || ''));
     }).catch((error) => { if(!isGone()) setError(String(error)); });
   });
   const cancelFocus = focusWhenSettled(input, () =>
@@ -55,7 +58,7 @@ export default function HomeDCCard() {
       if(!isGone()) apiManagerProxy.reloadEveryTab([], createAppURLForAccount(slot));
     } catch(error) {
       if(isGone()) return;
-      setError(error instanceof Error ? error.message : String(error));
+      setError(text(error instanceof Error ? error.message : String(error)));
       field.setState(InputState.Error);
       input.focus();
     } finally {
