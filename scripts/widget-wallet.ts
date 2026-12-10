@@ -69,7 +69,7 @@ export function pruneWidgetWallet(source: string, path: string, parse: (source: 
   if(path.endsWith('/appMessagesManager.ts')) {
     replace('import GramTransferDrafts, {GramTransferDraftContent, WALLET_FIRST_GRAMS_SUGGESTION} from \'@lib/wallet/transferMessages\';');
     replace('    this.gramTransferDrafts.clear();');
-    replace('this.pendingByMessageId[message.mid] ?? this.adoptGramTransferDraft(message)', 'this.pendingByMessageId[message.mid]');
+    replace('this.pendingByMessageId[fullMid] ?? this.adoptGramTransferDraft(message)', 'this.pendingByMessageId[fullMid]');
     replace('      this.gramTransferDrafts.settle(randomId, message.mid);');
     replace('\n    this.dispatchTonConnectRequest(message);');
     replace(`      if(!isLocalThreadUpdate) {
