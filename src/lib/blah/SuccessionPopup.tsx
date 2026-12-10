@@ -50,7 +50,9 @@ export function SuccessionFlow(props: SuccessionPopupProps & {onClose?: () => vo
 
   async function call(request: Omit<SuccessionRequest, 'id'>) {
     const result = await managers.appAccountManager.blahSuccession({...request, id: props.id});
+    // A commit still in flight when the popup was closed finishes the same way once the DC accepted.
     if(!closed) setStatus(result);
+    else if(result.done) finish();
     return result;
   }
 

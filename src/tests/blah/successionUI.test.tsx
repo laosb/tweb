@@ -158,3 +158,19 @@ it('offers to cancel the update while no host was asked to move the names', asyn
   await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionMovingNames'));
   expect([...document.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['BlahSuccessionStart']);
 });
+
+it('reloads once a commit still in flight when the popup was closed is accepted', async() => {
+  reload.mockReset();
+  managers.appAccountManager.blahSuccession.mockReset().mockResolvedValue(status({phase: 'transferred'}));
+  managers.passwordManager.getState.mockResolvedValue({pFlags: {}});
+  const dispose = render(() => <SuccessionFlow cutoff={cutoff} />, document.body);
+  await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionConfirming'));
+  let accept: (value: SuccessionStatus) => void;
+  managers.appAccountManager.blahSuccession.mockReturnValueOnce(new Promise((resolve) => accept = resolve));
+  document.querySelector('button').click();
+  await vi.waitFor(() => expect(accept).toBeDefined());
+  dispose();
+  expect(reload).not.toHaveBeenCalled();
+  accept(status({legacy: false, done: true}));
+  await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+});
