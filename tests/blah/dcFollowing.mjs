@@ -90,9 +90,15 @@ export async function checkDCFollowing(browser, origin, localRuntime) {
       const client = await fixture.diemClient();
       const {seed, data, profile, p384} = window.dcFollowing;
       const next = await client.dcSetup({data, seed, now: Math.floor(Date.now() / 1000), device: await p384(), profile, succeed: true});
-      return {id: next.id, profile: [...next.profile]};
+      // The successor's identity key (envelope key 2) against what the runtime issues to a fresh seed.
+      const {decode} = await import('/cbor.mjs');
+      const algorithm = fixture.identityAlgorithm(decode(next.profile)[2]);
+      const current = fixture.identityAlgorithm((await client.seeds.identity(client.seeds.generate().entropy)).publicKey);
+      return {id: next.id, profile: [...next.profile], algorithm, current};
     });
     assert.notEqual(successor.id, legacyDC.id);
+    assert.deepEqual(successor.algorithm, successor.current, 'the DC re-keys to the runtime\'s current identity algorithm');
+    assert.equal(successor.algorithm.legacy, false);
     served.set(domain, Buffer.from(successor.profile));
 
     const followed = await page.evaluate(async({domain, before}) => {
@@ -149,7 +155,7 @@ export async function checkDCFollowing(browser, origin, localRuntime) {
     assert.deepEqual(followed.slots, [followed.holder.namespace, followed.holder.namespace]);
     assert.notEqual(followed.slots[0], seedless.slots[0]);
     assert.equal(followed.chat.metadata.namespace, followed.chat.namespace);
-    console.log('PASS DC following: a legacy DC re-keyed with dcSetup({succeed: true}) re-pins two slots without a reset, a fresh slot binds the same namespace, the old home proves through the saved DC profile, and a holder, a seedless device and a chat identity re-point.');
+    console.log(`PASS DC following: a legacy DC re-keyed with dcSetup({succeed: true}) to ${successor.algorithm.name} (code ${successor.algorithm.code}) re-pins two slots without a reset, a fresh slot binds the same namespace, the old home proves through the saved DC profile, and a holder, a seedless device and a chat identity re-point.`);
   } finally {
     await context.close();
   }
