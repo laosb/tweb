@@ -83,6 +83,35 @@ export async function transferHosted(id: string, successorId: string, profile: n
   });
 }
 
+/**
+ * The hosting record for names this browser never recorded (a restore, a linked device, a succession): the
+ * profile's first domain is the apex of a host offering apex hosting, or a name at its parent's host. With `id`,
+ * only when that host says the identity holds the name, so an own domain below a host is never mistaken for it.
+ * Undefined for an own domain, or when no host answers.
+ */
+export async function probeHostedNames(domains: string[], id?: string): Promise<HostedNames | undefined> {
+  const api = (await diemClient()).hosting;
+  let domain: string;
+  try { domain = profileDomain(domains[0]); } catch{ return; }
+  if(!api) return;
+  let found: HostedNames;
+  try {
+    const policy = await api.policy(domain);
+    if(policy.domain === domain && policy.apex === true) found = {domain, held: ['@'], proofs: {}};
+  } catch{ /* Try the parent when apex hosting is unavailable. */ }
+  const parent = domain.split('.').slice(1).join('.');
+  if(!found && parent.includes('.')) {
+    try {
+      const policy = await api.policy(parent);
+      if(policy.domain === parent && policy.names) found = {domain: parent, held: [domain.split('.')[0]], proofs: {}};
+    } catch{ /* Own-domain profiles use manual publication. */ }
+  }
+  if(!found || !id) return found;
+  try {
+    if((await api.plan(found.domain, found.held, id)).some((name) => name.status === 'held')) return found;
+  } catch{ /* Unconfirmed: treated as an own domain. */ }
+}
+
 export async function planHostedName(domain: string, label: string, id: string): Promise<HostingPlanName> {
   try { domain = profileDomain(domain); } catch{ throw {type: 'BlahHostingInvalid'}; }
   return hostingCall(async() => {
