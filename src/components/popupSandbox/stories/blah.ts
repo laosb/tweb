@@ -7,6 +7,7 @@ function identityFixture(): IdentityView {
   return {id: '123456'.padEnd(64, '0'), kind: 'user', domain: 'alice.example.org', domains: ['alice.example.org'],
     holder: true, renewal: {profileDays: 180, deviceDays: 180, autoRenew: true}, publicationPending: true,
     notBefore: 1877904000, namespace: '', profile: [], account: '12345', expiresAt: 1893456000, devices: [],
+    identityAlgorithm: 'Ed25519', deviceAlgorithm: 'P-384', legacy: true, deviceLegacy: false, cutoff: 1877904000,
     hosting: {dc: '1a'.repeat(32), domain: 'old.example.org', account: '12345', epoch: '1', current: false,
       slot: {dc: '2b'.repeat(32), domain: 'dc.example.org'}}};
 }

@@ -1,8 +1,11 @@
 # Blah browser identities
 
-The Blah build uses Web K's MTProto transport with seed-derived identities: ML-DSA-65 for
-new ones, while an identity made before it stays Ed25519 (its published identity key says
-which one the seed derives). An identity has 24 BIP 39 English **recovery words**, its only
+The Blah build uses Web K's MTProto transport with seed-derived identities of the runtime's
+default algorithm (ML-DSA-87; the pinned `20261209-a8f4` release still derives ML-DSA-65),
+while an identity made before it stays Ed25519 (its published identity key says which one
+the seed derives). Ed25519 identities and P-256 devices are legacy: from the runtime's
+`legacyCutoff` they no longer sign. `src/lib/blah/signing.ts` holds the one table of
+identity algorithms; Blah Identity shows the identity and device key types. An identity has 24 BIP 39 English **recovery words**, its only
 backup. Each sign-in generates a fresh, non-extractable device key: ML-DSA-65 where the
 browser's WebCrypto has it, else ECDSA P-384 (a stored P-256 key still signs, its ECDSA
 signatures with a low S as Blah requires). The browser stores the
@@ -95,6 +98,8 @@ publishes the device before accepting the token. The joining browser stores its
 non-extractable device and optional encrypted seed before completing proof login.
 There is no local custody-password screen. Telegram two-step verification still applies.
 After installation, a failed or reloaded QR sign-in continues with the saved device. QR login cannot create a new account.
+The approver refuses a joining device that cannot verify every algorithm the identity uses:
+its identity key's and each unexpired certified device's (`keyCodes`).
 
 A device without the seed can use its existing session and log itself out. It cannot
 approve sign-ins, renew, or terminate other sessions. **Enter Recovery Words** checks
