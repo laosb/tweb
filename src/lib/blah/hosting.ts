@@ -1,4 +1,4 @@
-import type {HostingPlanName} from '@blahdiem/diem';
+import type {HostingPlanName, HostingPublished} from '@blahdiem/diem';
 import {diemClient} from '@lib/blah/runtime';
 import {profileDomain} from '@lib/blah/profile';
 import {stored} from '@lib/blah/vault';
@@ -68,19 +68,48 @@ const successionCodes = new Set(['invalid-succession', 'succession-closed', 'ide
 
 /**
  * Moves the names `id` holds to its successor `successorId` in one request (Diem's name transfer), publishing the
- * successor's `profile` with the succession `record`. Afterwards the successor holds them: its hosting state is
- * saved, the predecessor's is left for the caller to remove when the DC accepts the succession.
+ * successor's `profile` with the succession `record`, at a child name when one is held (a host answers transfers
+ * there, not at its apex). Afterwards the successor holds them: its hosting state is saved, the predecessor's is
+ * left for the caller to remove when the DC accepts the succession. A failure that says nothing moved (a refusal
+ * by the host, or the runtime's before sending) carries `nothingMoved` (`transferOutcomeUnknown`).
  */
 export async function transferHosted(id: string, successorId: string, profile: number[], record: number[]): Promise<HostedNames> {
   const state = await stored<HostedNames>('hosting:' + id);
   if(!state?.held.length) return;
-  return hostingCall(async() => {
-    const api = await hostingAPI();
-    const result = await api.transfer(state.domain, profile, record, {via: state.held[0]});
-    const moved: HostedNames = {domain: state.domain, held: hostedLabels(state.domain, result.domains), proofs: {}};
-    await stored('hosting:' + successorId, moved);
-    return moved;
-  });
+  let unknown = false;
+  try {
+    return await hostingCall(async() => {
+      const api = await hostingAPI();
+      let result: HostingPublished;
+      try {
+        result = await api.transfer(state.domain, profile, record, {via: state.held.find((label) => label !== '@') ?? state.held[0]});
+      } catch(error) {
+        unknown = transferOutcomeUnknown(error);
+        throw error;
+      }
+      const moved: HostedNames = {domain: state.domain, held: hostedLabels(state.domain, result.domains), proofs: {}};
+      await stored('hosting:' + successorId, moved);
+      return moved;
+    });
+  } catch(error) {
+    throw unknown ? error : Object.assign(error, {nothingMoved: true});
+  }
+}
+
+const clientErrors = new Set(['invalidLabel', 'nameTaken', 'unsolvable', 'invalidProof', 'noHostedName', 'hostNotListed',
+  'domainMismatch', 'unexpectedStatus', 'tooLarge', 'cancelled', 'unsupportedAlgorithm', 'successionUnsupported', 'successionMismatch']);
+
+/**
+ * Whether a failed transfer may have moved the names, from the runtime's raw error: the request may have reached
+ * the host (a transport failure or timeout, a server error), its answer could not be read (`invalidResponse`,
+ * `publishedMismatch`), or the host says the identity already succeeded, which only the served profile settles.
+ * Any other host refusal, and the runtime's own checks before sending, moved nothing.
+ */
+export function transferOutcomeUnknown(error: unknown) {
+  const {type, code, status} = (error ?? {}) as {type?: string, code?: string, status?: number};
+  if(status >= 500) return true;
+  if(type === 'hostingProblem') return code === 'identity-succeeded';
+  return !clientErrors.has(type);
 }
 
 /**

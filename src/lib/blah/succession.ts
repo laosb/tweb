@@ -212,11 +212,12 @@ async function transfer(slot: number, id?: string) {
     try {
       await transferHosted(journal.predecessor, journal.successor, journal.profile, journal.record);
     } catch(error) {
-      const type = (error as {type?: string}).type;
+      const {type, nothingMoved} = error as {type?: string, nothingMoved?: boolean};
       // An earlier transfer was answered after all: the names already serve this successor.
       if(type !== 'identity-succeeded' || !await serves(hosted[0] || journal.domain, journal.successor)) {
-        // The host refused the request itself: nothing moved, and the update can be cancelled again.
-        if(refusedTransfers.has(type)) await updateJournal(journal, {transferring: false});
+        // Refused by the host, or by the runtime before sending: the update can be cancelled again. An unknown
+        // outcome (the request may have reached the host) keeps the marker.
+        if(nothingMoved) await updateJournal(journal, {transferring: false});
         throw error;
       }
       await stored('hosting:' + journal.successor, {domain: state.domain, held: state.held, proofs: {}});
@@ -230,9 +231,6 @@ async function transfer(slot: number, id?: string) {
   }
   await updateJournal(journal, publish.length ? {publish} : {publish: [], phase: 'transferred'});
 }
-
-/** A host's refusals of a name transfer, each before anything moved (hosting.ts keeps their codes). */
-const refusedTransfers = new Set(['successionUnsupported', 'successionMismatch', 'invalid-succession', 'legacy-algorithm', 'succession-closed']);
 
 /**
  * Accepted: the successor's new device proves `blah.succeedIdentity` on this slot's session. A proof refused on
@@ -303,7 +301,7 @@ function discard(slot: number, id?: string) {
   return exclusively(async() => {
     const {journal} = await predecessorJournal(slot, id);
     if(!journal) return;
-    if(namesMayServeSuccessor(journal)) throw new Error('Your names already moved to the new keys. Finish the update.');
+    if(namesMayServeSuccessor(journal)) throw new Error('Moving your names to the new keys has started. Finish the update.');
     await storeEntries([[journalKey(journal.predecessor), null]]);
   });
 }
