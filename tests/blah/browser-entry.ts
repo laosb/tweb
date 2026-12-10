@@ -34,3 +34,4 @@ export {deviceAlgorithm, identityAlgorithm, rawIdentityKey, signWith} from '@lib
 export {fetchApplicationPair} from '@lib/blah/application';
 export {connectDC, refreshDC} from '@lib/blah/discovery';
 export {accountsShareHome} from '@lib/blah/homeStorage';
+export {successionAction} from '@lib/blah/succession';
