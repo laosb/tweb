@@ -145,7 +145,7 @@ export async function useIdentity<T>(slot: number, action: IdentityOperation<T>,
           await save(info);
         }
         // A seedless device's only own revision is a re-point (followHome), retried here like any other.
-        if(secret.publicationPending && await publish(secret, info)) await save(info, false);
+        if(secret.publicationPending) info = await retryPublication(slot, secret, info, kind, save);
       } catch{
         // A failed publisher keeps signed bytes durable for the next attempt.
       }
@@ -203,6 +203,30 @@ async function followHome(slot: number, secret: IdentitySecret, info: CurrentInf
     }
   }
   return next;
+}
+
+const hostProbes = new Map<string, number>();
+
+/**
+ * A pending revision's next attempt. A seedless device without a hosting record looks for the names' host again
+ * (at most hourly: the host may have been unreachable at the re-point), and adopts the revision another device
+ * published first when the host refuses its own as stale.
+ */
+async function retryPublication(slot: number, secret: IdentitySecret, info: CurrentInfo, kind: DiemKind, save: Save) {
+  if(!secret.seed && !await stored('hosting:' + info.id) && !(Date.now() < (hostProbes.get(info.id) ?? 0))) {
+    hostProbes.set(info.id, Date.now() + 3_600_000);
+    const found = await probeHostedNames(info.domains, info.id);
+    if(found) await stored('hosting:' + info.id, found);
+  }
+  try {
+    if(await publish(secret, info)) await save(info, false);
+    return info;
+  } catch(error) {
+    const published = !secret.seed && (error as {type?: string}).type === 'BlahHostingStale' && await publishedRepoint(slot, secret, info, kind);
+    if(!published) throw error;
+    await save(published, false);
+    return published;
+  }
 }
 
 /** The published revision when it names the slot's DC by its current ID and still lists this device; custody is kept otherwise. */

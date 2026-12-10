@@ -143,15 +143,39 @@ describe('following a re-keyed DC', () => {
     expect(identity.publicationPending).toBe(false);
   });
 
-  it('retries a seedless device\'s unpublished re-point at its next use', async() => {
+  it('retries a seedless device\'s unpublished re-point at its next use, finding the host it could not reach', async() => {
+    hold('alice', {seed: false});
+    // The host could not be reached at the re-point: no record, nothing sent.
+    state.policy.mockRejectedValue(new TypeError('Failed to fetch'));
+    // As publishHosted does: nothing to publish at without a hosting record.
+    state.publish.mockImplementation(async(id: string) => state.store.has('hosting:' + id));
+    expect((await identityAction(1, {action: 'inspect'})).identity.publicationPending).toBe(true);
+    expect(state.store.has('hosting:alice')).toBe(false);
+    state.policy.mockImplementation(async(domain: string) => {
+      if(domain !== 'example.org') throw {type: 'unexpectedStatus', status: 404};
+      return {domain, names: true, apex: false};
+    });
+    state.publish.mockClear();
+    await withIdentity(1, async() => {});
+    expect(state.store.get('hosting:alice')).toEqual({domain: 'example.org', held: ['alice'], proofs: {}});
+    expect(state.publish).toHaveBeenCalledOnce();
+    expect((await identityAction(1, {action: 'inspect'})).identity.publicationPending).toBe(false);
+  });
+
+  it('adopts the revision another device published when a seedless retry is refused as stale', async() => {
     hold('alice', {seed: false});
     state.store.set('hosting:alice', {domain: 'example.org', held: ['alice'], proofs: {}});
     state.publish.mockRejectedValueOnce({type: 'BlahHostingUnreachable'});
     expect((await identityAction(1, {action: 'inspect'})).identity.publicationPending).toBe(true);
+    const theirs = new Uint8Array(json(profile('alice', NEW, [other, device], 2)));
+    state.publish.mockImplementationOnce(async() => {
+      state.published.set('alice.example.org', theirs);
+      throw {type: 'BlahHostingStale'};
+    });
     await withIdentity(1, async() => {});
-    expect(state.publish).toHaveBeenCalledTimes(2);
-    expect((await identityAction(1, {action: 'inspect'})).identity.publicationPending).toBe(false);
-    expect(state.policy).not.toHaveBeenCalled();
+    const {identity} = await identityAction(1, {action: 'inspect'});
+    expect(new Uint8Array(identity.profile)).toEqual(theirs);
+    expect(identity.publicationPending).toBe(false);
   });
 
   it('adopts a re-pointed revision another device published, without signing its own', async() => {
