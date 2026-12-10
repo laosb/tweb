@@ -17,6 +17,7 @@ function pendingResult() {
   let reject: (reason: Error) => void;
   const result = navigationResult();
   result.finished = new Promise<void>((_resolve, rejectPromise) => reject = rejectPromise);
+  result.finished.catch(() => {}); // * the Navigation API marks its promises handled
   return {result, reject: (reason: Error) => reject(reason)};
 }
 
@@ -89,10 +90,11 @@ describe('Navigation API history queue', () => {
 
   it('continues after Back rejects without an event and leaves the next real Back alone', async() => {
     fakeNavigation.canGoBack = true;
-    fakeNavigation.back.mockImplementationOnce(() => ({
-      committed: Promise.reject(new Error('no back entry')),
-      finished: Promise.reject(new Error('no back entry'))
-    }));
+    fakeNavigation.back.mockImplementationOnce(() => {
+      const result = {committed: Promise.reject(new Error('no back entry')), finished: Promise.reject(new Error('no back entry'))};
+      result.finished.catch(() => {}); // * the Navigation API marks its promises handled
+      return result;
+    });
     const item: NavigationItem = {type: 'popup', onPop: vi.fn()};
     controller.pushItem(item);
     controller.removeItem(item);

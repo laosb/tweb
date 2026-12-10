@@ -6,7 +6,7 @@ let accountStorage: typeof import('@lib/blah/accountStorage');
 let accounts: typeof import('@lib/accounts/accountController')['default'];
 const session = vi.hoisted(() => ({encrypted: new Map<string, unknown>(), passcode: false, flush: vi.fn()}));
 const logout = vi.hoisted(() => vi.fn(() => { throw new Error('Reloading after logout'); }));
-vi.mock('@config/debug', () => ({default: false, MOUNT_CLASS_TO: {}}));
+vi.mock('@config/debug', () => ({default: false, DEBUG: false, MOUNT_CLASS_TO: {}}));
 vi.mock('@lib/rootScope', () => ({default: {dispatchEventSingle: logout, dispatchEvent: logout}}));
 vi.mock('@lib/passcode/keyHandoff', () => ({saveEncryptionKeyForHandoff: vi.fn()}));
 vi.mock('@lib/crypto/cryptoMessagePort', () => ({default: {
