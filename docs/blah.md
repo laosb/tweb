@@ -28,6 +28,20 @@ Changed identities or database generations reset incompatible sessions before
 loading caches, after app-passcode unlock when needed. Temporary discovery failures
 retain the verified pin and do not erase a compatible session.
 
+A DC that re-keys publishes its successor profile with the signed succession record.
+Each slot keeps two IDs: the pin (the DC's current ID, which every proof and QR link
+names) and the authority (the DC's first ID, which the slot's storage binding and
+numeric IDs belong to). Every fetch verifies the profile against the saved pin; a
+verified successor re-pins the slot in place, keeps its authority and restarts the
+profile version floor, so nothing is reset and nobody is signed out. A slot connected
+after the re-key binds the same authority. Identity homes then re-point to the new ID
+the first time each identity is used, on seed holders and seedless devices alike (a
+re-pointed revision another device already published is adopted); until then proofs
+carry the saved DC profile, which the runtime accepts until the legacy cutoff. An open
+tab follows a re-key when a proof fails on the DC's ID: it refetches the profile once
+and retries once. A DC still signing with a legacy key after the cutoff shows "This DC
+still uses keys that stopped working…" on **Connect to Blah**.
+
 Set `BLAH_APP` to the domain of the application's Diem profile. Every worker fetches and
 verifies that profile once before its first connection and derives the application's
 `api_id`/`api_hash` from its identity, so one build works on every DC. Set `BLAH_API_ID`
