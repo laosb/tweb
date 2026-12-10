@@ -14,7 +14,7 @@ import {deriveIdentity, deviceAlgorithm, identityAlgorithm, keyCodes} from '@lib
 import {ChatProfileKind, isChatProfileKind} from '@lib/blah/chatProfileKind';
 import {localChatId, type ResolveChat} from '@lib/blah/chatLocalId';
 import {custodyKey, openCustody, sealCustody} from '@lib/blah/custody';
-import {HostedNames, hostedDomain, hostingAPI, planHostedName, portableHosting, publishHosted} from '@lib/blah/hosting';
+import {HostedNames, hostedDomain, hostingAPI, planHostedName, portableHosting, probeHostedNames, publishHosted} from '@lib/blah/hosting';
 
 export type IdentityKind = 'user' | 'channel';
 /** `profileKind`: a chat identity's signed kind; custody saved before communities had one is `channel`. */
@@ -135,14 +135,15 @@ export async function useIdentity<T>(slot: number, action: IdentityOperation<T>,
       const binding = await stored<string>('slot:' + slot);
       if(binding && binding !== info.namespace) throw new Error('This account slot belongs to another identity.');
     }
-    if(maintain && secret.seed) {
+    if(maintain) {
       try {
         if(await retryHostedPublication(secret, info)) await save(info, false);
-        if(renewalPolicy(secret.renewal).autoRenew && renewalDue(info)) {
+        if(secret.seed && renewalPolicy(secret.renewal).autoRenew && renewalDue(info)) {
           info = await latestPublishedProfile(slot, secret, info, kind);
           info = await diem('renew', secret, {}, slot, kind);
           await save(info);
         }
+        // A seedless device's only own revision is a re-point (followHome), retried here like any other.
         if(secret.publicationPending && await publish(secret, info)) await save(info, false);
       } catch{
         // A failed publisher keeps signed bytes durable for the next attempt.
@@ -188,6 +189,9 @@ async function followHome(slot: number, secret: IdentitySecret, info: CurrentInf
   await save(next, pending, entries);
   if(!pending) return next;
   try {
+    // A device that never recorded the names (a seedless linked device) finds their host as a restore does.
+    const found = !await stored('hosting:' + next.id) && await probeHostedNames(next.domains, next.id);
+    if(found) await stored('hosting:' + next.id, found);
     if(await publish(secret, next)) await save(next, false);
   } catch(error) {
     // Another device published its re-pointed revision first.
@@ -357,21 +361,7 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
     if(request.action === 'restore' && !profile) throw new Error('No profile is published at this domain.');
     const runtime = await diemClient();
     const verified: ProfileInfo = profile ? await runtime.verifyProfile(profile, Math.floor(Date.now() / 1000), {verify: verifySignature}) : undefined;
-    const hostingDomain = verified ? profileDomain(verified.domains[0]) : domain;
-    let restoredHosting: HostedNames;
-    const parentDomain = hostingDomain.split('.').slice(1).join('.');
-    if(profile && runtime.hosting) {
-      try {
-        const policy = await runtime.hosting.policy(hostingDomain);
-        if(policy.domain === hostingDomain && policy.apex === true) restoredHosting = {domain: hostingDomain, held: ['@'], proofs: {}};
-      } catch{ /* Try the parent when apex hosting is unavailable. */ }
-      if(!restoredHosting && parentDomain.includes('.')) {
-        try {
-          const policy = await runtime.hosting.policy(parentDomain);
-          if(policy.domain === parentDomain && policy.names) restoredHosting = {domain: parentDomain, held: [hostingDomain.split('.')[0]], proofs: {}};
-        } catch{ /* Own-domain profiles use manual publication. */ }
-      }
-    }
+    const restoredHosting = verified ? await probeHostedNames(verified.domains) : undefined;
     return exclusively(async() => {
       const client = runtime;
       const seed = await client.seeds.restore(request.phrase || '');
