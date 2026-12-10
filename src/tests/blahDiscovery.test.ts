@@ -15,7 +15,7 @@ import {checkDCUpdate, connectDC, dcDomain, fetchDCProfile, profileConfig, refre
 
 const {publicKey} = generateKeyPairSync('rsa', {modulusLength: 2048});
 const version: DCDiscoveryResult = {
-  id: 'ab'.repeat(32), generation: '9007199254740993', revision: '9007199254740994', digest: 'cd'.repeat(32),
+  id: 'ab'.repeat(32), pin: 'ab'.repeat(32), predecessor: null, generation: '9007199254740993', revision: '9007199254740994', digest: 'cd'.repeat(32),
   namespaceGeneration: '9007199254740995', expiresAt: '9999999999',
   transportPublicKey: publicKey.export({format: 'pem', type: 'pkcs1'}).toString(),
   endpoints: [{host: 'dc.example.org', port: 8443, tls: true, transport: 'webSocket', path: '/mtproto/ws?route=one%2Ftwo'}]

@@ -6,11 +6,14 @@
 /** Keys remain with the caller; callbacks belong to one operation only. */
 export interface CryptoBackend {
   random(length: number): Uint8Array;
-  /** Raw public bytes: Ed25519 (32) for identity, SEC1 P-256 (65) for device.
-   * Return an empty identity key for device-only operations. */
+  /** Raw public bytes, whose length names the algorithm: ML-DSA-65 (1952), SEC1 P-384 (97),
+   * or legacy Ed25519 (32) and SEC1 P-256 (65). Return an empty identity key for
+   * device-only operations. */
   publicKey(role: 'identity' | 'device'): Uint8Array;
-  /** Identity: Ed25519. Device: ECDSA with SHA-256, fixed-width 64-byte r‖s. */
+  /** ML-DSA-65 (3309 bytes) or Ed25519; ECDSA as fixed-width r‖s (P-384 with SHA-384,
+   * P-256 with SHA-256). */
   sign(role: 'identity' | 'device', bytes: number[]): Promise<Uint8Array>;
+  /** Chooses the algorithm from the key length; the client's `verify` covers all four. */
   verify(key: number[], data: number[], signature: number[]): Promise<boolean>;
 }
 
@@ -56,6 +59,8 @@ export type HostingSolver = (puzzle: HostingPuzzle) => Promise<Uint8Array | numb
 export type HostingTarget = string | {apex: true};
 export interface HostingPolicy {
   domain: string; apex: boolean;
+  /** Whether the host accepts `hosting.transfer`. */
+  succession: boolean;
   /** Present only when the host serves child names. */
   names?: HostingNamesPolicy;
 }
@@ -83,23 +88,43 @@ export interface HostingProblemError {
 export interface HostingClientError {
   type: 'invalidLabel' | 'nameTaken' | 'unsolvable' | 'invalidProof' | 'noHostedName'
     | 'hostNotListed' | 'domainMismatch' | 'publishedMismatch' | 'invalidResponse'
-    | 'unexpectedStatus' | 'tooLarge' | 'cancelled' | 'unsupportedAlgorithm';
+    | 'unexpectedStatus' | 'tooLarge' | 'cancelled' | 'unsupportedAlgorithm'
+    | 'successionUnsupported' | 'successionMismatch';
   /** Present for unexpectedStatus. */
   status?: number;
 }
 
-/** A platform-held P-256 signing key. Persist the CryptoKey by structured clone, never bytes. */
+/** A platform-held signing key: ML-DSA-65 where WebCrypto has it, else ECDSA P-384 (a
+ * stored legacy P-256 key still signs). Persist the CryptoKey by structured clone, never bytes. */
 export interface DeviceKey {privateKey: CryptoKey; publicKey: Uint8Array}
-/** The public key uses Diem's purpose-qualified encoding; signer is non-extractable Ed25519. */
-export interface SeedIdentity {publicKey: Uint8Array; id: string; signer: CryptoKey}
+/** An ML-DSA-65 identity signer where WebCrypto cannot import the seed: it holds the derived
+ * seed in memory and signs with @noble/post-quantum until `destroy()` wipes it. */
+export interface SoftwareSigner {algorithm: {name: 'ML-DSA-65'}; sign(message: Uint8Array): Promise<Uint8Array>; destroy(): void}
+/** The public key uses Diem's purpose-qualified encoding. `signer` is a non-extractable
+ * CryptoKey (ML-DSA-65, or Ed25519 for a restored legacy identity) or a SoftwareSigner. */
+export interface SeedIdentity {publicKey: Uint8Array; id: string; signer: CryptoKey | SoftwareSigner}
 
 export interface Seeds {
   generate(): {words: string[]; entropy: Uint8Array};
   /** ASCII-case-insensitive BIP 39 words; rejects bad words, count or checksum. */
   restore(phrase: string): Uint8Array;
   words(entropy: Uint8Array | number[]): string[];
-  /** Optional identityPublicKey is a Diem encoding; rejects a mismatch. */
+  /** Derives ML-DSA-65, or the algorithm of the optional identityPublicKey (a Diem encoding,
+   * Ed25519 to restore a legacy identity); rejects a mismatch. */
   identity(entropy: Uint8Array | number[], identityPublicKey?: Uint8Array | number[]): Promise<SeedIdentity>;
+  /** The succession from the seed's `predecessorKey` (a Diem identity encoding, usually its
+   * legacy Ed25519 identity) to the seed's ML-DSA-65 identity, signed by both. Resolves only
+   * after Diem verifies the record; rejects `identityMismatch` when the seed does not derive
+   * `predecessorKey` or it is already the ML-DSA-65 identity. */
+  succession(entropy: Uint8Array | number[], predecessorKey: Uint8Array | number[]): Promise<{record: Uint8Array; successor: SeedIdentity}>;
+}
+
+/** A verified identity succession: both identity IDs (lowercase hex) and Diem encodings. */
+export interface IdentitySuccessionInfo {
+  predecessor: string;
+  successor: string;
+  predecessorKey: Uint8Array;
+  successorKey: Uint8Array;
 }
 
 export interface Hosting {
@@ -134,6 +159,18 @@ export interface Hosting {
   publish(domain: string, profile: Uint8Array | number[], options?: {via?: HostingTarget;
     proofs?: Record<string, number[]>; solver?: HostingSolver;
     transport?: HostingTransport; maxBits?: number}): Promise<HostingPublished>;
+  /** Publishes `profile`, the successor's, and moves the names of the predecessor in
+   * `succession` (an encoded identity succession, e.g. from `seeds.succession`) to it in one
+   * request at a name the predecessor holds (`via`, default the profile's first child name,
+   * then a listed apex). Rejects `successionUnsupported` before sending unless the host's
+   * policy has `succession`, and `successionMismatch` unless the succession's successor is
+   * the profile's identity. Proofs and solver as in `publish`, for the profile's new names.
+   * The host verifies the succession; its refusals are `hostingProblem`s with the codes
+   * `invalid-succession`, `succession-closed`, `identity-succeeded` and `legacy-algorithm`.
+   * Retrying an accepted transfer with the same bytes succeeds again. */
+  transfer(domain: string, profile: Uint8Array | number[], succession: Uint8Array | number[],
+    options?: {via?: HostingTarget; proofs?: Record<string, number[]>; solver?: HostingSolver;
+    transport?: HostingTransport; maxBits?: number}): Promise<HostingPublished>;
 }
 
 declare const deviceLinkSession: unique symbol;
@@ -166,7 +203,7 @@ export interface DiemDeviceLinkApproval {
 }
 /** `Open` is the arguments after the session; applications choose their own. */
 export interface DeviceLink<Open extends unknown[], Opened extends DeviceLinkOpened, Approval> {
-  /** Non-extractable P-256 device + fresh P-256 HPKE recipient; safe in any worker realm. */
+  /** Non-extractable ML-DSA-65 or P-384 device + fresh X-Wing HPKE recipient; safe in any worker realm. */
   begin(label: string): Promise<{request: Uint8Array; parameter: string; session: DeviceLinkSession}>;
   /** Consumes the session on success or failure. */
   open(session: DeviceLinkSession, ...args: Open): Promise<Opened>;
@@ -177,12 +214,24 @@ export interface DeviceLink<Open extends unknown[], Opened extends DeviceLinkOpe
 }
 
 export interface DiemClient {
+  /** Diem's LegacyCutoff.time, 1798761600 (2027-01-01T00:00:00Z) in Unix seconds. From then
+   * on applications such as Blah refuse fresh proofs, authorities and successions from legacy
+   * Ed25519 and P-256 keys; stored records still verify. Diem enforces no time rule here. */
+  legacyCutoff: number;
   seeds: Seeds;
+  /** ML-DSA-65 when `SubtleCrypto.supports` reports generate and sign for it, else P-384. */
   deviceKeys: {generate(): Promise<DeviceKey>};
+  /** Verifies Ed25519, P-256, P-384 (low-S only) and ML-DSA-65 (@noble/post-quantum),
+   * choosing by key length. */
+  verify: CryptoBackend['verify'];
   hosting: Hosting;
   deviceLink: DeviceLink<[response: Uint8Array | number[]], DiemDeviceLinkOpened, DiemDeviceLinkApproval>;
   /** Verifies stored public profiles, including lapsed ones, without domain binding.
    * Callers own identity pinning and persistent generation/revision floors. */
   verifyProfile(encoding: number[] | Uint8Array, now: number, crypto: Pick<CryptoBackend, 'verify'>): Promise<DiemProfile>;
+  /** Verifies an identity succession (at most 16,384 bytes): both signatures, distinct keys
+   * and a non-legacy successor. It proves only that both keys signed; the application
+   * decides whom it accepts it from and applies `legacyCutoff` itself. */
+  verifyIdentitySuccession(encoding: number[] | Uint8Array, crypto: Pick<CryptoBackend, 'verify'>): Promise<IdentitySuccessionInfo>;
 }
 export function createDiem(wasmURL?: string | URL): Promise<DiemClient>;

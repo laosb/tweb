@@ -1,8 +1,11 @@
 # Blah browser identities
 
-The Blah build uses Web K's MTProto transport with seed-derived Ed25519 identities.
-An identity has 24 BIP 39 English **recovery words**, its only backup. Each sign-in
-generates a fresh, non-extractable ECDSA P-256 device key. The browser stores the
+The Blah build uses Web K's MTProto transport with seed-derived identities: ML-DSA-65 for
+new ones, while an identity made before it stays Ed25519 (its published identity key says
+which one the seed derives). An identity has 24 BIP 39 English **recovery words**, its only
+backup. Each sign-in generates a fresh, non-extractable device key: ML-DSA-65 where the
+browser's WebCrypto has it, else ECDSA P-384 (a stored P-256 key still signs, its ECDSA
+signatures with a low S as Blah requires). The browser stores the
 CryptoKey object in IndexedDB and keeps the seed encrypted with AES-GCM under a
 separate non-extractable CryptoKey. No device private key is serialized or exported.
 The existing app passcode remains an optional additional lock. Telegram builds keep
@@ -190,7 +193,7 @@ a blocking request to chat opening.
 BlahDiem owns the cryptographic rules and the JavaScript/WASM implementation. Only matching
 type declarations live in `src/vendor/blahdiem/` (`diem.d.ts`, Diem's generic `diem-web.d.ts`
 and `bridge-js.d.ts`). The runtime loads lazily from the pinned CDN URL in
-`scripts/blah-config.mjs` (release `20261202-3544`, Diem v5 profiles only); set
+`scripts/blah-config.mjs` (release `20261209-a8f4`, Diem v5 profiles only); set
 `BLAH_DIEM_CDN_HOST` to override its DNS host.
 Keep production pins unchanged until the new runtime release is published. Local integration
 fixtures accept `BLAH_DIEM_LOCAL_DIST=/path/to/BlahDiem/Web/dist` for unpublished assets.

@@ -1,5 +1,6 @@
 import {stored, storeEntries} from '@lib/blah/vault';
 import type {IdentitySecret} from '@lib/blah/wasm';
+import {isDeviceKey} from '@lib/blah/signing';
 
 type Custody = Omit<IdentitySecret, 'identity' | 'seed' | 'id'> & {
   id: string,
@@ -11,8 +12,7 @@ export const custodyKey = (slot: number, id?: string) => id ? 'custody:chat:' + 
 
 /** CryptoKey objects are structured-cloned by IndexedDB; no private device bytes exist. */
 export async function sealCustody(secret: IdentitySecret, id: string): Promise<Custody> {
-  if(secret.device.privateKey.extractable || secret.device.privateKey.algorithm.name !== 'ECDSA' ||
-    (secret.device.privateKey.algorithm as EcKeyAlgorithm).namedCurve !== 'P-256' || !secret.device.privateKey.usages.includes('sign')) throw new Error('Invalid device custody.');
+  if(!isDeviceKey(secret.device.privateKey)) throw new Error('Invalid device custody.');
   const {seed, identity: _, ...publicAndDevice} = secret;
   const record: Custody = {...publicAndDevice, id};
   if(seed) {
