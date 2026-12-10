@@ -3,6 +3,10 @@ import {stored, exclusively, storeEntries, serializeAccountStorage, assertAccoun
 import {custodyKey, deleteSlotCustody} from '@lib/blah/custody';
 import {identityAction, removeSessionDevices} from '@lib/blah/identity';
 import pause from '@helpers/schedulers/pause';
+import {retiredNotice} from '@lib/blah/succession';
+
+// Identity succession runs in the worker's static graph, beside the custody it moves (see invoke.ts).
+export {successionAction} from '@lib/blah/succession';
 
 export type SessionDevices = {_: 'blah.sessionDevices', sessions: SessionDevice[], retired: Uint8Array[]};
 export type SessionDevice = {_: 'blah.sessionDevice', hash: string | number, device: Uint8Array};
@@ -35,8 +39,9 @@ export async function logoutIdentity(slot: number) {
   return serializeAccountStorage(() => exclusively(async() => {
     await assertAccountEpoch();
     if(await stored(custodyKey(slot))) {
+      const notice = await retiredNotice(slot);
       await deleteSlotCustody(slot);
-      await storeEntries([['enrollment:' + slot, null]]);
+      await storeEntries([['enrollment:' + slot, null], ...notice]);
     }
   }));
 }
