@@ -1,4 +1,6 @@
 import {T_ME_PREFIXES} from '@appManagers/constants';
+import blah from '@config/blah';
+import {isBlahLinkHost} from '@lib/blah/links';
 
 const TELEGRAM_LINK_HOSTS = ['t.me', 'telegram.me'];
 export const TELESCOPE_LINK_HOST = 'telesco.pe';
@@ -39,6 +41,7 @@ export function matchUrlHost(url: URL, hosts: string[]) {
  * tests `match?.prefix` instead of `match` treats every non-subdomain link as external.
  */
 export default function matchTelegramUrlHost(url: URL): {prefix?: string} | undefined {
+  if(blah && isBlahLinkHost(url)) return {};
   const match = matchUrlHost(url, TELEGRAM_LINK_HOSTS);
   if(!match) {
     return;

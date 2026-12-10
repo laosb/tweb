@@ -8,6 +8,8 @@ import {UserAuth} from '@appManagers/constants';
 import {MTMessage} from '@lib/mtproto/networker';
 import LIMIT_DEFAULTS from '@config/limitDefaults';
 import forgetFailedRequest from '@helpers/forgetFailedRequest';
+import blah from '@config/blah';
+import {setMeUrlPrefix} from '@lib/blah/links';
 
 type HashResult = {
   hash: number,
@@ -345,6 +347,7 @@ export default abstract class ApiManagerMethods extends AppManager {
       params: {},
       processResult: (config) => {
         this.config = config;
+        blah && setMeUrlPrefix(this.getAccountNumber(), config.me_url_prefix);
         this.rootScope.dispatchEvent('config', config);
         return config;
       },
