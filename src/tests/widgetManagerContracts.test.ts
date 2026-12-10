@@ -61,6 +61,9 @@ describe('widget call managers', () => {
     })} as any, 1);
     const call = {_: 'inputGroupCall', id: '1', access_hash: '2'} as const;
     expect(manager.saveGroupCall(call)).toBe(call);
+    expect(manager.registerInvitedToGroupCall({_: 'messageActionInviteToGroupCall', call, users: [1]})).toBeUndefined();
+    expect(manager.onConferenceInviteMessageEdit({_: 'message', id: 1} as any)).toBeUndefined();
+    expect(manager.onMessagesDeleted([1])).toBeUndefined();
     expect(await manager.getGroupCallJoinAs(123)).toEqual({peerIds: [], defaultPeerId: 123});
     await expect(manager.saveDefaultGroupCallJoinAs(123, 123)).resolves.toBeUndefined();
     for(const promise of [
