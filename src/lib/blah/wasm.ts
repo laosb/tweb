@@ -1,7 +1,8 @@
 import {getBlahConfig} from '@config/blah';
 import {DAY, renewalPolicy} from '@lib/blah/renewal';
 import {decode} from '@lib/blah/vault';
-import type {CryptoBackend, IdentityResult} from '@blahdiem/diem';
+import type {CryptoBackend, IdentityResult, SoftwareSigner} from '@blahdiem/diem';
+import {deriveIdentity, rawIdentityKey, signWith} from '@lib/blah/signing';
 
 export type DeviceKey = {privateKey: CryptoKey, publicKey: Uint8Array};
 export type IdentitySecret = {
@@ -10,7 +11,7 @@ export type IdentitySecret = {
   domain: string,
   profile: string,
   seed?: Uint8Array,
-  identity?: {publicKey: Uint8Array, id: string, signer: CryptoKey},
+  identity?: {publicKey: Uint8Array, id: string, signer: CryptoKey | SoftwareSigner},
   device: DeviceKey,
   renewal?: import('@lib/blah/renewal').RenewalPolicy,
   publicationPending?: boolean,
@@ -33,12 +34,11 @@ export function diem(operation: string, secret: IdentitySecret, extra: Record<st
     }
     const {diemClient, verifySignature} = await import('@lib/blah/runtime');
     const client = await diemClient();
-    secret.identity ||= secret.seed && await client.seeds.identity(secret.seed);
+    secret.identity ||= secret.seed && await deriveIdentity(client, secret.seed, decode(secret.profile));
     const backend: CryptoBackend = {
       random: (length) => crypto.getRandomValues(new Uint8Array(length)),
-      publicKey: (role) => role === 'identity' ? secret.identity?.publicKey.slice(-32) || new Uint8Array() : secret.device.publicKey,
-      sign: async(role, data) => new Uint8Array(await crypto.subtle.sign(role === 'identity' ? 'Ed25519' :
-        {name: 'ECDSA', hash: 'SHA-256'}, role === 'identity' ? secret.identity.signer : secret.device.privateKey, new Uint8Array(data))),
+      publicKey: (role) => role === 'identity' ? (secret.identity ? rawIdentityKey(secret.identity.publicKey) : new Uint8Array()) : secret.device.publicKey,
+      sign: (role, data) => signWith(role === 'identity' ? secret.identity.signer : secret.device.privateKey, new Uint8Array(data)),
       verify: verifySignature
     };
     const policy = renewalPolicy(secret.renewal);
@@ -47,7 +47,7 @@ export function diem(operation: string, secret: IdentitySecret, extra: Record<st
       dc: Array.from(Uint8Array.from(blah.home.identity.match(/../g), (hex) => parseInt(hex, 16))),
       dcDomain: blah.home.domain, generation: blah.home.generation,
       account: null, device: null, challenge: null, query: null, keyID: null, sessionID: null, expiresAt: null,
-      challengeKind: null, approvedChallenge: null, domains: null, fields: null, actorProfile: null,
+      challengeKind: null, approvedChallenge: null, domains: null, fields: null, actorProfile: null, dcProfile: null,
       ...extra}, backend);
   });
   queue = run.catch(() => {});
