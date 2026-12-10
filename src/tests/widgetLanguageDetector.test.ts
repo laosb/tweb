@@ -5,7 +5,7 @@ import usePeerLanguage, {processMessageForTranslation} from '@stores/peerLanguag
 const messages = vi.hoisted(() => new Map());
 vi.mock('@lib/tinyld/detect', async() => import('@/widget/omitted/languageDetector'));
 vi.mock('@lib/apiManagerProxy', () => ({default: {getMessageByPeer: (_peer: PeerId, mid: number) => messages.get(mid)}}));
-vi.mock('@lib/rootScope', () => ({default: {addEventListener() {}}}));
+vi.mock('@lib/rootScope', () => ({default: {myId: 1, addEventListener() {}}}));
 vi.mock('@lib/richMessage', () => ({flattenRichMessageContent: (message: any) => ({text: message.message})}));
 vi.mock('@lib/langPack', () => ({default: {langCodeNormalized: () => 'en'}}));
 vi.mock('@stores/appSettings', () => ({useAppSettings: () => [{translations: {doNotTranslate: [] as TranslatableLanguageISO[]}}]}));
@@ -26,7 +26,7 @@ it('settles to no language and releases every operation in the actual translatio
     });
     const operations = Array.from({length: 100}, (_, index) => {
       const mid = index + 1;
-      const message = {_: 'message', mid, peerId: 42, message: 'Support text ' + mid, pFlags: {}};
+      const message = {_: 'message', mid, peerId: 42, fromId: 42, message: 'Support text ' + mid, pFlags: {}};
       messages.set(mid, message);
       return processMessageForTranslation(42 as PeerId, mid, message as any);
     });

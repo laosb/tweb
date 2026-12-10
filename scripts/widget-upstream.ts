@@ -150,7 +150,7 @@ export function pruneWidgetUpstream(source: string, path: string, parse: (source
       return;
     }`);
   }
-  if(path.endsWith('/contextMenu.ts')) replace(',\n          \'.time-widget-network\'');
+  if(path.endsWith('/contextMenu.ts')) replace('\n  \'.time-widget-network\',');
   if(path.endsWith('/serviceWorker/index.service.ts')) {
     replace('|ttf|mesh)', '|ttf)');
   }
