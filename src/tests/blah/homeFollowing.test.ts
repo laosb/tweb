@@ -8,7 +8,7 @@ const OLD = 'ab'.repeat(32), NEW = 'ef'.repeat(32);
 const state = vi.hoisted(() => ({
   store: new Map<string, any>(), configs: new Map<number, any>(), published: new Map<string, Uint8Array>(),
   calls: [] as {operation: string, dc: string, dcProfile?: string}[], refuseRepoint: false,
-  publish: vi.fn(), followDC: vi.fn(), dispatch: vi.fn(), entries: [] as [string, unknown][][]
+  publish: vi.fn(), policy: vi.fn(), plan: vi.fn(), followDC: vi.fn(), dispatch: vi.fn(), entries: [] as [string, unknown][][]
 }));
 const text = (bytes: ArrayLike<number>) => new TextDecoder().decode(new Uint8Array(Array.from(bytes)));
 const json = (value: unknown) => Array.from(new TextEncoder().encode(JSON.stringify(value)));
@@ -49,7 +49,7 @@ vi.mock('@lib/blah/vault', async(importOriginal) => ({...await importOriginal<ob
 vi.mock('@lib/blah/runtime', () => {
   const identityKey = Array.from({length: 17 + 1952}, (_, index) => index === 16 ? 5 : 0);
   return {verifySignature: vi.fn(), loadedLegacyCutoff: () => 1798761600, diemClient: async() => ({
-    legacyCutoff: 1798761600,
+    legacyCutoff: 1798761600, hosting: {policy: state.policy, plan: state.plan},
     verifyProfile: async(bytes: Uint8Array) => {
       const profile = JSON.parse(text(bytes));
       return {...profile, identityKey, kind: 'user', generation: '1', revision: String(profile.revision), lapsed: false};
@@ -105,6 +105,8 @@ beforeEach(() => {
   state.store.set('dc-profile:1', {domain: 'dc.example.org', profile: encode(new TextEncoder().encode('successor')),
     version: {id: NEW, predecessor: OLD}, authority: OLD});
   state.publish.mockReset().mockResolvedValue(true);
+  state.policy.mockReset().mockRejectedValue({type: 'unexpectedStatus', status: 404});
+  state.plan.mockReset().mockImplementation(async(_domain: string, labels: string[]) => labels.map((label) => ({label, status: 'held'})));
   state.followDC.mockReset();
   state.dispatch.mockReset();
 });
@@ -124,12 +126,32 @@ describe('following a re-keyed DC', () => {
     expect(state.publish).toHaveBeenCalledWith('alice', expect.any(Array), ['alice.example.org']);
   });
 
-  it('re-points a seedless device, which needs no identity key', async() => {
+  it('re-points a seedless device, which needs no identity key, and publishes it at the name\'s host', async() => {
+    // A linked device without the seed never recorded the names: it finds their host, as a restore does.
     hold('alice', {seed: false});
+    state.policy.mockImplementation(async(domain: string) => {
+      if(domain !== 'example.org') throw {type: 'unexpectedStatus', status: 404};
+      return {domain, names: true, apex: false};
+    });
     const {identity} = await identityAction(1, {action: 'inspect'});
     expect(identity.holder).toBe(false);
     expect(custody().home.dc).toBe(NEW);
     expect(state.store.get('slot:1')).toBe(`alice@${NEW}`);
+    expect(state.store.get('hosting:alice')).toEqual({domain: 'example.org', held: ['alice'], proofs: {}});
+    expect(state.plan).toHaveBeenCalledWith('example.org', ['alice'], 'alice');
+    expect(state.publish).toHaveBeenCalledWith('alice', Array.from(Buffer.from(state.store.get('custody:slot:1').profile, 'base64')), ['alice.example.org']);
+    expect(identity.publicationPending).toBe(false);
+  });
+
+  it('retries a seedless device\'s unpublished re-point at its next use', async() => {
+    hold('alice', {seed: false});
+    state.store.set('hosting:alice', {domain: 'example.org', held: ['alice'], proofs: {}});
+    state.publish.mockRejectedValueOnce({type: 'BlahHostingUnreachable'});
+    expect((await identityAction(1, {action: 'inspect'})).identity.publicationPending).toBe(true);
+    await withIdentity(1, async() => {});
+    expect(state.publish).toHaveBeenCalledTimes(2);
+    expect((await identityAction(1, {action: 'inspect'})).identity.publicationPending).toBe(false);
+    expect(state.policy).not.toHaveBeenCalled();
   });
 
   it('adopts a re-pointed revision another device published, without signing its own', async() => {
