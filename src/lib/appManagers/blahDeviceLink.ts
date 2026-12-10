@@ -144,10 +144,10 @@ async function run(slot: number, api: ApiManager, request: DeviceLinkRequest, ke
     const result = await api.invokeApi('blah.getDeviceLink', {token}, options);
     check();
     const inspected = await client.deviceLink.inspect(parameter, new Uint8Array(result.request));
-    // Require support for the Ed25519 identity and P-256 approving device.
-    if(!inspected.verifies.includes(1) || !inspected.verifies.includes(2)) throw {type: 'BLAH_LINK_ALGORITHM'};
     const identity = await linkedAccountIdentity(slot, request.id);
     check();
+    // The joiner must verify this identity's key and every device that signs its profile.
+    if(!identity.codes.every((code) => inspected.verifies.includes(code))) throw {type: 'BLAH_LINK_ALGORITHM'};
     attempt.approval = {token, parameter, request: new Uint8Array(result.request), device: inspected.device, id: identity.id};
     return {label: inspected.label, id: identity.id, domain: identity.domain};
   }

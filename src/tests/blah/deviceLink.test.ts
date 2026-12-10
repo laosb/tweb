@@ -13,6 +13,11 @@ vi.mock('@lib/blah/runtime', () => ({diemClient: async() => ({deviceLink: {
 vi.mock('@lib/blah/identity', () => ({respondToLinkedDevice: mock.respond, installLinkedIdentity: mock.install, certifyLinkedDevice: mock.certify,
   linkedAccountIdentity: mock.identity, publicationPending: mock.publication, withIdentity: mock.use, hasLinkedEnrollment: mock.linked}));
 import {deviceLinkAction, parseDeviceLink} from '@lib/blah/deviceLink';
+import {keyCodes, ML_DSA_87_CODE} from '@lib/blah/signing';
+
+/** A Diem key encoding: byte 16 is the algorithm code, the raw key ends it. */
+const encoding = (code: number, length: number) => Array.from({length: 17 + length}, (_, i) => i === 16 ? code : 0);
+const device = (code: number, length: number) => ({key: encoding(code, length), expiresAt: Date.now() / 1000 + 86_400});
 
 const requestBytes = new Uint8Array([17, 1, 7]);
 const responseBytes = new Uint8Array([19, 1, 8]);
@@ -67,7 +72,7 @@ beforeEach(() => {
   mock.begin.mockResolvedValue({request: requestBytes, parameter, session: {destroy: mock.destroy}});
   mock.open.mockResolvedValue({profile: new Uint8Array(profile), domain: secret.domain, device: {privateKey: {}, publicKey: new Uint8Array(65)}, seed: contents});
   mock.inspect.mockResolvedValue({device: new Uint8Array([5]), label: 'New browser', verifies: [1, 2]});
-  mock.identity.mockResolvedValue({id: 'alice', domain: 'alice.example.org'});
+  mock.identity.mockResolvedValue({id: 'alice', domain: 'alice.example.org', codes: [1, 2]});
   mock.certify.mockResolvedValue({identity: info, manualPublication: false});
   mock.use.mockImplementation((_slot, action) => action(secret, info, mock.save));
   mock.publication.mockResolvedValue(false);
@@ -244,7 +249,24 @@ describe('O device-link approval', () => {
     mock.inspect.mockResolvedValue({device: [5], label: 'Native browser', verifies: [2]});
     await expect(h.run({action: 'inspect', link})).rejects.toMatchObject({type: 'BLAH_LINK_ALGORITHM'});
     expect(mock.certify).not.toHaveBeenCalled();
-    expect(mock.identity).not.toHaveBeenCalled();
+  });
+
+  it('requires the joiner to verify the identity key and every live device of this identity', async() => {
+    const now = Date.now() / 1000;
+    // An ML-DSA-87 identity with an ML-DSA-65 and a P-384 device, and an expired legacy P-256 one.
+    const current = keyCodes(encoding(ML_DSA_87_CODE, 2592), [device(5, 1952), device(7, 97), {key: encoding(2, 65), expiresAt: now - 1}]);
+    const legacy = keyCodes(encoding(1, 32), [device(7, 97)]);
+    for(const [codes, verifies, accepted] of [
+      [current, [ML_DSA_87_CODE, 5, 7], true], [current, [1, 2], false], [current, [5, 7], false],
+      [legacy, [1, 7], true], [legacy, [5, 7, ML_DSA_87_CODE], false]
+    ] as [number[], number[], boolean][]) {
+      mock.identity.mockResolvedValue({id: 'alice', domain: 'alice.example.org', codes});
+      mock.inspect.mockResolvedValue({device: [5], label: 'Joiner', verifies});
+      const inspected = harness().run({action: 'inspect', link});
+      if(accepted) await expect(inspected).resolves.toMatchObject({id: 'alice'});
+      else await expect(inspected).rejects.toMatchObject({type: 'BLAH_LINK_ALGORITHM'});
+    }
+    expect(mock.certify).not.toHaveBeenCalled();
   });
 
   it('refuses a non-holder before certification', async() => {

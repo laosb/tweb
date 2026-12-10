@@ -44,8 +44,10 @@ vi.mock('@lib/blah/runtime', () => ({verifySignature: vi.fn(), diemClient: async
   }},
   verifyProfile: async(bytes: Uint8Array) => {
     const info = readProfile(bytes);
-    return {...info, home: {dc: 'ab'.repeat(32), epoch: '1', account: info.account || null}, generation: '1', revision: String(info.revision)};
-  }, deviceLink: {respond: async() => new Uint8Array([99])},
+    // A Diem identity-key encoding names its algorithm at byte 16: ML-DSA-65 (5) unless the profile says otherwise.
+    const identityKey = info.identityKey ?? Array.from({length: 17 + 1952}, (_, i) => i === 16 ? 5 : 0);
+    return {...info, identityKey, home: {dc: 'ab'.repeat(32), epoch: '1', account: info.account || null}, generation: '1', revision: String(info.revision)};
+  }, deviceLink: {respond: async() => new Uint8Array([99])}, legacyCutoff: 1798761600,
   hosting: {publish: state.publish, policy: state.policy, plan: state.plan}
 })}));
 import {identityAction, withIdentity} from '@lib/blah/identity';

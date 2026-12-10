@@ -1,4 +1,7 @@
-const maximumProfileBytes = 100_000;
+/** Diem's `CBOR.maximumBytes`: the largest profile it decodes (about 38 ML-DSA-65 devices on an ML-DSA-87 identity). */
+export const maximumProfileBytes = 262_144;
+/** The same cap on a profile saved as base64 (custody's `profile`). */
+export const maximumEncodedProfileLength = Math.ceil(maximumProfileBytes / 3) * 4;
 
 /** GETs public CBOR without credentials, redirects or caching; undefined on 404. */
 async function fetchCBOR(url: string): Promise<Uint8Array> {
