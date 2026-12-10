@@ -1,6 +1,6 @@
 import {afterEach, expect, test, vi} from 'vitest';
 
-vi.mock('@lib/mtproto/rsaKeysManager', () => ({default: {prepare: vi.fn()}}));
+vi.mock('@lib/mtproto/rsaKeysManager', () => ({default: {prepare: vi.fn()}, RSAKeysManager: class {prepare = vi.fn();}}));
 vi.mock('@lib/mtproto/transports/controller', () => ({default: {pingTransportsRecent: async() => ({websocket: true})}}));
 
 import {Authorizer} from '@lib/mtproto/authorizer';

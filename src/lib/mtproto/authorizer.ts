@@ -136,7 +136,7 @@ export class Authorizer {
     dcConfigurator: DcConfigurator
   }) {
     safeAssign(this, options);
-    this.rsaKeysManager = new RSAKeysManager(options.dcConfigurator.accountNumber);
+    this.rsaKeysManager = new RSAKeysManager(options.dcConfigurator?.accountNumber);
     this.log = logger('AUTHORIZER');
     this.cached = {};
     this.preparedTemp = {};
