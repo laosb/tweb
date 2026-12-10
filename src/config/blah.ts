@@ -7,7 +7,12 @@ export type BlahConfig = {
   application?: {domain?: string, version?: string},
   expiresAt?: string,
   profileDigest?: string,
-  home?: {domain: string, identity: string, generation: string},
+  /**
+   * `identity` is the pin: the DC's current identity ID, the `dc` of every runtime call. `authority` is the
+   * DC's first ID, the namespace's permanent authority and the slot's storage binding; absent means `identity`
+   * (an operator bootstrap). `predecessor`: the ID the DC succeeded, while homes may still name it.
+   */
+  home?: {domain: string, identity: string, generation: string, authority?: string, predecessor?: string},
   defaultDcId: number,
   dcs: {
     id: number,

@@ -75,11 +75,15 @@ async function hasUnboundCache(slot: number) {
   return populated;
 }
 
-/** Mark incompatible caches before loading them; encrypted sessions are reset after unlock. */
+/**
+ * Mark incompatible caches before loading them; encrypted sessions are reset after unlock. A slot is bound
+ * to its DC's namespace authority, not to the pin: a re-keyed DC keeps the stored string, so nothing resets.
+ */
 export async function bindHomeStorage(binding: BlahConfig['home'], slot = 1) {
   await migrateHomeStorage();
   return exclusively(async() => {
-    const home = binding && JSON.stringify(binding);
+    // Key order and fields are those stored before DC succession existed.
+    const home = binding && JSON.stringify({domain: binding.domain, identity: binding.authority ?? binding.identity, generation: binding.generation});
     const previous = await stored<string>('home:' + slot);
     if(previous && (!home || previous === home)) return;
     if(previous || (!await stored('reset-slot:' + slot) && await hasUnboundCache(slot))) {

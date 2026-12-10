@@ -14,10 +14,12 @@ const keys: Record<string, LangPackKey> = {
   IDENTITY_SUCCESSION_INVALID: 'BlahSuccessionRefused',
   'invalid-succession': 'BlahSuccessionRefused',
   successionUnsupported: 'BlahSuccessionHostUnsupported',
-  CHAT_ADMIN_REQUIRED: 'BlahChatCreatorRequired'
+  CHAT_ADMIN_REQUIRED: 'BlahChatCreatorRequired',
+  // discovery.ts `dcRetired`: the DC adopted or followed still signs with a legacy key after the cutoff.
+  BLAH_DC_RETIRED: 'BlahDCRetired'
 };
 /** Keys whose `%1$s` is the legacy cutoff. */
-const dated = new Set<LangPackKey>(['BlahIdentityRetired', 'BlahSuccessionClosed']);
+const dated = new Set<LangPackKey>(['BlahIdentityRetired', 'BlahSuccessionClosed', 'BlahDCRetired']);
 
 /** The text key for an identity error, else undefined. Reads `type`, a host problem's `code`, then `message`. */
 export function identityErrorKey(cause: unknown): LangPackKey | undefined {
