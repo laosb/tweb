@@ -26,3 +26,9 @@ export {installLinkedIdentity, certifyLinkedDevice, removeSessionDevices} from '
 export {verifySignature} from '@lib/blah/runtime';
 
 export {deviceLinkAction} from '@appManagers/blahDeviceLink';
+export {getBlahConfig} from '@config/blah';
+export {encode} from '@lib/blah/vault';
+export {sealCustody} from '@lib/blah/custody';
+export {linkedAccountIdentity} from '@lib/blah/identity';
+export {deviceAlgorithm, identityAlgorithm, rawIdentityKey, signWith} from '@lib/blah/signing';
+export {fetchApplicationPair} from '@lib/blah/application';
