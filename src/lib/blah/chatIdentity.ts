@@ -126,7 +126,10 @@ async function bindChat(slot: number, managers: Managers, id: string, change: Ch
         const profiles = await apiManager.invokeApi('blah.getChannelProfile', {id: [channel]}, {ignoreErrors: true});
         const profile = profiles.find((entry) => String(entry.id) === String(chatId));
         const verified = profile && await (await diemClient()).verifyProfile(profile.profile, Math.floor(Date.now() / 1000), {verify: verifySignature});
-        if(verified?.kind !== profileKind || verified.id !== id || verified.home?.dc !== getBlahConfig(slot).home.identity ||
+        const home = getBlahConfig(slot).home;
+        // A home naming the DC's former ID (before it re-points) is this DC's too.
+        if(verified?.kind !== profileKind || verified.id !== id || !verified.home ||
+          (verified.home.dc !== home.identity && verified.home.dc !== home.predecessor) ||
           (verified.home.account && verified.home.account !== String(chatId))) throw error;
       }
       result = {chatId, missingInvitees: []};

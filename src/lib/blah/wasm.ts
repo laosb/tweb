@@ -1,6 +1,7 @@
 import {getBlahConfig} from '@config/blah';
+import type {SavedDC} from '@lib/blah/discovery';
 import {DAY, renewalPolicy} from '@lib/blah/renewal';
-import {decode} from '@lib/blah/vault';
+import {decode, stored} from '@lib/blah/vault';
 import type {CryptoBackend, IdentityResult, SoftwareSigner} from '@blahdiem/diem';
 import {deriveIdentity, rawIdentityKey, signWith} from '@lib/blah/signing';
 import {maximumEncodedProfileLength} from '@lib/blah/profile';
@@ -43,12 +44,15 @@ export function diem(operation: string, secret: IdentitySecret, extra: Record<st
       verify: verifySignature
     };
     const policy = renewalPolicy(secret.renewal);
+    // A re-keyed DC: a home still naming its predecessor proves through the saved successor profile.
+    const saved = operation === 'prove' && blah.home.predecessor ? await stored<SavedDC>('dc-profile:' + slot) : undefined;
+    const dcProfile = saved ? Array.from(decode(saved.profile)) : null;
     return client.identityOperation({profileLifetime: policy.profileDays * DAY, deviceLifetime: policy.deviceDays * DAY, operation, kind, domain: secret.domain, profile: Array.from(decode(secret.profile)),
       now: Math.floor(Date.now() / 1000),
       dc: Array.from(Uint8Array.from(blah.home.identity.match(/../g), (hex) => parseInt(hex, 16))),
       dcDomain: blah.home.domain, generation: blah.home.generation,
       account: null, device: null, challenge: null, query: null, keyID: null, sessionID: null, expiresAt: null,
-      challengeKind: null, approvedChallenge: null, domains: null, fields: null, actorProfile: null, dcProfile: null,
+      challengeKind: null, approvedChallenge: null, domains: null, fields: null, actorProfile: null, dcProfile,
       ...extra}, backend);
   });
   queue = run.catch(() => {});

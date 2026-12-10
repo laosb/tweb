@@ -2,7 +2,7 @@ import {getBlahConfig} from '@config/blah';
 import type MTPNetworker from '@lib/mtproto/networker';
 import {TLSerialization} from '@lib/mtproto/tl_utils';
 import type {InvokeApiOptions} from '@types';
-import {bindIdentity, chatIdentityForId, identityDiemKind, numberIdentity, completeEnrollment, pruneSessionDevices, withIdentity, withResourceIdentity} from '@lib/blah/identity';
+import {bindIdentity, chatIdentityForId, followingDC, identityDiemKind, numberIdentity, completeEnrollment, pruneSessionDevices, withIdentity, withResourceIdentity} from '@lib/blah/identity';
 import {diem, type DiemKind, type IdentitySecret} from '@lib/blah/wasm';
 import '@lib/blah/schema';
 
@@ -38,6 +38,10 @@ export type ProofSigner = {
 };
 
 export async function provenCall(slot: number, networker: MTPNetworker, method: string, params: unknown, options: BlahInvokeOptions = {}) {
+  return followingDC(slot, () => provenCallOnce(slot, networker, method, params, options));
+}
+
+async function provenCallOnce(slot: number, networker: MTPNetworker, method: string, params: unknown, options: BlahInvokeOptions) {
   const resourceId = options.blahResourceIdentity;
   // A chat identity homed on another DC is relayed there: the runtime then signs this slot's
   // user as the acting user (statement v2). At the chat's own home it ignores the profile.

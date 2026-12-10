@@ -3,7 +3,7 @@ import type MTPNetworker from '@lib/mtproto/networker';
 const mock = vi.hoisted(() => ({lookup: vi.fn(), resource: vi.fn(), user: vi.fn(), bind: vi.fn(), diem: vi.fn(), kind: vi.fn()}));
 vi.mock('@config/blah', () => ({getBlahConfig: () => ({home: {identity: 'home'}})}));
 vi.mock('@lib/blah/identity', () => ({chatIdentityForId: mock.lookup, withResourceIdentity: mock.resource, withIdentity: mock.user,
-  bindIdentity: mock.bind, identityDiemKind: mock.kind}));
+  bindIdentity: mock.bind, identityDiemKind: mock.kind, followingDC: (_slot: number, call: () => unknown) => call()}));
 vi.mock('@lib/blah/wasm', () => ({diem: mock.diem}));
 import {invokeBlah, provenCall} from '@lib/blah/invoke';
 
