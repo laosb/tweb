@@ -48,7 +48,8 @@ type Journal = {
 };
 
 export type SuccessionRequest = {
-  action: 'status' | 'start' | 'transfer' | 'commit' | 'discard' | 'notice',
+  /** `checkPassword`: verifies `password` (account.getPasswordSettings), before the popup moves anything. */
+  action: 'status' | 'checkPassword' | 'start' | 'transfer' | 'commit' | 'discard' | 'notice',
   /** A chat identity's ID; the slot's user identity when absent. */
   id?: string,
   password?: InputCheckPasswordSRP
@@ -103,7 +104,8 @@ export async function successionAction(slot: number, api: ApiManager, request: S
     return {legacy: false, holder: false, cutoff: notice ? (await diemClient()).legacyCutoff : 0, notice};
   }
   await ensureBlahConfig(slot);
-  if(request.action === 'start') await start(slot, request.id);
+  if(request.action === 'checkPassword') await api.invokeApi('account.getPasswordSettings', {password: request.password});
+  else if(request.action === 'start') await start(slot, request.id);
   else if(request.action === 'transfer') await transfer(slot, request.id);
   else if(request.action === 'commit') return commit(slot, api, request);
   else if(request.action === 'discard') await discard(slot, request.id);
