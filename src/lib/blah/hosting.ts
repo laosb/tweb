@@ -44,6 +44,8 @@ export async function hostingCall<T>(call: () => Promise<T>): Promise<T> {
   try { return await call(); } catch(error) {
     const {type, code, retryAfter} = error as {type?: string, code?: string, retryAfter?: number};
     if(type?.startsWith('Blah')) throw error;
+    // Identity succession's refusals keep their own codes (identityError.ts): the host's problems and the runtime's checks.
+    if(successionCodes.has(code || type)) throw {type: code || type, retryAfter: retryAfter ?? 0};
     const keys: Record<string, string> = {
       'name-taken': 'BlahHostingTaken', nameTaken: 'BlahHostingTaken',
       'rate-limited': 'BlahHostingRateLimited', 'too-many-claims': 'BlahHostingTooMany',
@@ -59,6 +61,26 @@ export async function hostingCall<T>(call: () => Promise<T>): Promise<T> {
     };
     throw {type: keys[code || type] || (type === 'hostingProblem' ? 'BlahHostingRejected' : 'BlahHostingUnreachable'), retryAfter: retryAfter ?? 0};
   }
+}
+
+const successionCodes = new Set(['invalid-succession', 'succession-closed', 'identity-succeeded', 'legacy-algorithm',
+  'successionUnsupported', 'successionMismatch']);
+
+/**
+ * Moves the names `id` holds to its successor `successorId` in one request (Diem's name transfer), publishing the
+ * successor's `profile` with the succession `record`. Afterwards the successor holds them: its hosting state is
+ * saved, the predecessor's is left for the caller to remove when the DC accepts the succession.
+ */
+export async function transferHosted(id: string, successorId: string, profile: number[], record: number[]): Promise<HostedNames> {
+  const state = await stored<HostedNames>('hosting:' + id);
+  if(!state?.held.length) return;
+  return hostingCall(async() => {
+    const api = await hostingAPI();
+    const result = await api.transfer(state.domain, profile, record, {via: state.held[0]});
+    const moved: HostedNames = {domain: state.domain, held: hostedLabels(state.domain, result.domains), proofs: {}};
+    await stored('hosting:' + successorId, moved);
+    return moved;
+  });
 }
 
 export async function planHostedName(domain: string, label: string, id: string): Promise<HostingPlanName> {

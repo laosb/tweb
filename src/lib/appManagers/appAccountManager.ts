@@ -416,6 +416,10 @@ export default class AppAccountManager extends AppManager {
     return identityAction(this.getAccountNumber(), request);
   }
 
+  public async blahSuccession(request: import('@lib/blah/succession').SuccessionRequest) {
+    return (await import('@lib/blah/sessions')).successionAction(this.getAccountNumber(), this.apiManager, request);
+  }
+
   public async blahDeviceLink(request: import('@lib/blah/deviceLinkTypes').DeviceLinkRequest) {
     const {deviceLinkAction} = await import('@lib/blah/invoke');
     return deviceLinkAction(this.getAccountNumber(), this.apiManager, request, this.timeManager.getServerTimeOffset());

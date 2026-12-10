@@ -2,7 +2,8 @@ import {webcrypto} from 'node:crypto';
 import {afterEach, beforeEach, vi} from 'vitest';
 
 const state = vi.hoisted(() => ({store: new Map<string, any>(), published: undefined as Uint8Array,
-  serial: 0, transaction: vi.fn(), operation: vi.fn(), publish: vi.fn(), policy: vi.fn(), plan: vi.fn()}));
+  serial: 0, transaction: vi.fn(), operation: vi.fn(), publish: vi.fn(), policy: vi.fn(), plan: vi.fn(),
+  succession: vi.fn(), verifySuccession: vi.fn(), transfer: vi.fn()}));
 vi.mock('@config/blah', () => ({default: {home: {}}, ensureBlahConfig: async() => {},
   getBlahConfig: () => ({home: {identity: 'ab'.repeat(32), generation: '1', domain: 'dc.example.org'}})}));
 vi.mock('@lib/blah/homeStorage', () => ({bindHomeStorage: vi.fn(), requireHomeStorage: vi.fn(), clearAccountCaches: vi.fn()}));
@@ -36,8 +37,10 @@ vi.mock('@lib/blah/runtime', () => ({verifySignature: vi.fn(), diemClient: async
       return new Uint8Array(32).fill(words[0] === 'ability' ? 2 : 1);
     },
     words: (seed: Uint8Array) => Array(24).fill(seed[0] === 2 ? 'ability' : 'abandon'),
-    identity: async(seed: Uint8Array) => ({id: seed[0].toString(16).padStart(2, '0').repeat(32), publicKey: seed.slice(), signer: {extractable: false}})
+    identity: async(seed: Uint8Array) => ({id: seed[0].toString(16).padStart(2, '0').repeat(32), publicKey: seed.slice(), signer: {extractable: false}}),
+    succession: state.succession
   },
+  verifyIdentitySuccession: state.verifySuccession,
   deviceKeys: {generate: async() => {
     const pair = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, false, ['sign', 'verify']);
     return {privateKey: pair.privateKey, publicKey: new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))};
@@ -48,7 +51,7 @@ vi.mock('@lib/blah/runtime', () => ({verifySignature: vi.fn(), diemClient: async
     const identityKey = info.identityKey ?? Array.from({length: 17 + 1952}, (_, i) => i === 16 ? 5 : 0);
     return {...info, identityKey, home: {dc: 'ab'.repeat(32), epoch: '1', account: info.account || null}, generation: '1', revision: String(info.revision)};
   }, deviceLink: {respond: async() => new Uint8Array([99])}, legacyCutoff: 1798761600,
-  hosting: {publish: state.publish, policy: state.policy, plan: state.plan}
+  hosting: {publish: state.publish, policy: state.policy, plan: state.plan, transfer: state.transfer}
 })}));
 import {identityAction, withIdentity} from '@lib/blah/identity';
 import type {IdentitySecret} from '@lib/blah/wasm';
@@ -102,6 +105,7 @@ beforeEach(() => {
   state.operation.mockReset().mockImplementation(operate);
   state.policy.mockReset().mockRejectedValue({type: 'unexpectedStatus', status: 404});
   state.plan.mockReset();
+  for(const mock of [state.succession, state.verifySuccession, state.transfer]) mock.mockReset();
   state.publish.mockReset().mockImplementation(async(_domain: string, bytes: number[]) => {
     state.published = new Uint8Array(bytes);
     return {identity: '01'.repeat(32), revision: '1', domains: JSON.parse(new TextDecoder().decode(state.published)).domains};
