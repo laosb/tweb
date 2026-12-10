@@ -36,6 +36,8 @@ import {RICH_TEXT_BUTTON_SELECTOR, setRichTextButton} from '@lib/richTextProcess
 import {TEXT_LINK_ATTRIBUTE} from '@helpers/dom/linkPress';
 import type {Middleware} from '@helpers/middleware';
 import replaceNonNumber from '@helpers/string/replaceNonNumber';
+import blah from '@config/blah';
+import {blahShortLinkPrefix} from '@lib/blah/links';
 
 export type WrapRichTextOptions = Partial<{
   entities: MessageEntity[],
@@ -711,7 +713,7 @@ export default function wrapRichText(text: string, options: WrapRichTextOptions 
         if(!options.noLinks && isDrawnAsItself(entities, nasty.i, endOffset, fullEntityText)) {
           const username = fullEntityText.slice(1);
 
-          element = wrapTelegramUrlToAnchor('t.me/' + username);
+          element = wrapTelegramUrlToAnchor((blah ? blahShortLinkPrefix() : 't.me/') + username);
           element.className = 'mention';
         }
 
