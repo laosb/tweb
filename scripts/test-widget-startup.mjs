@@ -32,7 +32,7 @@ export const managers = {
 };
 `;
 const stubs = {
-  '@config/blah': 'export default {widget: {param: true}};',
+  '@config/blah': 'const config = {widget: {param: true}}; export default config; export const getBlahConfig = () => config;',
   // The real scope (its events serve the language pack) with fixture managers and no worker to forward events to.
   '@lib/rootScope': `import {managers} from "fixture-state"; import rootScope from "./src/lib/rootScope";
     rootScope.managers = managers; rootScope.dispatchEvent = rootScope.dispatchEventSingle; export default rootScope;`,
