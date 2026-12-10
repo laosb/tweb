@@ -52,8 +52,6 @@ export function lowS({size, n, half}: Curve, signature: Uint8Array) {
 /**
  * Diem's wire code for ML-DSA-87, the algorithm of new identity keys (raw key 2,592 bytes, encoding 2,613,
  * signature 4,627); X-Wing holds 6.
- * TODO(ML-DSA-87): pin the BlahDiem web release that adds ML-DSA-87 (newer than 20261209-a8f4) and
- * vendor its declarations; until then the runtime derives no ML-DSA-87 identity.
  */
 export const ML_DSA_87_CODE = 8;
 
