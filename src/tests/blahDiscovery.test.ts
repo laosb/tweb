@@ -12,7 +12,7 @@ vi.mock('@lib/blah/vault', () => ({
 }));
 
 import {maximumProfileBytes} from '@lib/blah/profile';
-import {checkDCUpdate, connectDC, dcDomain, fetchDCProfile, profileConfig, refreshDC, restoreDC, transportKey} from '@lib/blah/discovery';
+import {checkDCUpdate, connectDC, dcDomain, dcRetired, fetchDCProfile, followDC, profileConfig, refreshDC, restoreDC, savedAuthority, transportKey} from '@lib/blah/discovery';
 
 const {publicKey} = generateKeyPairSync('rsa', {modulusLength: 2048});
 const version: DCDiscoveryResult = {
@@ -21,7 +21,7 @@ const version: DCDiscoveryResult = {
   transportPublicKey: publicKey.export({format: 'pem', type: 'pkcs1'}).toString(),
   endpoints: [{host: 'dc.example.org', port: 8443, tls: true, transport: 'webSocket', path: '/mtproto/ws?route=one%2Ftwo'}]
 };
-const saved = {domain: 'dc.example.org', profile: 'AQID', version};
+const saved = {domain: 'dc.example.org', profile: 'AQID', version, authority: version.id};
 const response = (body = new Uint8Array([1, 2, 3])) => new Response(body, {headers: {'Content-Type': 'application/cbor'}});
 
 beforeEach(() => {
@@ -72,7 +72,7 @@ it('imports PKCS#1 and SPKI RSA keys through WebCrypto and rejects unsupported k
 
 it('uses only verified client TLS WebSocket endpoints and preserves the signed path/query', async() => {
   const {config} = await profileConfig(saved.domain, new Uint8Array([1]));
-  expect(config.home).toEqual({domain: saved.domain, identity: version.id, generation: '9007199254740995'});
+  expect(config.home).toEqual({domain: saved.domain, identity: version.id, generation: '9007199254740995', authority: version.id});
   expect(config.dcs[0].url).toBe('wss://dc.example.org:8443/mtproto/ws?route=one%2Ftwo');
   for(const endpoints of [[], [{...version.endpoints[0], tls: false}], [{...version.endpoints[0], transport: 'tcp'}],
     [{...version.endpoints[0], path: '/a/../apiws'}]]) {
@@ -142,7 +142,7 @@ it('explains a DC profile that predates Diem v5, and accepts its re-signed profi
 
 it('keeps independent home pins and version floors for accounts sharing an origin', async() => {
   const first = await connectDC(saved.domain, 1);
-  const other = {...version, id: 'ef'.repeat(32), revision: '1', digest: '12'.repeat(32),
+  const other = {...version, id: 'ef'.repeat(32), pin: 'ef'.repeat(32), revision: '1', digest: '12'.repeat(32),
     endpoints: [{...version.endpoints[0], host: 'other.example.org'}]};
   state.verify.mockResolvedValueOnce(other);
   const second = await connectDC('other.example.org', 2);
@@ -154,4 +154,76 @@ it('keeps independent home pins and version floors for accounts sharing an origi
   expect(await restoreDC(2)).toEqual(second);
   expect(await restoreDC(1)).toEqual(first);
   await expect(connectDC('other.example.org', 1)).rejects.toThrow('another DC');
+});
+
+describe('a DC that re-keys (its succession, key 6)', () => {
+  const old = version.id, next = 'ef'.repeat(32);
+  const successor: DCDiscoveryResult = {...version, id: next, pin: next, predecessor: old, generation: '1', revision: '1', digest: '12'.repeat(32)};
+
+  it('passes the saved pin, and none on first discovery', async() => {
+    await connectDC(saved.domain);
+    expect(state.verify).toHaveBeenLastCalledWith(saved.domain, expect.any(Uint8Array), expect.any(Number), expect.anything(), null);
+    await refreshDC();
+    expect(state.verify).toHaveBeenLastCalledWith(saved.domain, expect.any(Uint8Array), expect.any(Number), expect.anything(), old);
+    await restoreDC();
+    expect(state.verify).toHaveBeenLastCalledWith(saved.domain, expect.any(Uint8Array), expect.any(Number), expect.anything(), old);
+  });
+
+  it('re-pins a saved slot, keeps its authority and restarts the version floor', async() => {
+    state.storage.set('dc-profile:1', saved);
+    state.verify.mockResolvedValueOnce(successor);
+    const config = await refreshDC();
+    expect(config.home).toEqual({domain: saved.domain, identity: next, generation: version.namespaceGeneration, authority: old, predecessor: old});
+    expect(state.bind).toHaveBeenCalledWith(config.home, 1);
+    expect(state.storage.get('dc-profile:1')).toMatchObject({version: successor, authority: old});
+    // The successor's own floor applies from now on, and its profile restores with the new pin.
+    state.verify.mockResolvedValueOnce(successor);
+    expect((await restoreDC()).home).toEqual(config.home);
+    expect(state.verify).toHaveBeenLastCalledWith(saved.domain, expect.any(Uint8Array), expect.any(Number), expect.anything(), next);
+    expect(() => checkDCUpdate(state.storage.get('dc-profile:1'), saved.domain, {...successor, revision: '0'})).toThrow('older');
+  });
+
+  it('refuses another ID without the record, another database generation, and a rollback to the predecessor', async() => {
+    expect(() => checkDCUpdate(saved, saved.domain, {...successor, predecessor: null})).toThrow('another DC');
+    expect(() => checkDCUpdate(saved, saved.domain, {...successor, predecessor: '34'.repeat(32)})).toThrow('another DC');
+    expect(() => checkDCUpdate(saved, saved.domain, {...successor, namespaceGeneration: '2'})).toThrow('another DC');
+    expect(() => checkDCUpdate(saved, 'other.example.org', successor)).toThrow('another DC');
+    const followed = {...saved, version: successor, authority: old};
+    expect(() => checkDCUpdate(followed, saved.domain, version)).toThrow('another DC');
+    // The runtime refuses a profile that neither is the pin nor succeeds it.
+    state.storage.set('dc-profile:1', followed);
+    state.verify.mockRejectedValueOnce(new Error('wrongHome'));
+    await expect(refreshDC()).rejects.toThrow('another DC');
+    expect(state.storage.get('dc-profile:1')).toEqual(followed);
+  });
+
+  it('binds a fresh slot that first sees the successor to the same authority', async() => {
+    state.verify.mockResolvedValueOnce(successor);
+    const config = await connectDC(saved.domain, 2);
+    expect(config.home).toMatchObject({identity: next, authority: old, predecessor: old});
+    expect(state.storage.get('dc-profile:2').authority).toBe(old);
+  });
+
+  it('defaults the authority of a record saved before succession existed', () => {
+    const {authority: _, ...legacy} = saved;
+    expect(savedAuthority(legacy)).toBe(old);
+    expect(savedAuthority({...legacy, version: successor})).toBe(old);
+  });
+
+  it('names a DC still on legacy keys after the cutoff, and keeps the saved pin', async() => {
+    state.storage.set('dc-profile:1', saved);
+    state.verify.mockRejectedValueOnce(new Error('legacyAlgorithm'));
+    vi.mocked(fetch).mockResolvedValueOnce(response());
+    await expect(refreshDC()).rejects.toThrow(dcRetired);
+    expect(state.storage.get('dc-profile:1')).toEqual(saved);
+  });
+
+  it('follows in place only when the pin changed', async() => {
+    expect(await followDC(1)).toBeUndefined();
+    state.storage.set('dc-profile:1', saved);
+    expect(await followDC(1)).toBeUndefined();
+    state.verify.mockResolvedValueOnce(successor);
+    expect((await followDC(1)).home.identity).toBe(next);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
 });

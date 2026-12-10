@@ -127,6 +127,32 @@ it('removes an incompatible home using normal account moves, preserving caches a
   await expect(accountStorage.requireAccountBinding(1)).rejects.toThrow('Reload Blah');
 });
 
+it('keeps the slot bound across a DC re-key: the binding names the authority, and a fresh slot shares it', async() => {
+  await homeStorage.bindHomeStorage(first, 1);
+  await cache('tweb-account-1');
+  await accounts.update(1, {userId: 1, dc1_auth_key: 'a'.repeat(512)});
+  await vault.stored('slot:1', 'identity-one');
+  const before = await vault.stored<string>('home:1');
+  expect(before).toBe(JSON.stringify(first));
+  // The pin moves to the successor; the authority stays the DC's first ID.
+  const followed = {...first, identity: 'ef'.repeat(32), authority: first.identity, predecessor: first.identity};
+  await homeStorage.bindHomeStorage(followed, 1);
+  await accountStorage.prepareAccountStorage();
+  expect(await vault.stored('home:1')).toBe(before);
+  expect(await vault.stored('reset-slot:1')).toBeUndefined();
+  expect(await vault.stored('slot:1')).toBe('identity-one');
+  expect(await cacheCount('tweb-account-1')).toBe(1);
+  expect(await accounts.get(1, true)).toMatchObject({userId: 1});
+  expect(logout).not.toHaveBeenCalled();
+  // A slot that first saw the successor names the same authority, so numeric IDs are shared.
+  await homeStorage.bindHomeStorage({...followed}, 2);
+  expect(await vault.stored('home:2')).toBe(before);
+  expect(await homeStorage.accountsShareHome(1, 2)).toBe(true);
+  // Another DC that merely names the old one is not that DC.
+  await homeStorage.bindHomeStorage({...first, identity: 'ef'.repeat(32)}, 3);
+  expect(await homeStorage.accountsShareHome(1, 3)).toBe(false);
+});
+
 it('clears unbound legacy and encrypted account caches, even beside a valid account', async() => {
   await cache('tweb-account-2', 'users__encrypted');
   await homeStorage.bindHomeStorage(first, 1);

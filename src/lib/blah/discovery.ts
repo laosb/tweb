@@ -5,8 +5,17 @@ import {diemClient, verifySignature} from '@lib/blah/runtime';
 import {decode, encode, exclusively, stored} from '@lib/blah/vault';
 import {bindHomeStorage, migrateHomeStorage} from '@lib/blah/homeStorage';
 
-export type SavedDC = {domain: string, profile: string, version: DCDiscoveryResult};
+/** `authority`: the DC's first identity ID; absent in records saved before DC succession, where it is `savedAuthority`'s default. */
+export type SavedDC = {domain: string, profile: string, version: DCDiscoveryResult, authority?: string};
 const storageKey = (slot: number) => 'dc-profile:' + slot;
+const boundElsewhere = 'This account slot is bound to another DC identity or database. Use another account slot.';
+/** An `Error` message: the DC still signs with a legacy key after the runtime's cutoff (`BlahDCRetired`). */
+export const dcRetired = 'BLAH_DC_RETIRED';
+
+/** The namespace authority a saved DC binds: a re-keyed DC's predecessor, else its own ID. */
+export function savedAuthority(saved: SavedDC) {
+  return saved.authority ?? saved.version.predecessor ?? saved.version.id;
+}
 
 export function dcDomain(input: string) {
   const value = input.trim().toLowerCase();
@@ -46,11 +55,18 @@ export async function transportKey(pem: string): Promise<BlahConfig['dcs'][numbe
   return {modulus: hex(jwk.n), exponent: hex(jwk.e)};
 }
 
-export async function profileConfig(domain: string, profile: Uint8Array) {
+/**
+ * `pinned`: the saved pin. The runtime then accepts the pinned DC or its verified successor (key 6) and
+ * returns the ID to pin next. `authority` is the slot's saved one; a fresh slot takes the predecessor's.
+ */
+export async function profileConfig(domain: string, profile: Uint8Array, pinned?: string, authority?: string) {
   let version: DCDiscoveryResult;
   try {
-    version = await (await diemClient()).verifyDCProfile(domain, profile, Math.floor(Date.now() / 1000), {verify: verifySignature});
+    version = await (await diemClient()).verifyDCProfile(domain, profile, Math.floor(Date.now() / 1000), {verify: verifySignature}, pinned ?? null);
   } catch(error) {
+    const code = (error as Error)?.message;
+    if(code === 'legacyAlgorithm') throw new Error(dcRetired);
+    if(code === 'wrongHome') throw new Error(boundElsewhere);
     if(!unreadableProfile(error)) throw error;
     throw new Error('This DC\'s profile is in an older format that this app no longer reads. Its operator needs to sign it again.');
   }
@@ -63,19 +79,26 @@ export async function profileConfig(domain: string, profile: Uint8Array) {
     throw new Error('The DC WebSocket path cannot be represented exactly by this browser.');
   }
   const config: BlahConfig = {discovery: true, defaultDcId: 1, expiresAt: version.expiresAt, profileDigest: version.digest,
-    home: {domain, identity: version.id, generation: version.namespaceGeneration},
+    home: {domain, identity: version.pin, generation: version.namespaceGeneration,
+      authority: authority ?? version.predecessor ?? version.pin, ...(version.predecessor ? {predecessor: version.predecessor} : {})},
     dcs: [{id: 1, url: url.href, rsaKey: await transportKey(version.transportPublicKey)}]};
   return {config, version};
 }
 
-/** `upgraded`: the saved profile predates Diem v5, so the DC's re-signed one restarts its version once. */
+/**
+ * `upgraded`: the saved profile predates Diem v5, so the DC's re-signed one restarts its version once.
+ * A followed succession (a new ID whose verified predecessor is the saved one) restarts it too; the
+ * domain and database generation never change.
+ */
 export function checkDCUpdate(previous: SavedDC, domain: string, next: DCDiscoveryResult, upgraded = false) {
   if(!previous) return;
   const before = previous.version;
-  if(previous.domain !== domain || before.id !== next.id || before.namespaceGeneration !== next.namespaceGeneration) {
-    throw new Error('This account slot is bound to another DC identity or database. Use another account slot.');
+  const followed = before.id !== next.id;
+  if(previous.domain !== domain || before.namespaceGeneration !== next.namespaceGeneration ||
+    (followed && next.predecessor !== before.id)) {
+    throw new Error(boundElsewhere);
   }
-  if(!upgraded && (BigInt(next.generation) < BigInt(before.generation) ||
+  if(!upgraded && !followed && (BigInt(next.generation) < BigInt(before.generation) ||
     (next.generation === before.generation && (BigInt(next.revision) < BigInt(before.revision) ||
       (next.revision === before.revision && next.digest !== before.digest))))) {
     throw new Error('The DC returned an older or conflicting profile.');
@@ -104,26 +127,40 @@ export async function refreshDC(slot = 1): Promise<BlahConfig | undefined> {
   return acceptDC(saved.domain, profile, slot);
 }
 
+/**
+ * Refetches the saved DC's profile after a proof failed on its ID, and accepts it as `refreshDC` does.
+ * Returns the new configuration only when the DC re-keyed (the pin changed); the caller installs it.
+ */
+export async function followDC(slot: number): Promise<BlahConfig | undefined> {
+  const saved = await savedDC(slot);
+  if(!saved) return;
+  const config = await acceptDC(saved.domain, await fetchDCProfile(saved.domain), slot);
+  return config.home.identity !== saved.version.id ? config : undefined;
+}
+
 async function acceptDC(domain: string, profile: Uint8Array, slot: number): Promise<BlahConfig> {
-  const {config, version} = await profileConfig(domain, profile);
+  const saved = await savedDC(slot);
+  const {config, version} = await profileConfig(domain, profile, saved?.version.id, saved && savedAuthority(saved));
   // Cache admission is independent of network success and runs before accepting transport pins.
   await bindHomeStorage(config.home, slot);
   await exclusively(async() => {
     const previous = await stored<SavedDC>(storageKey(slot));
+    if(previous && savedAuthority(previous) !== config.home.authority) throw new Error(boundElsewhere);
     try {
       checkDCUpdate(previous, domain, version);
     } catch(error) {
       if(!await unreadableSavedDC(previous)) throw error;
       checkDCUpdate(previous, domain, version, true);
     }
-    await stored<SavedDC>(storageKey(slot), {domain, profile: encode(profile), version});
+    await stored<SavedDC>(storageKey(slot), {domain, profile: encode(profile), version, authority: config.home.authority});
   });
   return config;
 }
 
 async function unreadableSavedDC(saved: SavedDC) {
+  if(!saved) return false;
   try {
-    await (await diemClient()).verifyDCProfile(saved.domain, decode(saved.profile), Math.floor(Date.now() / 1000), {verify: verifySignature});
+    await (await diemClient()).verifyDCProfile(saved.domain, decode(saved.profile), Math.floor(Date.now() / 1000), {verify: verifySignature}, saved.version.id);
     return false;
   } catch(error) {
     return unreadableProfile(error);
@@ -133,7 +170,7 @@ async function unreadableSavedDC(saved: SavedDC) {
 export async function restoreDC(slot = 1): Promise<BlahConfig> {
   const saved = await savedDC(slot);
   if(!saved) throw new Error('Choose a DC domain before connecting.');
-  const {config, version} = await profileConfig(dcDomain(saved.domain), decode(saved.profile));
+  const {config, version} = await profileConfig(dcDomain(saved.domain), decode(saved.profile), saved.version.id, savedAuthority(saved));
   checkDCUpdate(saved, saved.domain, version);
   await bindHomeStorage(config.home, slot);
   return config;
