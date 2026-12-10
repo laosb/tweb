@@ -22,6 +22,13 @@ describe('per-slot seed custody', () => {
     secret.seed.fill(0);
   });
 
+  it('names the key algorithms and the runtime\'s cutoff in the identity view', async() => {
+    const {identity} = await create();
+    // The mock runtime's identity key is ML-DSA-65; its devices are stored P-256 keys.
+    expect(identity).toMatchObject({identityAlgorithm: 'ML-DSA-65', deviceAlgorithm: 'P-256', legacy: false, deviceLegacy: true,
+      cutoff: (await (await import('@lib/blah/runtime')).diemClient()).legacyCutoff});
+  });
+
   it('keeps a different device for each slot, even when recovery words are the same', async() => {
     const a = await create(); const b = await create(2);
     expect(a.identity.id).toBe(b.identity.id);

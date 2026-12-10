@@ -11,6 +11,7 @@ vi.mock('@lib/blah/vault', () => ({
   decode: (value: string) => new Uint8Array(Buffer.from(value, 'base64'))
 }));
 
+import {maximumProfileBytes} from '@lib/blah/profile';
 import {checkDCUpdate, connectDC, dcDomain, fetchDCProfile, profileConfig, refreshDC, restoreDC, transportKey} from '@lib/blah/discovery';
 
 const {publicKey} = generateKeyPairSync('rsa', {modulusLength: 2048});
@@ -47,12 +48,16 @@ it('fetches credential-free CBOR with no redirects and a deadline', async() => {
   }));
 });
 
-it('bounds streamed bodies as well as content-length and rejects HTTP/type errors', async() => {
-  for(const result of [new Response('', {status: 503}), new Response('html'), response(new Uint8Array(100_001)),
-    new Response(new Uint8Array(0), {headers: {'Content-Type': 'application/cbor', 'Content-Length': '100001'}})]) {
+it('bounds streamed bodies as well as content-length at Diem\'s CBOR limit and rejects HTTP/type errors', async() => {
+  for(const result of [new Response('', {status: 503}), new Response('html'), response(new Uint8Array(maximumProfileBytes + 1)),
+    new Response(new Uint8Array(0), {headers: {'Content-Type': 'application/cbor', 'Content-Length': String(maximumProfileBytes + 1)}})]) {
     vi.mocked(fetch).mockResolvedValueOnce(result);
     await expect(fetchDCProfile(saved.domain)).rejects.toThrow();
   }
+  // A profile listing many ML-DSA devices under an ML-DSA-87 identity exceeds the former 100,000-byte cap.
+  const large = new Uint8Array(maximumProfileBytes).fill(7);
+  vi.mocked(fetch).mockResolvedValueOnce(response(large));
+  await expect(fetchDCProfile(saved.domain)).resolves.toEqual(large);
 });
 
 it('imports PKCS#1 and SPKI RSA keys through WebCrypto and rejects unsupported keys', async() => {

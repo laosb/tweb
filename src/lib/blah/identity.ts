@@ -8,7 +8,7 @@ import {bindHomeStorage} from '@lib/blah/homeStorage';
 import {dcDomain, fetchDCProfile, profileConfig, type SavedDC} from '@lib/blah/discovery';
 import {decode, encode, exclusively, identityIDs, stored, storeEntries} from '@lib/blah/vault';
 import {diem, DiemKind, IdentityInfo, IdentitySecret} from '@lib/blah/wasm';
-import {deriveIdentity} from '@lib/blah/signing';
+import {deriveIdentity, deviceAlgorithm, identityAlgorithm, keyCodes} from '@lib/blah/signing';
 import {ChatProfileKind, isChatProfileKind} from '@lib/blah/chatProfileKind';
 import {localChatId, type ResolveChat} from '@lib/blah/chatLocalId';
 import {custodyKey, openCustody, sealCustody} from '@lib/blah/custody';
@@ -21,8 +21,13 @@ export type IdentityMetadata = {kind: IdentityKind, profileKind?: ChatProfileKin
 export type IdentityHosting = {dc: string, domain?: string, account?: string, epoch: string, current: boolean,
   slot: {dc: string, domain: string}};
 type CurrentInfo = IdentityInfo;
+/**
+ * `identityAlgorithm` and `deviceAlgorithm` are names from `signing.ts`'s tables (undefined for an unknown key);
+ * `legacy`: the identity key stops acting at `cutoff`, the runtime's `legacyCutoff` (Unix seconds).
+ */
 export type IdentityView = Omit<CurrentInfo, 'proof'> & Partial<IdentityMetadata> & {domain: string, renewal: RenewalPolicy,
-  publicationPending: boolean, holder: boolean, hosting?: IdentityHosting, hostedNames?: HostedNames, hostingAvailable?: boolean};
+  publicationPending: boolean, holder: boolean, hosting?: IdentityHosting, hostedNames?: HostedNames, hostingAvailable?: boolean,
+  identityAlgorithm?: string, deviceAlgorithm?: string, legacy: boolean, deviceLegacy: boolean, cutoff: number};
 export type IdentityRequest = {
   action: 'suggestDomain' | 'list' | 'create' | 'restore' | 'inspect' | 'renew' | 'renewal' | 'publication' |
     'domains' | 'home' | 'hostingCapability' | 'hostingPlan' | 'hostingClaim' | 'hostingStatus' | 'retryPublication' |
@@ -56,8 +61,7 @@ async function knownDCDomain(dc: string) {
   return stored<string>('dc-domain:' + dc);
 }
 
-async function hosting(info: IdentityInfo, slot: number): Promise<IdentityHosting> {
-  const {home} = await (await diemClient()).verifyProfile(new Uint8Array(info.profile), Math.floor(Date.now() / 1000), {verify: verifySignature});
+async function hosting({home}: ProfileInfo, slot: number): Promise<IdentityHosting> {
   if(!home) return;
   const current = getBlahConfig(slot).home;
   return {dc: home.dc, domain: home.dc === current.identity ? current.domain : await knownDCDomain(home.dc),
@@ -65,16 +69,22 @@ async function hosting(info: IdentityInfo, slot: number): Promise<IdentityHostin
     slot: {dc: current.identity, domain: current.domain}};
 }
 
-async function view(secret: IdentitySecret, info: CurrentInfo, kind: IdentityKind, slot: number): Promise<IdentityView> {
+export async function view(secret: IdentitySecret, info: CurrentInfo, kind: IdentityKind, slot: number): Promise<IdentityView> {
   const {proof: _, ...publicInfo} = info;
+  const client = await diemClient();
+  const verified = await client.verifyProfile(new Uint8Array(info.profile), Math.floor(Date.now() / 1000), {verify: verifySignature});
+  const identityKey = identityAlgorithm(verified.identityKey);
+  const deviceKey = deviceAlgorithm(secret.device?.publicKey);
   return {...publicInfo, kind, holder: !!secret.seed, domain: secret.domain, renewal: renewalPolicy(secret.renewal), publicationPending: !!secret.publicationPending,
     hostedNames: await stored<HostedNames>('hosting:' + info.id),
-    hostingAvailable: !!secret.identity && !!(await diemClient()).hosting,
-    ...(kind === 'user' ? {hosting: await hosting(info, slot)} : {})};
+    hostingAvailable: !!secret.identity && !!client.hosting,
+    identityAlgorithm: identityKey?.name, deviceAlgorithm: deviceKey?.name,
+    legacy: !!identityKey?.legacy, deviceLegacy: !!deviceKey?.legacy, cutoff: client.legacyCutoff,
+    ...(kind === 'user' ? {hosting: await hosting(verified, slot)} : {})};
 }
 
-type Save = (info: IdentityInfo, pending?: boolean, entries?: [string, unknown][]) => Promise<void>;
-type IdentityOperation<T> = (secret: IdentitySecret, info: CurrentInfo, save: Save) => Promise<T>;
+export type Save = (info: IdentityInfo, pending?: boolean, entries?: [string, unknown][]) => Promise<void>;
+export type IdentityOperation<T> = (secret: IdentitySecret, info: CurrentInfo, save: Save) => Promise<T>;
 
 /** The slot's signer: the user identity this account slot is (or will be) bound to, hosted at its DC. */
 export function withIdentity<T>(slot: number, action: IdentityOperation<T>, maintain = true): Promise<T> {
@@ -93,7 +103,7 @@ export function withResourceIdentity<T>(slot: number, id: string, action: Identi
 }
 
 // Caller holds the vault lock. Seeds exist in memory only for this operation.
-async function useIdentity<T>(slot: number, action: IdentityOperation<T>, maintain = true, id?: string, signer = false): Promise<T> {
+export async function useIdentity<T>(slot: number, action: IdentityOperation<T>, maintain = true, id?: string, signer = false): Promise<T> {
   const kind = await identityDiemKind(id);
   const secret = await openCustody(slot, id);
   try {
@@ -483,10 +493,12 @@ export function certifyLinkedDevice(slot: number, id: string, device: Uint8Array
   }, false);
 }
 
+/** `codes`: the algorithms a joining device must verify to use this identity (`keyCodes`). */
 export async function linkedAccountIdentity(slot: number, id?: string) {
   return withIdentity(slot, async(secret, info) => {
     if(!secret.seed || (id && info.id !== id)) throw {type: 'BLAH_LINK_APPROVAL_REQUIRED'};
-    return {id: info.id, domain: secret.domain};
+    const {identityKey} = await (await diemClient()).verifyProfile(new Uint8Array(info.profile), Math.floor(Date.now() / 1000), {verify: verifySignature});
+    return {id: info.id, domain: secret.domain, codes: keyCodes(identityKey, info.devices)};
   }, false);
 }
 
@@ -521,7 +533,7 @@ export async function removeSessionDevices(slot: number, devices: Uint8Array[], 
 }
 
 /** Holders reconcile other devices' signed revisions before editing their device set. */
-async function latestPublishedProfile(slot: number, secret: IdentitySecret, info: IdentityInfo, kind: DiemKind = 'user') {
+export async function latestPublishedProfile(slot: number, secret: IdentitySecret, info: IdentityInfo, kind: DiemKind = 'user') {
   const bytes = await fetchProfile(secret.domain);
   if(!bytes) return info;
   const client = await diemClient();

@@ -3,6 +3,7 @@ import {DAY, renewalPolicy} from '@lib/blah/renewal';
 import {decode} from '@lib/blah/vault';
 import type {CryptoBackend, IdentityResult, SoftwareSigner} from '@blahdiem/diem';
 import {deriveIdentity, rawIdentityKey, signWith} from '@lib/blah/signing';
+import {maximumEncodedProfileLength} from '@lib/blah/profile';
 
 export type DeviceKey = {privateKey: CryptoKey, publicKey: Uint8Array};
 export type IdentitySecret = {
@@ -29,7 +30,7 @@ export function diem(operation: string, secret: IdentitySecret, extra: Record<st
     const blah = getBlahConfig(slot);
     if(!blah?.home) throw new Error('A decentralized Blah home bootstrap is required.');
     if(!secret.device || typeof secret.domain !== 'string' || secret.domain.length > 253 ||
-      !/^[a-z0-9.-]+$/.test(secret.domain) || typeof secret.profile !== 'string' || secret.profile.length > 100_000) {
+      !/^[a-z0-9.-]+$/.test(secret.domain) || typeof secret.profile !== 'string' || secret.profile.length > maximumEncodedProfileLength) {
       throw new Error('Invalid identity custody.');
     }
     const {diemClient, verifySignature} = await import('@lib/blah/runtime');

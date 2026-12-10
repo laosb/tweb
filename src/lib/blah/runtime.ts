@@ -5,14 +5,20 @@ declare const __BLAH_DIEM_RUNTIME_URL__: string;
 export const diemRuntimeURL = __BLAH_DIEM_RUNTIME_URL__;
 
 let ready: Promise<DiemClient>;
+let loaded: DiemClient;
 export function diemClient(): Promise<DiemClient> {
   return ready ??= (async() => {
     const {createDiem}: typeof import('@blahdiem/diem') = await import(/* @vite-ignore */ diemRuntimeURL);
-    return createDiem();
+    return loaded = await createDiem();
   })().catch((error) => { ready = undefined; throw error; });
 }
 
-/** Diem's: Ed25519, ML-DSA-65, and P-384 or P-256 with a low S, chosen by the key's length. */
+/** The runtime's `legacyCutoff` (Unix seconds) once it has loaded in this realm, for synchronous text. */
+export function loadedLegacyCutoff(): number | undefined {
+  return loaded?.legacyCutoff;
+}
+
+/** Diem's: identity keys (ML-DSA, legacy Ed25519) and device keys (ML-DSA-65, P-384, legacy P-256 with a low S), chosen by the key's length. */
 export const verifySignature: CryptoBackend['verify'] = async(key, data, signature) => {
   return (await diemClient()).verify(key, data, signature);
 };
