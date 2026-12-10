@@ -138,7 +138,7 @@ describe('identity succession', () => {
     expect(await run({action: 'transfer'})).toMatchObject({phase: 'transferred', moved: true, publish: []});
     expect(state.transfer).toHaveBeenLastCalledWith('example.org', profile, record, {via: 'alice'});
     expect(state.store.get('hosting:' + successorID)).toEqual({domain: 'example.org', held: ['alice'], proofs: {}});
-    await expect(run({action: 'discard'})).rejects.toThrow('already moved');
+    await expect(run({action: 'discard'})).rejects.toThrow('has started');
   });
 
   it('marks a transfer before the host is asked, so a lost answer or a crash before `moved` can\'t be discarded', async() => {
@@ -157,13 +157,61 @@ describe('identity succession', () => {
     expect(journal).toMatchObject({phase: 'signed', transferring: true});
     expect(journal.moved).toBeUndefined();
     expect(await run({action: 'status'})).toMatchObject({transferring: true, moved: false});
-    await expect(run({action: 'discard'})).rejects.toThrow('already moved');
+    await expect(run({action: 'discard'})).rejects.toThrow('has started');
     expect(state.store.has('succession:' + identity.id)).toBe(true);
     expect(await successionHeldSlots()).toEqual([1]);
     // An answer lost on the way is the same: the retry learns from the host that the names serve the successor.
     state.transfer.mockRejectedValueOnce({type: 'hostingProblem', code: 'identity-succeeded'});
     state.published = new Uint8Array(journal.profile);
     expect(await run({action: 'transfer'})).toMatchObject({phase: 'transferred', moved: true});
+  });
+
+  it('clears the marker on any refusal that says nothing moved, and keeps it while the outcome is unknown', async() => {
+    const {identity} = await create();
+    await legacy();
+    const journal = () => state.store.get('succession:' + identity.id);
+    // Only the apex is held: Diem's host answers no transfer there (404, mapped to BlahHostingRejected).
+    state.store.set('hosting:' + identity.id, {domain: 'alice.example.org', held: ['@'], proofs: {}});
+    const {run} = session();
+    await run({action: 'start'});
+    state.transfer.mockRejectedValueOnce({type: 'unexpectedStatus', status: 404});
+    await expect(run({action: 'transfer'})).rejects.toMatchObject({type: 'BlahHostingRejected'});
+    expect(state.transfer).toHaveBeenLastCalledWith('alice.example.org', expect.any(Array), record, {via: '@'});
+    expect(journal()).toMatchObject({transferring: false});
+    expect(await successionHoldsSlot(1)).toBe(false);
+    // A child name is the one the request goes to; the host's own refusals, mapped too, moved nothing.
+    state.store.set('hosting:' + identity.id, {domain: 'example.org', held: ['@', 'alice'], proofs: {}});
+    for(const [refusal, mapped] of [[{type: 'hostingProblem', code: 'stale-revision', status: 409}, 'BlahHostingStale'],
+      [{type: 'hostingProblem', code: 'invalid-profile', status: 422}, 'BlahHostingRejected'],
+      [{type: 'hostingProblem', code: 'name-taken', status: 409}, 'BlahHostingTaken'],
+      [{type: 'tooLarge'}, 'BlahHostingRejected']] as const) {
+      state.transfer.mockRejectedValueOnce(refusal);
+      await expect(run({action: 'transfer'})).rejects.toMatchObject({type: mapped});
+      expect(state.transfer).toHaveBeenLastCalledWith('example.org', expect.any(Array), record, {via: 'alice'});
+      expect(journal()).toMatchObject({transferring: false});
+    }
+    // The request may have reached the host: a transport failure, an unreadable answer, a server error.
+    for(const failure of [new TypeError('Failed to fetch'), {type: 'invalidResponse'}, {type: 'publishedMismatch'},
+      {type: 'hostingProblem', code: 'internal', status: 503}, {type: 'unexpectedStatus', status: 502}]) {
+      state.store.set('succession:' + identity.id, {...journal(), transferring: false});
+      state.transfer.mockRejectedValueOnce(failure);
+      await expect(run({action: 'transfer'})).rejects.toBeDefined();
+      expect(journal()).toMatchObject({transferring: true});
+      await expect(run({action: 'discard'})).rejects.toThrow('has started');
+    }
+  });
+
+  it('holds the slot once an own domain was given the successor\'s profile to publish by hand', async() => {
+    const {identity} = await create();
+    await legacy();
+    const {run} = session();
+    await run({action: 'start'});
+    expect(await successionHoldsSlot(1)).toBe(false);
+    // The user may upload the profile and close the popup before checking again.
+    expect(await run({action: 'transfer'})).toMatchObject({phase: 'signed', publish: ['alice.example.org']});
+    expect(await successionHoldsSlot(1)).toBe(true);
+    await expect(run({action: 'discard'})).rejects.toThrow('has started');
+    expect(state.store.has('succession:' + identity.id)).toBe(true);
   });
 
   it('finds the host of a name this browser has no record of, as a restore does, when the host says it holds it', async() => {

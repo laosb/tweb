@@ -490,7 +490,7 @@ async function changeHome(slot: number, request: IdentityRequest, kind: Identity
   return exclusively(() => useIdentity(slot, async(secret, current, save) => {
     if(request.id && current.id !== request.id) throw new Error('Identity custody mismatch.');
     // The move would end the account the unfinished succession still needs (and sign this slot out).
-    if(namesMayServeSuccessor(await stored(journalKey(current.id)))) throw new Error('Your names already moved to the new keys. Finish the update.');
+    if(namesMayServeSuccessor(await stored(journalKey(current.id)))) throw new Error('Moving your names to the new keys has started. Finish the update.');
     await retryHostedPublication(secret, current);
     let info: IdentityInfo;
     try {
