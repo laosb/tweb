@@ -45,7 +45,7 @@ no pack popups, attribution or pack menu items. Code blocks have no syntax
 highlighting; polls show only their question. Gifts, giveaways, games, call history,
 stories, invoices, contact/location cards and web-page previews show an
 unsupported-message fallback. Pin service messages and their date separators are
-hidden; forwarded messages keep their attribution. Outgoing messages show sending,
+hidden; forwarded messages keep their attribution, and imported ones their mark. Outgoing messages show sending,
 sent or failed, never read (double checks), and menus omit read dates and seen-by
 lists. Message read acknowledgements otherwise stay unchanged.
 
@@ -319,7 +319,8 @@ restrictions guard navigation and message actions before lookups or requests.
 Build guards reject changed replacement targets, eager omitted screens and
 unwanted assets; the [cleanup guard](../scripts/widget-cleanup-guards.ts) also
 rejects the send-button menu and schedule picker in the graph and their labels in
-the output. The unreferenced installable-app touch icon is omitted too; release
+the output, and call audio's noise suppression and Opus DRED recovery (their workers
+and weights) in the graph. The unreferenced installable-app touch icon is omitted too; release
 HTML and manifests may not name it. Screens a customer opens only by an
 action — the media viewer, the attachment preview and a few popups — build into one
 `deferred` script, fetched at the first interaction after the chat appears; small

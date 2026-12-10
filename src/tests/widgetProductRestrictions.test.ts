@@ -31,12 +31,18 @@ vi.mock('@components/wrappers/keyboardButton?widget-original', () => ({
 }));
 vi.mock('@lib/richTextProcessor/wrapUrl?widget-original', () => ({default: original.url}));
 vi.mock('@components/popups/pickUser', async() => import('@/widget/omitted/pickUser'));
-vi.mock('@helpers/addAnchorListener?widget-original', () => ({
-  default: (options: any) => {
-    (window as any)[(options.protocol ? options.protocol + '_' : '') + options.name] = (element: HTMLAnchorElement) => options.callback({element});
-  },
-  UNSAFE_ANCHOR_LINK_TYPES: new Set(), listenForMaskedAnchorAuxClicks() {}
-}));
+const appWindowHandlers: Record<string, Function> = {};
+vi.mock('@helpers/addAnchorListener?widget-original', () => {
+  const setLinkHandler = (name: string, handler: Function) => {
+    (window as any)[name] = appWindowHandlers[name] = handler;
+  };
+  return {
+    default: (options: any) => {
+      setLinkHandler((options.protocol ? options.protocol + '_' : '') + options.name, (element: HTMLAnchorElement) => options.callback({element}));
+    },
+    setLinkHandler, UNSAFE_ANCHOR_LINK_TYPES: new Set(), listenForMaskedAnchorAuxClicks() {}
+  };
+});
 
 beforeAll(() => restrictInternalLinks(42 as PeerId, ['Support']));
 afterEach(() => vi.clearAllMocks());
@@ -128,6 +134,7 @@ it('guards named anchor entry points before parsing/callbacks and preserves exte
   const event = new MouseEvent('click', {cancelable: true});
   (window as any).tg_settings(anchor, event);
   expect(event.defaultPrevented).toBe(true);
+  expect(appWindowHandlers.tg_settings).toBe((window as any).tg_settings);
   expect(callback).not.toHaveBeenCalled();
   addWidgetAnchorListener({name: 'showMaskedAlert', callback});
   anchor.href = 'https://example.org';

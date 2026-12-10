@@ -170,7 +170,7 @@ const WIDGET_INERT = [
   'src/components/call/conferenceJoinPopup.tsx',
   'src/components/call/index.tsx',
   'src/components/mediaViewer/rtmp.ts',
-  'src/lib/calls/noiseSuppression/noiseSuppression.ts',
+  'src/lib/calls/helpers/preloadCallAssets.ts', // RNNoise, and the Opus DRED worker and its weights
   // Diagnostics.
   'src/lib/debug/mountLogExport.ts',
   // Emoji and sticker pickers.
@@ -213,7 +213,8 @@ const WIDGET_INERT = [
   'src/components/stories/viewer.tsx',
   // Web apps and browser.
   'src/components/browser.tsx',
-  'src/components/popups/webApp.tsx'
+  'src/components/popups/webApp.tsx',
+  'src/components/webApp.tsx' // the client's mini-app launch keys its pages by this module's cache key
 ];
 /** The runtime names a module exports, from its source. */
 function exportNames(program: any) {

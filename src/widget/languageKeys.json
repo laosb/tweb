@@ -350,6 +350,8 @@
     "HiddenName",
     "HistoryCleared",
     "Hours",
+    "ImportedInfo",
+    "ImportedMessage",
     "Input.Quote.Collapse",
     "Input.Quote.Collapsed",
     "Input.Quote.Expanded",

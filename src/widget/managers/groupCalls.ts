@@ -4,7 +4,8 @@ import makeError from '@helpers/makeError';
 
 type Contract = Pick<Original, 'saveGroupCall' | 'getGroupCallFull' | 'getRunningGroupCall' | 'createGroupCall' |
   'resolveConferenceCallPreview' | 'fetchRtmpState' | 'fetchRtmpPart' |
-  'getGroupCallJoinAs' | 'saveDefaultGroupCallJoinAs'>;
+  'getGroupCallJoinAs' | 'saveDefaultGroupCallJoinAs' | 'registerInvitedToGroupCall' | 'onConferenceInviteMessageEdit' |
+  'onMessagesDeleted'>;
 
 export class AppGroupCallsManager extends AppManager implements Contract {
   // Profiles and service messages ingest call descriptors even though the widget
@@ -12,6 +13,14 @@ export class AppGroupCallsManager extends AppManager implements Contract {
   public saveGroupCall(...[call]: Parameters<Contract['saveGroupCall']>) {
     return call;
   }
+
+  // Message ingestion reports call invitations, their edits and deletions; the
+  // widget offers no call to invite into, so it tracks no pending invitees.
+  public registerInvitedToGroupCall(..._args: Parameters<Contract['registerInvitedToGroupCall']>) {}
+
+  public onConferenceInviteMessageEdit(..._args: Parameters<Contract['onConferenceInviteMessageEdit']>) {}
+
+  public onMessagesDeleted(..._args: Parameters<Contract['onMessagesDeleted']>) {}
 
   public getGroupCallJoinAs(..._args: Parameters<Contract['getGroupCallJoinAs']>): ReturnType<Contract['getGroupCallJoinAs']> {
     return Promise.resolve({peerIds: [], defaultPeerId: this.rootScope.myId});

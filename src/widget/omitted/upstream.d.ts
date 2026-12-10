@@ -13,12 +13,14 @@ declare module '@helpers/addAnchorListener?widget-original' {
   export default add;
   export const UNSAFE_ANCHOR_LINK_TYPES: typeof import('@helpers/addAnchorListener').UNSAFE_ANCHOR_LINK_TYPES;
   export const listenForMaskedAnchorAuxClicks: typeof import('@helpers/addAnchorListener').listenForMaskedAnchorAuxClicks;
+  export const setLinkHandler: typeof import('@helpers/addAnchorListener').setLinkHandler;
 }
 
 declare module '@lib/richTextProcessor/wrapUrl?widget-original' {
   const wrap: typeof import('@lib/richTextProcessor/wrapUrl').default;
   export default wrap;
   export const PROXY_LINK_TYPES: typeof import('@lib/richTextProcessor/wrapUrl').PROXY_LINK_TYPES;
+  export const UNDRAWN_TEXT_ANCHOR_ATTRIBUTE: typeof import('@lib/richTextProcessor/wrapUrl').UNDRAWN_TEXT_ANCHOR_ATTRIBUTE;
   export const getAnchorHandlerName: typeof import('@lib/richTextProcessor/wrapUrl').getAnchorHandlerName;
   export const isAnchorHandlerName: typeof import('@lib/richTextProcessor/wrapUrl').isAnchorHandlerName;
 }

@@ -4,7 +4,7 @@ import unavailable, {unavailableError} from '@/widget/managers/unavailable';
 
 type Contract = Pick<Original, 'getCachedStarsStatus' | 'updateLocalStarsBalance' | 'getStarsStatus' | 'getStarsStatusTon' |
   'getPremiumGiftCodeOptions' | 'getPremiumPromo' | 'getPaymentForm' | 'getBankCardData' |
-  'getInputInvoiceBySlug' | 'getInputInvoiceByPeerId'>;
+  'getInputInvoiceBySlug' | 'getInputInvoiceByPeerId' | 'getStarsTransactionsByID'>;
 
 // Blah's DC has no payments API: each of these requests fails there already, so
 // settle them with its answer without the round trip. No balance is ever known,
@@ -33,6 +33,12 @@ export default class AppPaymentsManager extends AppManager implements Contract {
   }
 
   public getPaymentForm(..._args: Parameters<Contract['getPaymentForm']>): ReturnType<Contract['getPaymentForm']> {
+    return unavailable();
+  }
+
+  // A file reference's refresh asks for its Stars transaction; none is ever
+  // listed here, so none of their media is referenced.
+  public getStarsTransactionsByID(..._args: Parameters<Contract['getStarsTransactionsByID']>): ReturnType<Contract['getStarsTransactionsByID']> {
     return unavailable();
   }
 
