@@ -24,6 +24,8 @@ import Background from '@components/passcodeLock/background';
 import styles from '@components/passcodeLock/passcodeLockScreen.module.scss';
 import PasswordMonkeyTsx from '@components/passcodeLock/passwordMonkeyTsx';
 import SimplePopup from '@components/passcodeLock/simplePopup';
+import blah from '@config/blah';
+import {ForgotPasscodeDescription} from '@lib/blah/SuccessionLogout';
 
 keepMe(ripple);
 
@@ -272,7 +274,7 @@ const PasscodeLockScreen: Component<{
         visible={store.isLogoutPopupOpen}
         title={i18n('LogOut')}
         description={<>
-          {i18n('PasscodeLock.LogoutPopup.Description')}
+          {blah ? <ForgotPasscodeDescription /> : i18n('PasscodeLock.LogoutPopup.Description')}
           <Show when={store.holdsWalletKeys}>
             <br /><br />{i18n('Wallet.Logout.Unknown')}
           </Show>
