@@ -41,6 +41,7 @@ import type TempAuthKeys from '@lib/mtproto/tempAuthKeys';
 import type {JSONValue} from '@layer';
 import getTransportError from '@lib/mtproto/transports/getTransportError';
 import gzipCompress from '@helpers/gzipCompress';
+import {storeBlahLayer} from '@lib/blah/schema';
 
 // console.error('networker included!', new Error().stack);
 
@@ -432,6 +433,7 @@ export default class MTPNetworker {
     if(!this.connectionInited) { // this will call once for each new session
       log('adding invokeWithLayer');
 
+      storeBlahLayer(serializer);
       serializer.storeMethod('invokeWithLayer', {
         layer: Schema.layer,
         query: (serializer: TLSerialization) => {

@@ -3,7 +3,7 @@ import type MTPNetworker from '@lib/mtproto/networker';
 import {TLDeserialization, TLSerialization} from '@lib/mtproto/tl_utils';
 import Schema from '@lib/mtproto/schema';
 const mocks = vi.hoisted(() => ({diem: vi.fn(), bind: vi.fn(), number: vi.fn(), resource: vi.fn()}));
-vi.mock('@config/blah', () => ({getBlahConfig: () => ({home: {identity: 'ab'.repeat(32)}})}));
+vi.mock('@config/blah', () => ({default: {discovery: true}, getBlahConfig: () => ({home: {identity: 'ab'.repeat(32)}})}));
 vi.mock('@lib/blah/identity', () => ({
   bindIdentity: mocks.bind,
   numberIdentity: mocks.number,
@@ -12,7 +12,9 @@ vi.mock('@lib/blah/identity', () => ({
   identityDiemKind: async(id?: string) => id ? 'channel' : 'user'
 }));
 vi.mock('@lib/blah/wasm', () => ({diem: mocks.diem}));
-import {invokeBlah, provenCall} from '@lib/blah/invoke';
+import {invokeBlah, provenCall, provenCallWith} from '@lib/blah/invoke';
+import {BLAH_LAYER} from '@lib/blah/schema';
+import {makeNetworker} from './networkerHarness';
 
 function connection() {
   let binding = {keyID: '123', sessionID: '456'};
@@ -59,6 +61,53 @@ describe('Blah invocation boundary', () => {
     for(const [name, id] of Object.entries(methods)) {
       expect(Schema.API.methods.filter((entry) => entry.method === name).map((entry) => entry.id >>> 0)).toEqual([id]);
     }
+  });
+
+  it('registers the layer-2 succession declarations from Schemas/blah.tl', () => {
+    const constructors = {'blah.identitySuccessionEmpty': 0x49df2152, 'blah.identitySuccession': 0x65a19cbc};
+    const methods = {'blah.invokeWithLayer': 0xfb8f651a, 'blah.succeedIdentity': 0xacbe87c2, 'blah.getIdentitySuccession': 0x3e8e6b05};
+    for(const [name, id] of Object.entries(constructors)) {
+      expect(Schema.API.constructors.filter((entry) => entry.predicate === name).map((entry) => entry.id >>> 0)).toEqual([id]);
+    }
+    for(const [name, id] of Object.entries(methods)) {
+      expect(Schema.API.methods.filter((entry) => entry.method === name).map((entry) => entry.id >>> 0)).toEqual([id]);
+    }
+    expect(BLAH_LAYER).toBe(2);
+    const wire = new TLSerialization();
+    wire.storeMethod('blah.succeedIdentity', {succession: new Uint8Array([1, 2, 3]),
+      password: {_: 'inputCheckPasswordSRP', srp_id: '1', A: new Uint8Array(1), M1: new Uint8Array(1)}});
+    const view = new DataView(wire.getBuffer());
+    expect([view.getUint32(0, true), view.getUint32(4, true)]).toEqual([0xacbe87c2, 1]);
+    const record = new TLSerialization();
+    record.storeObject({_: 'blah.identitySuccession', record: new Uint8Array([4, 5])}, 'blah.IdentitySuccession');
+    expect(new TLDeserialization(record.getBuffer()).fetchObject('blah.IdentitySuccession')).toEqual({_: 'blah.identitySuccession', record: new Uint8Array([4, 5])});
+  });
+
+  it('announces the Blah layer outside invokeWithLayer on the first call of a session only', async() => {
+    const networker = makeNetworker();
+    const bodies: Uint8Array[] = [];
+    vi.spyOn(networker as any, 'pushMessage').mockImplementation((message: unknown) => { bodies.push((message as {body: Uint8Array}).body); return new Promise(() => {}); });
+    void networker.wrapApiCall('help.getConfig', {});
+    networker.connectionInited = true;
+    void networker.wrapApiCall('help.getConfig', {});
+    const words = (body: Uint8Array, count: number) => Array.from({length: count}, (_, i) => new DataView(body.buffer, body.byteOffset).getUint32(i * 4, true));
+    const invokeWithLayer = +Schema.API.methods.find((entry) => entry.method === 'invokeWithLayer').id >>> 0;
+    const getConfig = +Schema.API.methods.find((entry) => entry.method === 'help.getConfig').id >>> 0;
+    expect(words(bodies[0], 4)).toEqual([0xfb8f651a, BLAH_LAYER, invokeWithLayer, Schema.layer]);
+    expect(words(bodies[1], 1)).toEqual([getConfig]);
+  });
+
+  it('proves with the signer it is given, not the slot\'s custody', async() => {
+    const {networker, wrapApiCall} = connection();
+    const successor = {domain: 'alice.example.org', profile: 'successor'};
+    const use = vi.fn((action: (secret: any) => Promise<unknown>) => action(successor)) as any;
+    await provenCallWith(1, networker, {domain: 'alice.example.org', kind: 'user', use}, 'blah.succeedIdentity', {succession: new Uint8Array([1])});
+    expect(use).toHaveBeenCalledOnce();
+    expect(mocks.bind).not.toHaveBeenCalled();
+    expect(mocks.diem).toHaveBeenLastCalledWith('prove', successor, expect.objectContaining({actorProfile: null, keyID: '123'}), 1, 'user');
+    expect(wrapApiCall.mock.calls.map(([method]) => method)).toEqual(['blah.requestIdentityChallenge', 'blah.invokeWithIdentityProof']);
+    const query = mocks.diem.mock.calls[mocks.diem.mock.calls.length - 1][2].query;
+    expect(new DataView(query.buffer, query.byteOffset).getUint32(0, true)).toBe(0xacbe87c2);
   });
 
   it('writes the new proof ID and decodes resource vectors including 64-bit IDs', () => {
