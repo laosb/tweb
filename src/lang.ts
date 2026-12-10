@@ -157,6 +157,8 @@ const lang = {
   'BlahSuccessionRefused': 'Your DC didn\'t accept the new keys. Try again.',
   'BlahSuccessionHostUnsupported': 'The host of your name can\'t move it to new keys yet. Ask its operator to update.',
   'BlahSuccessionChat': 'Update this chat\'s keys',
+  'BlahSuccessionLogoutHeld': 'Finish updating your identity keys before you log out. Your names already use the new keys, so this account can\'t sign in again until the update is finished.',
+  'BlahSuccessionForgotPasscode': 'An identity key update isn\'t finished. If you log out now, you won\'t be able to sign in to that account again. Unlock with your passcode and finish the update first if you can.',
   'BlahIdentityRetired': 'This identity uses keys that stopped working on %1$s. It can no longer sign in.',
   'BlahIdentitySucceeded': 'This identity was replaced by new keys on another device. Sign in again with your recovery words or a QR code.',
   'Animations': 'Animations',

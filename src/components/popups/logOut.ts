@@ -5,6 +5,7 @@ import {getManagersSession, isSessionLeaving} from '@lib/accounts/getCurrentAcco
 import {AppManagers} from '@lib/managers';
 import pause from '@helpers/schedulers/pause';
 import noop from '@helpers/noop';
+import blah from '@config/blah';
 
 const WALLET_STATUS_WAIT = 1500;
 
@@ -25,6 +26,7 @@ async function readLogoutDescription(managers: AppManagers, userId: UserId) {
 
 export default async function showLogOutPopup() {
   const managers = bindManagersToSession(rootScope.managers);
+  if(blah && await (await import('@lib/blah/SuccessionLogout')).holdLogout(managers)) return;
   const userId = rootScope.myId.toUserId();
   const description = await readLogoutDescription(managers, userId).catch((): DocumentFragment => undefined);
   if(isSessionLeaving(getManagersSession(managers))) return;

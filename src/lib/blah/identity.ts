@@ -14,6 +14,7 @@ import {deriveIdentity, deviceAlgorithm, identityAlgorithm, keyCodes} from '@lib
 import {ChatProfileKind, isChatProfileKind} from '@lib/blah/chatProfileKind';
 import {localChatId, type ResolveChat} from '@lib/blah/chatLocalId';
 import {custodyKey, openCustody, sealCustody} from '@lib/blah/custody';
+import {journalKey, namesMayServeSuccessor} from '@lib/blah/successionHold';
 import {HostedNames, hostedDomain, hostingAPI, planHostedName, portableHosting, probeHostedNames, publishHosted} from '@lib/blah/hosting';
 
 export type IdentityKind = 'user' | 'channel';
@@ -488,6 +489,8 @@ async function changeHome(slot: number, request: IdentityRequest, kind: Identity
   const {home} = (await profileConfig(domain, await fetchDCProfile(domain))).config;
   return exclusively(() => useIdentity(slot, async(secret, current, save) => {
     if(request.id && current.id !== request.id) throw new Error('Identity custody mismatch.');
+    // The move would end the account the unfinished succession still needs (and sign this slot out).
+    if(namesMayServeSuccessor(await stored(journalKey(current.id)))) throw new Error('Your names already moved to the new keys. Finish the update.');
     await retryHostedPublication(secret, current);
     let info: IdentityInfo;
     try {
