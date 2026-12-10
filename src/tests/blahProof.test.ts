@@ -5,6 +5,7 @@ import Schema from '@lib/mtproto/schema';
 const mocks = vi.hoisted(() => ({diem: vi.fn(), bind: vi.fn(), number: vi.fn(), resource: vi.fn()}));
 vi.mock('@config/blah', () => ({default: {discovery: true}, getBlahConfig: () => ({home: {identity: 'ab'.repeat(32)}})}));
 vi.mock('@lib/blah/identity', () => ({
+  followingDC: (_slot: number, call: () => unknown) => call(),
   bindIdentity: mocks.bind,
   numberIdentity: mocks.number,
   withResourceIdentity: mocks.resource,

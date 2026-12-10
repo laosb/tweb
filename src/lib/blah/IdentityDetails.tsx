@@ -195,7 +195,7 @@ export function IdentityDetails(props: DetailsTabPayload) {
         <Row><Row.Icon icon="time_filled" /><Row.Title>{new Date(identity().expiresAt * 1000).toLocaleString()}</Row.Title><Row.Subtitle>{i18n('BlahProfileExpires')}</Row.Subtitle></Row>
       </Section>
       <Show when={identity().hosting}>
-        <Section name="BlahHomeDC" caption={identity().hosting.current ? 'BlahHomeDCHelp' : 'BlahHostedElsewhere'}
+        <Section name="BlahHomeDC" caption={identity().hosting.repointPending ? 'BlahHomeRepointPending' : identity().hosting.current ? 'BlahHomeDCHelp' : 'BlahHostedElsewhere'}
           captionArgs={[identity().hosting.slot.domain]}>
           <Row><Row.Icon icon="data" />
             <Row.Title>{identity().hosting.domain || <code class={styles.identifier} title={identity().hosting.dc}>{identity().hosting.dc}</code>}</Row.Title>

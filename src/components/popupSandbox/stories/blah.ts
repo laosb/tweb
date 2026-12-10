@@ -8,7 +8,7 @@ function identityFixture(): IdentityView {
     holder: true, renewal: {profileDays: 180, deviceDays: 180, autoRenew: true}, publicationPending: true,
     notBefore: 1877904000, namespace: '', profile: [], account: '12345', expiresAt: 1893456000, devices: [],
     identityAlgorithm: 'Ed25519', deviceAlgorithm: 'P-384', legacy: true, deviceLegacy: false, cutoff: 1877904000,
-    hosting: {dc: '1a'.repeat(32), domain: 'old.example.org', account: '12345', epoch: '1', current: false,
+    hosting: {dc: '1a'.repeat(32), domain: 'old.example.org', account: '12345', epoch: '1', current: false, repointPending: false,
       slot: {dc: '2b'.repeat(32), domain: 'dc.example.org'}}};
 }
 function fixtureAction(initial = identityFixture()): IdentityActions {
@@ -23,7 +23,7 @@ function fixtureAction(initial = identityFixture()): IdentityActions {
       const {slot} = identity.hosting;
       const current = request.domain === slot.domain;
       identity = {...identity, account: '', hosting: {dc: current ? slot.dc : '3c'.repeat(32), domain: request.domain,
-        epoch: String(Number(identity.hosting.epoch) + 1), current, slot}};
+        epoch: String(Number(identity.hosting.epoch) + 1), current, repointPending: false, slot}};
     }
     if(request.action === 'publication') return {publication: {profile: [], pending: true}};
     if(request.action === 'hostingPlan') {

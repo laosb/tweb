@@ -307,6 +307,7 @@ export type BroadcastEvents = {
   'botforum_pending_topic_failed': {peerId: PeerId, tempId: number},
   'promo_data_update': MyPromoData,
   'blah_login_token': number,
+  'blah_home_followed': number,
   'unconfirmed_authorizations_update': UnconfirmedAuthorization[],
 
   'auto_delete_period_update': {peerId: PeerId, period: number},

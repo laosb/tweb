@@ -14,14 +14,16 @@ export async function verifyResourceProfile(
   encoding: Uint8Array,
   allowUnnumbered = false
 ): Promise<ResourceIdentity | undefined> {
-  const home = getBlahConfig(slot)?.home?.identity;
+  const home = getBlahConfig(slot)?.home;
   if(!home) return;
   try {
     const profile = await (await diemClient()).verifyProfile(encoding, Math.floor(Date.now() / 1000), {verify: verifySignature});
     // A chat signs `channel` or `community` by its id's band; BlahDiem bounds each kind's account.
     if(kind === 'user' ? profile.kind !== 'user' && profile.kind !== 'bot' :
       kind === 'channel' ? !isChatProfileKind(profile.kind) : profile.kind !== kind) return;
-    if(!profile.home || (profile.home.dc === home && profile.home.account !== id && !(allowUnnumbered && !profile.home.account))) return;
+    // A home naming the DC's former ID (before it re-points) is this DC's too.
+    const here = profile.home && (profile.home.dc === home.identity || profile.home.dc === home.predecessor);
+    if(!profile.home || (here && profile.home.account !== id && !(allowUnnumbered && !profile.home.account))) return;
     // Foreign home account numbers belong to another namespace. The DC maps the peer ID.
     return {identityId: profile.id, domains: profile.domains, lapsed: profile.lapsed, kind: profile.kind};
   } catch{
