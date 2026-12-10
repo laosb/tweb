@@ -41,6 +41,7 @@ import type TempAuthKeys from '@lib/mtproto/tempAuthKeys';
 import type {JSONValue} from '@layer';
 import getTransportError from '@lib/mtproto/transports/getTransportError';
 import gzipCompress from '@helpers/gzipCompress';
+import {storeBlahLayer} from '@lib/blah/schema';
 
 export type MTMessageOptions = InvokeApiOptions & Partial<{
   noResponse: boolean,
@@ -397,6 +398,7 @@ export default class MTPNetworker {
     if(!this.connectionInited) {
       log('adding invokeWithLayer');
 
+      storeBlahLayer(serializer);
       serializer.storeMethod('invokeWithLayer', {
         layer: Schema.layer,
         query: (serializer: TLSerialization) => {
