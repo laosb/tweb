@@ -198,8 +198,10 @@ a blocking request to chat opening.
 A Blah build opens links on `t.me` and `telegram.me` as upstream does, and also on
 `blah.ing` (older messages and invites carry it) and on the DC's own web origin, which
 `help.getConfig` names in `me_url_prefix`. The two Blah hosts match exactly, https only:
-a name below a DC's domain is a profile domain, never a username. The prefix is
-remembered per DC domain in the vault, so links parse before the first `help.getConfig` of a load; until a DC has
+a name below a DC's domain is a profile domain, never a username. Links the client writes
+itself (profile and topic links, the public-link field, shared invites, business-chat links,
+mentions) use the DC's origin instead of `t.me`. The prefix is remembered per DC domain in
+the vault, so links parse before the first `help.getConfig` of a load; until a DC has
 answered once its home domain stands in. `src/lib/blah/links.ts` owns this.
 
 ## Runtime and validation

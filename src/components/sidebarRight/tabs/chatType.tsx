@@ -29,6 +29,8 @@ import {type AppChatTypeTab} from '@components/solidJsTabs/tabs';
 import anchorCallback from '@helpers/dom/anchorCallback';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import toastError from '@components/toastError';
+import blah from '@config/blah';
+import {blahShortLinkPrefix} from '@lib/blah/links';
 
 const ChatType: Component = () => {
   const [tab] = useSuperTab<typeof AppChatTypeTab>();
@@ -141,7 +143,7 @@ const ChatType: Component = () => {
     const inputWrapper = document.createElement('div');
     inputWrapper.classList.add('input-wrapper');
 
-    const placeholder = 't.me/';
+    const placeholder = blah ? blahShortLinkPrefix() : 't.me/';
 
     // * asked anew each time: a collectible username is shown or hidden at once, while the screen is open
     const isPublicNow = () => !!(getPeerEditableUsername(chat as Chat.channel) || getPeerActiveUsernames(chat as Chat.channel).length);
