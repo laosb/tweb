@@ -98,7 +98,6 @@ const generated: GeneratedSettingsSearchData = {
     {id: 'AppBlahIdentityTab:BlahHostingRetry', sectionId: 'AppBlahIdentityTab', kind: 'row', titleLangKey: 'BlahHostingRetry'},
     {id: 'AppBlahIdentityTab:BlahIdentityID', sectionId: 'AppBlahIdentityTab', kind: 'row', titleLangKey: 'BlahIdentityID'},
     {id: 'AppBlahIdentityTab:BlahIdentityKeyType', sectionId: 'AppBlahIdentityTab', kind: 'row', titleLangKey: 'BlahIdentityKeyType'},
-    {id: 'AppBlahIdentityTab:BlahKeyRetiring', sectionId: 'AppBlahIdentityTab', kind: 'row', titleLangKey: 'BlahKeyRetiring'},
     {id: 'AppBlahIdentityTab:BlahProfileDomain', sectionId: 'AppBlahIdentityTab', kind: 'row', titleLangKey: 'BlahProfileDomain'},
     {id: 'AppBlahIdentityTab:BlahProfileDomains', sectionId: 'AppBlahIdentityTab', kind: 'subsection', titleLangKey: 'BlahProfileDomains'},
     {id: 'AppBlahIdentityTab:BlahProfileExpires', sectionId: 'AppBlahIdentityTab', kind: 'row', titleLangKey: 'BlahProfileExpires'},

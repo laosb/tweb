@@ -1,4 +1,5 @@
 import App from '@config/app';
+import blah from '@config/blah';
 import {whilePasscodeStays} from '@config/broadcastChannel';
 import DEBUG from '@config/debug';
 import {CommonState as StateCommon, State, COMMON_STATE_INIT, STATE_INIT, AppTheme} from '@config/state';
@@ -327,7 +328,7 @@ async function loadStateForAccount(accountNumber: ActiveAccountNumber): Promise<
 
   // await STATE_STEPS.STATE_ID(writer);
   if(accountNumber === 1) await STATE_STEPS.CHANGED_AUTH(writer);
-  if(stateStorage.isAvailable() && await (await import('@lib/blah/refetch')).consumeRefetch(accountNumber, !!userId)) writer.reset();
+  if(blah && stateStorage.isAvailable() && await (await import('@lib/blah/refetch')).consumeRefetch(accountNumber, !!userId)) writer.reset();
   STATE_STEPS.REFRESH(writer);
   STATE_STEPS.VALIDATE(writer, STATE_INIT);
   STATE_STEPS.VALIDATE(commonWriter, COMMON_STATE_INIT);
