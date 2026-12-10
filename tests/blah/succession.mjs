@@ -166,7 +166,7 @@ export async function checkSuccession(page, slot) {
     seed.fill(0); chatSeed.fill(0);
     return {
       calls: calls.map(({method, query}) => ({method, constructor: new DataView(new Uint8Array(query).buffer).getUint32(0, true)})),
-      user: {view: identity, verified: await verify(identity.profile), fresh: {id: fresh.id, name: fixture.identityAlgorithm(fresh.publicKey)?.name},
+      user: {view: identity, verified: await verify(identity.profile), fresh: {id: fresh.id, name: fixture.identityAlgorithm(fresh.publicKey)?.name, code: fixture.identityAlgorithm(fresh.publicKey)?.code},
         fromProfile: fromProfile.id, binding: await fixture.stored('slot:' + slot), refetch: await fixture.stored('refetch-slot:' + slot),
         old: await fixture.stored('metadata:' + user.id), hosting: await fixture.stored('hosting:' + identity.id)},
       record: await client.verifyIdentitySuccession(record, {verify: fixture.verifySignature}),
@@ -197,6 +197,6 @@ export async function checkSuccession(page, slot) {
   assert.ok(!chat.held.includes(made.chat.id));
   assert.deepEqual([result.after.legacy, result.after.chats], [false, []]);
   console.log(`PASS identity succession on the real runtime: legacy ${legacyDist ? 'older-runtime ' : ''}Ed25519 user (${made.user.device} device) and chat ` +
-    `to ${user.fresh.name}, hosted-name transfer (refused without host succession), own-domain publication, ` +
+    `to ${user.fresh.name} (code ${user.fresh.code}), hosted-name transfer (refused without host succession), own-domain publication, ` +
     'proofs by the successor\'s new device, custody moved and derived again from the same words.');
 }
