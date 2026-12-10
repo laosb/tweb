@@ -1,4 +1,4 @@
-import I18n, {type LangPackKey} from '@lib/langPack';
+import I18n, {i18n, type LangPackKey} from '@lib/langPack';
 import {loadedLegacyCutoff} from '@lib/blah/runtime';
 
 type IdentityError = {type?: string, code?: string, message?: string};
@@ -31,6 +31,11 @@ export function identityErrorKey(cause: unknown): LangPackKey | undefined {
 /** The legacy cutoff as the user's local date and time. */
 export function cutoffDate(cutoff: number) {
   return I18n.getDateTimeFormat({dateStyle: 'long', timeStyle: 'short'}).format(cutoff * 1000);
+}
+
+/** The "stops working" note beside a legacy key's type: a caption, so settings search never offers it as a row. */
+export function keyRetiringNote(cutoff: number) {
+  return i18n('BlahKeyRetiring', [cutoffDate(cutoff)]);
 }
 
 /**

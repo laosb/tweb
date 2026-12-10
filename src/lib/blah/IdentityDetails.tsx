@@ -14,7 +14,7 @@ import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import IdentityInput from '@lib/blah/IdentityInput';
 import ChatIdentityOwnership from '@lib/blah/ChatIdentityOwnership';
 import SuccessionSection from '@lib/blah/SuccessionSection';
-import {cutoffDate} from '@lib/blah/identityError';
+import {keyRetiringNote} from '@lib/blah/identityError';
 import type {IdentityActions} from '@lib/blah/identity';
 import type {IdentityRequest, IdentitySummary, IdentityView} from '@lib/blah/identity';
 import {detailsSession} from '@lib/blah/detailsSession';
@@ -186,11 +186,11 @@ export function IdentityDetails(props: DetailsTabPayload) {
         <Row><Row.Icon icon="key" /><Row.Title><code class={styles.identifier} title={identity().id}>{identity().id}</code></Row.Title><Row.Subtitle>{i18n('BlahIdentityID')}</Row.Subtitle></Row>
         <Show when={identity().identityAlgorithm}>
           <Row><Row.Icon icon="lock" /><Row.Title>{identity().identityAlgorithm}</Row.Title>
-            <Row.Subtitle>{i18n('BlahIdentityKeyType')}<Show when={identity().legacy}>{' · '}{i18n('BlahKeyRetiring', [cutoffDate(identity().cutoff)])}</Show></Row.Subtitle></Row>
+            <Row.Subtitle>{i18n('BlahIdentityKeyType')}<Show when={identity().legacy}>{' · '}{keyRetiringNote(identity().cutoff)}</Show></Row.Subtitle></Row>
         </Show>
         <Show when={identity().deviceAlgorithm}>
           <Row><Row.Icon icon="devices" /><Row.Title>{identity().deviceAlgorithm}</Row.Title>
-            <Row.Subtitle>{i18n('BlahDeviceKeyType')}<Show when={identity().deviceLegacy}>{' · '}{i18n('BlahKeyRetiring', [cutoffDate(identity().cutoff)])}</Show></Row.Subtitle></Row>
+            <Row.Subtitle>{i18n('BlahDeviceKeyType')}<Show when={identity().deviceLegacy}>{' · '}{keyRetiringNote(identity().cutoff)}</Show></Row.Subtitle></Row>
         </Show>
         <Row><Row.Icon icon="time_filled" /><Row.Title>{new Date(identity().expiresAt * 1000).toLocaleString()}</Row.Title><Row.Subtitle>{i18n('BlahProfileExpires')}</Row.Subtitle></Row>
       </Section>
