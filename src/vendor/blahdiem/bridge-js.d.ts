@@ -53,6 +53,15 @@ export interface DCDiscoveryResult {
     expiresAt: string;
     endpoints: DCEndpointInfo[];
     transportPublicKey: string;
+    /**
+     * The DC identity ID to pin from now on: the pinned ID, or this profile's after a
+     * followed succession, or this profile's on first discovery.
+     */
+    pin: string;
+    /**
+     * The identity this DC succeeded (its verified key 6), or nil.
+     */
+    predecessor: string | null;
 }
 export interface DCSetupRequest {
     data: number[];
@@ -61,6 +70,11 @@ export interface DCSetupRequest {
     profileLifetime: number;
     deviceLifetime: number;
     removeDevices: number[][];
+    /**
+     * The encoded identity succession from `profile`'s identity to the crypto object's: the
+     * result is the successor DC's first profile, carrying the record at key 6.
+     */
+    succession: number[] | null;
 }
 export interface DCSetupResult {
     id: string;
@@ -100,6 +114,10 @@ export interface ProfileInfo {
      * Decoded content, present only for `application` profiles.
      */
     application: ApplicationInfo | null;
+    /**
+     * The identity key's Diem encoding, as `seeds.identity` and `seeds.succession` expect it.
+     */
+    identityKey: number[];
 }
 export interface ProfileHomeInfo {
     dc: string;
@@ -113,7 +131,7 @@ export interface ApplicationBotInfo {
 export interface ApplicationClientKeyInfo {
     keyID: string;
     /**
-     * JWS algorithm: `EdDSA` or `ES256`.
+     * JWS algorithm: `ES384`, or `EdDSA` or `ES256` in profiles published before them.
      */
     algorithm: string;
     publicKey: number[];
@@ -185,6 +203,13 @@ export interface IdentityRequest {
      * epoch are signed as the acting user (statement version 2).
      */
     actorProfile: number[] | null;
+    /**
+     * For `prove`: the connected DC's current profile. When it carries the DC's succession
+     * (key 6), a home naming the DC's predecessor proves for it until the legacy cutoff.
+     * For `repoint`: the successor DC's profile, fetched from `dcDomain`, which the home's DC
+     * ID must follow to `dc` (`DCProfile.following`).
+     */
+    dcProfile: number[] | null;
 }
 export interface DeviceInfo {
     id: string;
@@ -230,6 +255,7 @@ export interface HostingNamesInfo {
 export interface HostingPolicyInfo {
     domain: string;
     apex: boolean;
+    succession: boolean;
     names: HostingNamesInfo | null;
 }
 export interface HostingPuzzleInfo {
@@ -252,15 +278,26 @@ export interface HostingPublishedInfo {
     revision: string;
     domains: string[];
 }
+/**
+ * A verified ``IdentitySuccession``: both identity IDs (lowercase hex) and Diem encodings.
+ */
+export interface IdentitySuccessionInfo {
+    predecessor: string;
+    successor: string;
+    predecessorKey: number[];
+    successorKey: number[];
+}
 export type Exports = {
     /**
      * Decodes a DC challenge for the caller to compare with its session or display for consent.
      */
     inspectChallenge(kind: string, encoding: number[]): ChallengeInfo;
     /**
-     * Verifies public discovery bytes without requesting any private key material.
+     * Verifies public discovery bytes without requesting any private key material, and
+     * adopts the DC as an authority: from the legacy cutoff a legacy identity or content
+     * signer is refused. With `pinned`, the profile must be that identity or its successor.
      */
-    verifyDCProfile(domain: string, encoding: number[], now: number, crypto: any): Promise<DCDiscoveryResult>;
+    verifyDCProfile(domain: string, encoding: number[], now: number, crypto: any, pinned: number[] | null): Promise<DCDiscoveryResult>;
     /**
      * Creates or renews a DC profile entirely in the operator's browser.
      */
@@ -294,6 +331,18 @@ export type Exports = {
     hostingPlan(domain: string, labels: string[], identity: number[], callbacks: any): Promise<HostingNameInfo[]>;
     hostingPublish(domain: string, encoding: number[], via: string | null, apex: boolean, proofs: HostingProofInfo[], solve: boolean, callbacks: any): Promise<HostingPublishedInfo>;
     hostingProfile(domain: string, label: string | null, apex: boolean, callbacks: any): Promise<number[] | null>;
+    /**
+     * Moves the predecessor's names to the profile's identity in one request
+     * (`ProfileHostingClient.transfer`). `succession` is the encoded identity succession, which
+     * the host verifies. Resolves like a publication.
+     */
+    hostingTransfer(domain: string, encoding: number[], succession: number[], via: string | null, apex: boolean, proofs: HostingProofInfo[], solve: boolean, callbacks: any): Promise<HostingPublishedInfo>;
+    /**
+     * Decodes and verifies an identity succession with `crypto.verify` (both signatures, the
+     * fresh policy). The record carries no authority: the application decides whether it
+     * accepts the successor, and whether it refuses legacy predecessors from the legacy cutoff.
+     */
+    verifyIdentitySuccession(encoding: number[], crypto: any): Promise<IdentitySuccessionInfo>;
 }
 export type Imports = {
 }

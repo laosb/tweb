@@ -8,6 +8,7 @@ import {bindHomeStorage} from '@lib/blah/homeStorage';
 import {dcDomain, fetchDCProfile, profileConfig, type SavedDC} from '@lib/blah/discovery';
 import {decode, encode, exclusively, identityIDs, stored, storeEntries} from '@lib/blah/vault';
 import {diem, DiemKind, IdentityInfo, IdentitySecret} from '@lib/blah/wasm';
+import {deriveIdentity} from '@lib/blah/signing';
 import {ChatProfileKind, isChatProfileKind} from '@lib/blah/chatProfileKind';
 import {localChatId, type ResolveChat} from '@lib/blah/chatLocalId';
 import {custodyKey, openCustody, sealCustody} from '@lib/blah/custody';
@@ -276,14 +277,14 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
         const attemptKey = request.attempt && kind === 'channel' && chatAttemptKey(slot, request.attempt);
         const previous = attemptKey && await stored<string>(attemptKey);
         if(previous) return await useIdentity(slot, async(secret, info) => {
-          const derived = await client.seeds.identity(seed);
+          const derived = await deriveIdentity(client, seed, info.profile);
           if(derived.id !== info.id || secret.domain !== domain || await identityDiemKind(previous) !== profileKind) {
             throw new Error('This chat setup already has different recovery words or a domain.');
           }
           return {identity: await view(secret, info, kind, slot)};
         }, false, previous);
         if(kind === 'user' && await stored(custodyKey(slot))) throw new Error('This account slot already has an identity.');
-        const identity = await client.seeds.identity(seed);
+        const identity = await client.seeds.identity(seed, verified?.identityKey);
         if(kind === 'channel' && await stored(custodyKey(slot, identity.id))) throw new Error('This chat identity is already held in this browser.');
         if(verified && verified.id !== identity.id) throw new Error('The recovery words do not match this domain.');
         if(request.hosted) {
@@ -323,7 +324,7 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
     if(request.action === 'enterWords') {
       const seed = await (await diemClient()).seeds.restore(request.phrase || '');
       try {
-        const derived = await (await diemClient()).seeds.identity(seed);
+        const derived = await deriveIdentity(await diemClient(), seed, current.profile);
         if(derived.id !== current.id) throw new Error('The recovery words do not match this identity.');
         secret.seed?.fill(0);
         secret.seed = seed;

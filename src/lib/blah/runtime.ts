@@ -12,9 +12,7 @@ export function diemClient(): Promise<DiemClient> {
   })().catch((error) => { ready = undefined; throw error; });
 }
 
+/** Diem's: Ed25519, ML-DSA-65, and P-384 or P-256 with a low S, chosen by the key's length. */
 export const verifySignature: CryptoBackend['verify'] = async(key, data, signature) => {
-  const algorithm = key.length === 32 ? 'Ed25519' : {name: 'ECDSA', namedCurve: 'P-256'};
-  const publicKey = await crypto.subtle.importKey('raw', new Uint8Array(key), algorithm, false, ['verify']);
-  return crypto.subtle.verify(key.length === 32 ? 'Ed25519' : {name: 'ECDSA', hash: 'SHA-256'},
-    publicKey, new Uint8Array(signature), new Uint8Array(data));
+  return (await diemClient()).verify(key, data, signature);
 };

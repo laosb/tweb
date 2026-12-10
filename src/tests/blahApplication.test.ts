@@ -17,7 +17,7 @@ const identity = (bytes: number[]) => bytes.map((byte) => byte.toString(16).padS
 const profile: ProfileInfo = {
   id: identity(Array.from({length: 32}, (_, i) => i)), kind: 'application', generation: '1', revision: '1',
   notBefore: '1', expiresAt: '2', lapsed: false, domains: ['app.example.org'], home: null,
-  application: {name: 'App', downloadURL: null, bot: null, oauth: null, push: null, versions: null}
+  application: {name: 'App', downloadURL: null, bot: null, oauth: null, push: null, versions: null}, identityKey: []
 };
 
 async function load() {
