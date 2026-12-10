@@ -3,9 +3,11 @@ import {diemClient, verifySignature} from '@lib/blah/runtime';
 import bytesFromHex from '@helpers/bytes/bytesFromHex';
 import {fetchProfile, profileDomain, unreadableProfile} from '@lib/blah/profile';
 import {renewalDue, renewalPolicy, RenewalPolicy} from '@lib/blah/renewal';
-import {ensureBlahConfig, getBlahConfig} from '@config/blah';
+import {ensureBlahConfig, getBlahConfig, setBlahConfig, type BlahConfig} from '@config/blah';
+import rootScope from '@lib/rootScope';
+import type {ActiveAccountNumber} from '@lib/accounts/types';
 import {bindHomeStorage} from '@lib/blah/homeStorage';
-import {dcDomain, fetchDCProfile, profileConfig, type SavedDC} from '@lib/blah/discovery';
+import {dcDomain, fetchDCProfile, followDC, profileConfig, type SavedDC} from '@lib/blah/discovery';
 import {decode, encode, exclusively, identityIDs, stored, storeEntries} from '@lib/blah/vault';
 import {diem, DiemKind, IdentityInfo, IdentitySecret} from '@lib/blah/wasm';
 import {deriveIdentity, deviceAlgorithm, identityAlgorithm, keyCodes} from '@lib/blah/signing';
@@ -17,9 +19,12 @@ import {HostedNames, hostedDomain, hostingAPI, planHostedName, portableHosting, 
 export type IdentityKind = 'user' | 'channel';
 /** `profileKind`: a chat identity's signed kind; custody saved before communities had one is `channel`. */
 export type IdentityMetadata = {kind: IdentityKind, profileKind?: ChatProfileKind, chatId?: ChatId, title?: string, namespace?: string, home?: string};
-/** A user identity's hosting from its verified profile, and the DC of the account slot viewing it. */
+/**
+ * A user identity's hosting from its verified profile, and the DC of the account slot viewing it.
+ * `repointPending`: the home still names the slot's DC by the ID it had before re-keying.
+ */
 export type IdentityHosting = {dc: string, domain?: string, account?: string, epoch: string, current: boolean,
-  slot: {dc: string, domain: string}};
+  repointPending: boolean, slot: {dc: string, domain: string}};
 type CurrentInfo = IdentityInfo;
 /**
  * `identityAlgorithm` and `deviceAlgorithm` are names from `signing.ts`'s tables (undefined for an unknown key);
@@ -56,7 +61,7 @@ export {requireHomeStorage} from '@lib/blah/homeStorage';
 async function knownDCDomain(dc: string) {
   for(let slot = 1; slot <= 4; slot++) {
     const saved = await stored<SavedDC>('dc-profile:' + slot);
-    if(saved?.version.id === dc) return saved.domain;
+    if(saved && (saved.version.id === dc || saved.version.predecessor === dc)) return saved.domain;
   }
   return stored<string>('dc-domain:' + dc);
 }
@@ -64,8 +69,10 @@ async function knownDCDomain(dc: string) {
 async function hosting({home}: ProfileInfo, slot: number): Promise<IdentityHosting> {
   if(!home) return;
   const current = getBlahConfig(slot).home;
-  return {dc: home.dc, domain: home.dc === current.identity ? current.domain : await knownDCDomain(home.dc),
-    account: home.account ?? undefined, epoch: home.epoch, current: home.dc === current.identity,
+  const repointPending = !!current.predecessor && home.dc === current.predecessor;
+  const here = home.dc === current.identity || repointPending;
+  return {dc: home.dc, domain: here ? current.domain : await knownDCDomain(home.dc),
+    account: home.account ?? undefined, epoch: home.epoch, current: here, repointPending,
     slot: {dc: current.identity, domain: current.domain}};
 }
 
@@ -116,8 +123,15 @@ export async function useIdentity<T>(slot: number, action: IdentityOperation<T>,
     };
     let info: CurrentInfo = await diem('inspect', secret, {}, slot, kind);
     if(id && info.id !== id) throw new Error('Identity custody mismatch.');
+    const {predecessor} = getBlahConfig(slot).home;
+    if(!info.namespace && predecessor) info = await followHome(slot, secret, info, kind, save, id);
+    if(signer && !info.namespace && predecessor) {
+      // Not re-pointed yet: until the cutoff `prove` answers for a home naming the DC's former ID, under that namespace.
+      const {namespace} = await diem('inspect', secret, {dc: bytesFromHex(predecessor)}, slot, kind);
+      info = {...info, namespace};
+    }
     if(signer) {
-      if(!info.namespace) throw new Error('This identity is hosted on another DC. Change its home DC in Blah Identity to sign in here.');
+      if(!info.namespace) throw Object.assign(new Error('This identity is hosted on another DC. Change its home DC in Blah Identity to sign in here.'), {code: 'wrongHome'});
       const binding = await stored<string>('slot:' + slot);
       if(binding && binding !== info.namespace) throw new Error('This account slot belongs to another identity.');
     }
@@ -139,6 +153,84 @@ export async function useIdentity<T>(slot: number, action: IdentityOperation<T>,
   } finally {
     secret.seed?.fill(0);
     secret.identity = undefined;
+  }
+}
+
+/**
+ * The slot's DC re-keyed and this custody's home still names its former ID: re-point it, seed or not. A revision
+ * another device already published that names the new ID is adopted instead of signing a second one. Caller holds
+ * the vault lock. Returns `info` unchanged when the home is not the DC's predecessor or the slot binding differs.
+ */
+async function followHome(slot: number, secret: IdentitySecret, info: CurrentInfo, kind: DiemKind, save: Save, id?: string) {
+  const {home} = getBlahConfig(slot);
+  const client = await diemClient();
+  const verified = await client.verifyProfile(new Uint8Array(info.profile), Math.floor(Date.now() / 1000), {verify: verifySignature});
+  if(verified.home?.dc !== home.predecessor) return info;
+  // The namespace this custody had at the former ID must be the one this slot or chat was bound to.
+  const before = await diem('inspect', secret, {dc: bytesFromHex(home.predecessor)}, slot, kind);
+  const metadata = await stored<IdentityMetadata>('metadata:' + info.id);
+  const binding = id ? metadata?.namespace : await stored<string>('slot:' + slot);
+  if(binding && binding !== before.namespace) return info;
+  let next = await publishedRepoint(slot, secret, info, kind);
+  const pending = !next;
+  if(!next) {
+    try {
+      const dc = await stored<SavedDC>('dc-profile:' + slot);
+      next = await diem('repoint', secret, {dcProfile: decode(dc.profile)}, slot, kind);
+    } catch{
+      // Until the cutoff `prove` still answers from the former ID; the next use tries again.
+      return info;
+    }
+  }
+  const entries: [string, unknown][] = [];
+  if(!id && binding) entries.push(['slot:' + slot, next.namespace]);
+  if(metadata) entries.push(['metadata:' + info.id, {...metadata, namespace: next.namespace}]);
+  await save(next, pending, entries);
+  if(!pending) return next;
+  try {
+    if(await publish(secret, next)) await save(next, false);
+  } catch(error) {
+    // Another device published its re-pointed revision first.
+    const published = (error as {type?: string}).type === 'BlahHostingStale' && await publishedRepoint(slot, secret, next, kind);
+    if(published) {
+      next = published;
+      await save(next, false);
+    }
+  }
+  return next;
+}
+
+/** The published revision when it names the slot's DC by its current ID and still lists this device; custody is kept otherwise. */
+async function publishedRepoint(slot: number, secret: IdentitySecret, current: CurrentInfo, kind: DiemKind) {
+  const bytes = await fetchProfile(secret.domain).catch((): undefined => undefined);
+  if(!bytes) return;
+  const custody = secret.profile;
+  secret.profile = encode(bytes);
+  try {
+    const published = await diem('inspect', secret, {}, slot, kind);
+    if(published.id === current.id && published.namespace && published.devices.some((device) => device.current)) return published;
+  } catch{ /* Not a revision this device can use. */ }
+  secret.profile = custody;
+}
+
+/** A proof refused on the DC's ID: the runtime's codes, the DC's RPC errors, or custody hosted at another ID. */
+const dcIDErrors = new Set(['wrongHome', 'invalidChallenge', 'IDENTITY_CHALLENGE_INVALID', 'IDENTITY_HOME_INVALID']);
+
+/**
+ * Runs a proven call; when it fails on the DC's ID, refetches the DC's profile once. If the DC re-keyed, the
+ * worker re-pins in place, tells the slot's tabs (`blah_home_followed`) and retries the call once.
+ */
+export async function followingDC<T>(slot: number, call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch(error) {
+    const {type, code, message} = (error ?? {}) as {type?: string, code?: string, message?: string};
+    if(![type, code, message].some((value) => dcIDErrors.has(value))) throw error;
+    const config = await followDC(slot).catch((): undefined => undefined);
+    if(!config) throw error;
+    setBlahConfig(slot, config);
+    rootScope.dispatchEventOfAccount(slot as ActiveAccountNumber, 'blah_home_followed', slot);
+    return call();
   }
 }
 
@@ -198,9 +290,14 @@ export async function chatIdentityForId(slot: number, chatId: ChatId, resolve: R
   return foreign.find((_entry, index) => numbers[index] === chatId);
 }
 
+/** The namespace authority of a home: its DC's first identity ID, which stays when the DC re-keys. */
+function homeAuthority(home: BlahConfig['home']) {
+  return home.authority ?? home.identity;
+}
+
 export function identityHome(slot: number) {
   const home = getBlahConfig(slot).home;
-  return `${home.identity}:${home.generation}`;
+  return `${homeAuthority(home)}:${home.generation}`;
 }
 
 export async function identityAction(slot: number, request: IdentityRequest): Promise<IdentityResponse> {
@@ -562,7 +659,7 @@ export async function pruneSessionDevices(slot: number, snapshot: () => Promise<
 
 function chatAttemptKey(slot: number, attempt: string) {
   if(!attempt) throw new Error('Select a chat setup attempt.');
-  return `attempt:${getBlahConfig(slot).home.identity}:${attempt}`;
+  return `attempt:${homeAuthority(getBlahConfig(slot).home)}:${attempt}`;
 }
 
 export function completeEnrollment(slot: number) {
