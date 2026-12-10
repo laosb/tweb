@@ -3,7 +3,8 @@ import {AppManager} from '@appManagers/manager';
 import getUniqueGiftAttributes from '@appManagers/utils/gifts/getUniqueGiftAttributes';
 import unavailable from '@/widget/managers/unavailable';
 
-type Contract = Pick<Original, 'wrapGift' | 'wrapGiftFromMessage' | 'wrapGiftFromWebPage' | 'getGiftBySlug'>;
+type Contract = Pick<Original, 'wrapGift' | 'wrapGiftFromMessage' | 'wrapGiftFromWebPage' | 'getGiftBySlug' |
+  'onSelfWornGiftChanged'>;
 
 // Gift messages, previews and collectible statuses render as unsupported, and
 // Blah's DC has no payments API. Keep no gift updates or wear state.
@@ -21,6 +22,10 @@ export default class AppGiftsManager extends AppManager implements Contract {
     if(model) model.document = sticker;
     return {type: 'stargift', raw: gift, sticker};
   }
+
+  // The users manager reports the account's worn collectible; with no gift
+  // screens to tell, the widget keeps no wear state.
+  public onSelfWornGiftChanged(..._args: Parameters<Contract['onSelfWornGiftChanged']>) {}
 
   public wrapGiftFromMessage(..._args: Parameters<Contract['wrapGiftFromMessage']>): ReturnType<Contract['wrapGiftFromMessage']> {
     return unavailable();

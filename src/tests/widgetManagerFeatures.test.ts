@@ -54,6 +54,7 @@ it('settles feature entry points with the DC\'s unknown-method answer before any
     () => wire(AppPaymentsManager).getPremiumPromo(),
     () => wire(AppPaymentsManager).getPaymentForm({} as any),
     () => wire(AppPaymentsManager).getBankCardData('4242'),
+    () => wire(AppPaymentsManager).getStarsTransactionsByID('1'),
     () => wire(AppAttachMenuBotsManager).getAttachMenuBot(1),
     () => wire(AppAttachMenuBotsManager).getBotApp(1, 'app'),
     () => wire(AppAttachMenuBotsManager).requestWebView({} as any),
@@ -115,6 +116,10 @@ it('keeps collectible gift documents ingested with their file references', () =>
   expect(model.document).toBe(wrapped.sticker);
   expect(pattern.document).toMatchObject({id: 'p', saved: true});
   expect(saveDoc).toHaveBeenCalledTimes(3);
+});
+
+it('keeps no worn-gift state when the users manager reports the account\'s collectible', () => {
+  expect(wire(AppGiftsManager).onSelfWornGiftChanged('old', 'new')).toBeUndefined();
 });
 
 it('recognizes Community chats by type while keeping no Community rows, pins or request generations', async() => {
