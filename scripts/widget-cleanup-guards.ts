@@ -57,7 +57,10 @@ const OMITTED_GRAPHS = [
   /^src\/components\/(quizHint|popups\/toggleReadDate)\./,
   /^src\/lib\/debug\//,
   /^src\/lib\/calls\/noiseSuppression\//,
-  /^src\/vendor\/rnnoise\//
+  /^src\/vendor\/rnnoise\//,
+  // Call audio recovery: libopus with DRED, its worker and weights.
+  /^src\/lib\/calls\/(opusDred\/|helpers\/preloadCallAssets\.)/,
+  /^src\/vendor\/opus-dred\//
 ];
 
 export function assertWidgetCleanupModules(paths: string[], replaced: string[]) {
