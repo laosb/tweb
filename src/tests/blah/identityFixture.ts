@@ -25,7 +25,8 @@ vi.mock('@lib/blah/vault', async(importOriginal) => ({...await importOriginal<ob
     if(value !== undefined) state.store.set(key, value);
     return state.store.get(key);
   }, storeEntries: state.transaction,
-  identityIDs: async() => [...state.store.keys()].filter(key => key.startsWith('custody:chat:')).map(key => key.slice(13))
+  identityIDs: async() => [...state.store.keys()].filter(key => key.startsWith('custody:chat:')).map(key => key.slice(13)),
+  storedKeys: async(prefix: string) => [...state.store.keys()].filter(key => key.startsWith(prefix))
 }));
 vi.mock('@lib/blah/wasm', () => ({diem: state.operation}));
 vi.mock('@lib/blah/runtime', () => ({verifySignature: vi.fn(), diemClient: async() => ({

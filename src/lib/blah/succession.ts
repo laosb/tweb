@@ -3,22 +3,24 @@ import type {ApiManager} from '@appManagers/apiManager';
 import {ensureBlahConfig} from '@config/blah';
 import bytesFromHex from '@helpers/bytes/bytesFromHex';
 import {diemClient, verifySignature} from '@lib/blah/runtime';
-import {decode, encode, exclusively, identityIDs, stored, storeEntries} from '@lib/blah/vault';
+import {decode, encode, exclusively, identityIDs, stored, storedKeys, storeEntries} from '@lib/blah/vault';
 import {diem, type DeviceKey, type DiemKind, type IdentitySecret} from '@lib/blah/wasm';
 import {custodyKey, openCustody, sealCustody} from '@lib/blah/custody';
 import {identityAlgorithm} from '@lib/blah/signing';
 import {fetchProfile} from '@lib/blah/profile';
 import {followingDC, identityDiemKind, identityHome, latestPublishedProfile, publicationPending, useIdentity,
   type IdentityMetadata} from '@lib/blah/identity';
-import {hostedDomain, hostedLabels, portableHosting, publishHosted, transferHosted, type HostedNames} from '@lib/blah/hosting';
+import {hostedDomain, hostedLabels, portableHosting, probeHostedNames, publishHosted, transferHosted, type HostedNames} from '@lib/blah/hosting';
 import {provenCallWith, type ProofSigner} from '@lib/blah/invoke';
 import {refetchKey} from '@lib/blah/refetch';
+import {journalKey, namesMayServeSuccessor} from '@lib/blah/successionHold';
 
 /**
  * Identity succession: a legacy (Ed25519) identity this browser holds the seed of moves to the seed's current
  * identity (`seeds.succession`), keeping its account, chats and names. Phases, journaled under
  * `succession:<predecessor ID>` so that each can be resumed with the same bytes:
  * - `signed`: the record, the successor's first profile and its new device are saved. Nothing else changed.
+ *   `transferring` is written before a host is asked to move the names, `moved` once it answered.
  * - `transferred`: the names serve the successor (hosts' name transfer, an own domain published by hand).
  * - accepted: the DC took `blah.succeedIdentity`; custody, namespace and metadata move to the successor at once.
  * The predecessor's custody is untouched until then.
@@ -37,7 +39,9 @@ type Journal = {
   /** The domain the successor proves at, the custody's. */
   domain: string,
   phase: SuccessionPhase,
-  /** The host moved the names: the journal can no longer be discarded. */
+  /** A host was asked to move the names; its answer may be lost: from here the journal can no longer be discarded. */
+  transferring?: boolean,
+  /** The host moved the names. */
   moved?: boolean,
   /** Own domains still serving another profile than the successor's. */
   publish?: string[]
@@ -55,6 +59,8 @@ export type SuccessionStatus = {
   /** The runtime's `legacyCutoff` (Unix seconds). */
   cutoff: number,
   phase?: SuccessionPhase,
+  /** A host was asked to move the names, `moved` once it answered: either way the update can't be cancelled. */
+  transferring?: boolean,
   moved?: boolean,
   successor?: string,
   /** The successor's profile, and the own domains it must still be published at. */
@@ -75,7 +81,6 @@ declare module '@layer' {
   }
 }
 
-const journalKey = (id: string) => 'succession:' + id;
 const noticeKey = (slot: number) => 'notice:' + slot;
 const now = () => Math.floor(Date.now() / 1000);
 type CustodyRecord = {id: string, profile: string, encryptedSeed?: Uint8Array};
@@ -117,7 +122,7 @@ async function status(slot: number, id?: string): Promise<SuccessionStatus> {
   if(!custody || (!id && await stored('slot:' + slot) === 'managed-account')) return {legacy: false, holder: false, cutoff};
   const result: SuccessionStatus = {legacy: await legacyProfile(decode(custody.profile)), holder: !!custody.encryptedSeed, cutoff};
   if(journal) {
-    Object.assign(result, {phase: journal.phase, moved: !!journal.moved, successor: journal.successor,
+    Object.assign(result, {phase: journal.phase, transferring: !!journal.transferring, moved: !!journal.moved, successor: journal.successor,
       profile: journal.profile, publish: journal.publish || []});
   }
   if(!id) result.chats = await legacyChats(slot);
@@ -189,21 +194,29 @@ async function serves(domain: string, id: string) {
 
 /**
  * Phase `transferred`: hosted names move in one request at a host that supports it (a host that does not is
- * refused, `successionUnsupported`); own domains must serve the successor's profile, published by hand.
+ * refused, `successionUnsupported`); own domains must serve the successor's profile, published by hand. A name
+ * this browser holds no hosting record for is probed at its host first, as a restore does.
  */
 async function transfer(slot: number, id?: string) {
   let {journal} = await predecessorJournal(slot, id);
   if(!journal) throw new Error('No identity key update is in progress.');
   if(journal.phase === 'transferred') return;
   const {domains} = await (await diemClient()).verifyProfile(new Uint8Array(journal.profile), now(), {verify: verifySignature});
-  const state = await stored<HostedNames>('hosting:' + journal.predecessor);
+  let state = await stored<HostedNames>('hosting:' + journal.predecessor);
+  if(!state && !journal.moved && (state = await probeHostedNames(domains, journal.predecessor))) await stored('hosting:' + journal.predecessor, state);
   const hosted = state ? hostedLabels(state.domain, domains).map((label) => hostedDomain(state.domain, label)) : [];
   if(state?.held.length && !journal.moved) {
+    if(!journal.transferring) journal = await updateJournal(journal, {transferring: true});
     try {
       await transferHosted(journal.predecessor, journal.successor, journal.profile, journal.record);
     } catch(error) {
+      const type = (error as {type?: string}).type;
       // An earlier transfer was answered after all: the names already serve this successor.
-      if((error as {type?: string}).type !== 'identity-succeeded' || !await serves(hosted[0] || journal.domain, journal.successor)) throw error;
+      if(type !== 'identity-succeeded' || !await serves(hosted[0] || journal.domain, journal.successor)) {
+        // The host refused the request itself: nothing moved, and the update can be cancelled again.
+        if(refusedTransfers.has(type)) await updateJournal(journal, {transferring: false});
+        throw error;
+      }
       await stored('hosting:' + journal.successor, {domain: state.domain, held: state.held, proofs: {}});
     }
     journal = await updateJournal(journal, {moved: true});
@@ -215,6 +228,9 @@ async function transfer(slot: number, id?: string) {
   }
   await updateJournal(journal, publish.length ? {publish} : {publish: [], phase: 'transferred'});
 }
+
+/** A host's refusals of a name transfer, each before anything moved (hosting.ts keeps their codes). */
+const refusedTransfers = new Set(['successionUnsupported', 'successionMismatch', 'invalid-succession', 'legacy-algorithm', 'succession-closed']);
 
 /**
  * Accepted: the successor's new device proves `blah.succeedIdentity` on this slot's session. A proof refused on
@@ -267,20 +283,25 @@ function finish(slot: number, id: string | undefined, journal: Journal) {
         ['domain:' + journal.predecessor, null], ['metadata:' + journal.predecessor, null],
         ['hosting:' + journal.predecessor, null], [journalKey(journal.predecessor), null]
       ];
-      // A chat's custody is keyed by its ID; the slot's own custody is replaced in place.
-      if(id) entries.push([custodyKey(slot, journal.predecessor), null]);
-      else entries.push(['slot:' + slot, journal.namespace], [refetchKey(slot), true]);
+      // A chat's custody is keyed by its ID, as are the chat setups that made it (`attempt:<authority>:<n>`);
+      // the slot's own custody is replaced in place.
+      if(id) {
+        entries.push([custodyKey(slot, journal.predecessor), null]);
+        for(const key of await storedKeys('attempt:')) {
+          if(await stored(key) === journal.predecessor) entries.push([key, journal.successor]);
+        }
+      } else entries.push(['slot:' + slot, journal.namespace], [refetchKey(slot), true]);
       await storeEntries(entries);
     } finally { secret.seed?.fill(0); }
   });
 }
 
-/** Only before any name moved: afterwards the names serve the successor and the update must finish. */
+/** Only before a host was asked to move the names: afterwards they may serve the successor and the update must finish. */
 function discard(slot: number, id?: string) {
   return exclusively(async() => {
     const {journal} = await predecessorJournal(slot, id);
     if(!journal) return;
-    if(journal.moved || journal.phase !== 'signed') throw new Error('Your names already moved to the new keys. Finish the update.');
+    if(namesMayServeSuccessor(journal)) throw new Error('Your names already moved to the new keys. Finish the update.');
     await storeEntries([[journalKey(journal.predecessor), null]]);
   });
 }

@@ -107,13 +107,18 @@ export async function storeEntries(entries: [string, unknown][]) {
   });
 }
 
-export async function identityIDs(): Promise<string[]> {
+/** Every stored key that starts with `prefix`. */
+export async function storedKeys(prefix: string): Promise<string[]> {
   const db = await open();
   return new Promise((resolve, reject) => {
     const request = db.transaction('vault').objectStore('vault').getAllKeys();
-    request.onsuccess = () => resolve(request.result.filter((k) => String(k).startsWith('custody:chat:')).map((k) => String(k).slice(13)));
+    request.onsuccess = () => resolve(request.result.map(String).filter((key) => key.startsWith(prefix)));
     request.onerror = () => reject(request.error);
   });
+}
+
+export async function identityIDs(): Promise<string[]> {
+  return (await storedKeys('custody:chat:')).map((key) => key.slice(13));
 }
 
 function lock<T>(name: string, action: () => Promise<T>): Promise<T> {
