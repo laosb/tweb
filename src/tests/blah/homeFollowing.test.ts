@@ -234,7 +234,8 @@ describe('a proof refused on the DC\'s ID', () => {
     state.followDC.mockResolvedValueOnce({discovery: true, home: followed});
     const {networker, wrapApiCall} = connection([{type: 'IDENTITY_CHALLENGE_INVALID'}]);
     await expect(provenCall(1, networker, 'help.getConfig', {})).resolves.toBe('done');
-    expect(state.followDC).toHaveBeenCalledTimes(1);
+    // Compared with this context's pin, not the vault's: another tab may have saved the new profile already.
+    expect(state.followDC).toHaveBeenCalledExactlyOnceWith(1, OLD);
     expect(state.configs.get(1).home).toEqual(followed);
     expect(state.dispatch).toHaveBeenCalledWith(1, 'blah_home_followed', 1);
     expect(challenges(wrapApiCall)).toBe(2);

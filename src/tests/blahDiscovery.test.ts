@@ -219,11 +219,22 @@ describe('a DC that re-keys (its succession, key 6)', () => {
   });
 
   it('follows in place only when the pin changed', async() => {
-    expect(await followDC(1)).toBeUndefined();
+    expect(await followDC(1, old)).toBeUndefined();
     state.storage.set('dc-profile:1', saved);
-    expect(await followDC(1)).toBeUndefined();
+    expect(await followDC(1, old)).toBeUndefined();
     state.verify.mockResolvedValueOnce(successor);
-    expect((await followDC(1)).home.identity).toBe(next);
+    expect((await followDC(1, old)).home.identity).toBe(next);
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('follows when another tab already saved the re-keyed profile and this context still pins the old ID', async() => {
+    state.storage.set('dc-profile:1', {...saved, version: successor, authority: old});
+    state.verify.mockResolvedValueOnce(successor);
+    const config = await followDC(1, old);
+    expect(config.home).toMatchObject({identity: next, authority: old});
+    expect(state.storage.get('dc-profile:1').version).toEqual(successor);
+    // A context already on the new pin has nothing to follow.
+    state.verify.mockResolvedValueOnce(successor);
+    expect(await followDC(1, next)).toBeUndefined();
   });
 });

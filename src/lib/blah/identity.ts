@@ -226,7 +226,7 @@ export async function followingDC<T>(slot: number, call: () => Promise<T>): Prom
   } catch(error) {
     const {type, code, message} = (error ?? {}) as {type?: string, code?: string, message?: string};
     if(![type, code, message].some((value) => dcIDErrors.has(value))) throw error;
-    const config = await followDC(slot).catch((): undefined => undefined);
+    const config = await followDC(slot, getBlahConfig(slot)?.home.identity).catch((): undefined => undefined);
     if(!config) throw error;
     setBlahConfig(slot, config);
     rootScope.dispatchEventOfAccount(slot as ActiveAccountNumber, 'blah_home_followed', slot);
