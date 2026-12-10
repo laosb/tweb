@@ -263,6 +263,19 @@ describe('identity succession', () => {
     expect([queries[0][4], queries[1][4]]).toEqual([0, 1]);
   });
 
+  it('checks the password with the DC before anything is signed', async() => {
+    const {identity} = await create();
+    await legacy();
+    const {run, invokeApi} = session();
+    const password = {_: 'inputCheckPasswordSRP' as const, srp_id: '5', A: new Uint8Array([1]), M1: new Uint8Array([2])};
+    invokeApi.mockRejectedValueOnce({type: 'PASSWORD_HASH_INVALID'});
+    await expect(run({action: 'checkPassword', password})).rejects.toMatchObject({type: 'PASSWORD_HASH_INVALID'});
+    expect(invokeApi).toHaveBeenCalledWith('account.getPasswordSettings', {password});
+    invokeApi.mockResolvedValueOnce({_: 'account.passwordSettings', flags: 0});
+    expect(await run({action: 'checkPassword', password})).toMatchObject({legacy: true});
+    expect(state.store.has('succession:' + identity.id)).toBe(false);
+  });
+
   it('follows a DC that re-keyed since signing once, and retries with a fresh proof', async() => {
     const {identity} = await create();
     await legacy();
