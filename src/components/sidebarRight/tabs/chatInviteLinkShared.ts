@@ -9,6 +9,8 @@ import apiManagerProxy from '@lib/apiManagerProxy';
 import AppSelectPeers from '@components/appSelectPeers';
 import {InviteLink} from '@components/sidebarLeft/tabs/inviteLink';
 import {getServerTime} from '@stores/serverTime';
+import blah from '@config/blah';
+import {blahShortLinkPrefix} from '@lib/blah/links';
 
 export type ChatInvite = ExportedChatInvite.chatInviteExported;
 
@@ -55,7 +57,7 @@ export class ChatInviteLink extends InviteLink {
   public setChatInvite(chatInvite: ChatInvite | string) {
     const isUsername = typeof(chatInvite) === 'string';
     const username = typeof(chatInvite) === 'string' ? chatInvite : undefined;
-    this.setUrl(isUsername ? 't.me/' + username : chatInvite.link);
+    this.setUrl(isUsername ? (blah ? blahShortLinkPrefix() : 't.me/') + username : chatInvite.link);
 
     if(this.subtitle) {
       if(!isUsername && chatInvite?.usage) {

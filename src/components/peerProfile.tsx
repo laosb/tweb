@@ -100,6 +100,7 @@ import type {WalletProfileCardOptions} from '@components/wallet/profileCardPopup
 import blah from '@config/blah';
 import {getCurrentAccount} from '@lib/accounts/getCurrentAccount';
 import {getPeerResourceProfiles} from '@lib/blah/resourceProfiles';
+import {blahShortLink, blahShortLinkPrefix} from '@lib/blah/links';
 
 /** What the profile is called in the header above it: the sidebar's and the profile popup's. */
 export function getPeerProfileTitleKey(peer: {
@@ -1196,7 +1197,7 @@ PeerProfile.Link = () => {
 
     const usernames = getPeerActiveUsernames(context.peer as Chat.channel);
     if(context.isTopic) {
-      let url = 't.me/';
+      let url = blah ? blahShortLinkPrefix() : 't.me/';
       const threadId = getServerMessageId(context.threadId);
       const username = usernames[0];
       if(username) {
@@ -1210,7 +1211,7 @@ PeerProfile.Link = () => {
 
     if(usernames.length) {
       return {
-        url: 't.me/' + usernames[0],
+        url: (blah ? blahShortLinkPrefix() : 't.me/') + usernames[0],
         username: usernames[0],
         also: getUsernamesAlso(context.peerId, context.peer as Chat.channel, usernames)
       };
@@ -1219,7 +1220,7 @@ PeerProfile.Link = () => {
     const exportedInvite = (context.fullPeer as ChatFull.channelFull)?.exported_invite;
     if(exportedInvite?._ === 'chatInviteExported') {
       return {
-        url: exportedInvite.link.slice(exportedInvite.link.indexOf('t.me/'))
+        url: blah ? blahShortLink(exportedInvite.link) : exportedInvite.link.slice(exportedInvite.link.indexOf('t.me/'))
       };
     }
   });

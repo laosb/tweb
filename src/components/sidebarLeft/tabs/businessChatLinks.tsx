@@ -28,6 +28,8 @@ import getPeerActiveUsernames from '@appManagers/utils/peers/getPeerActiveUserna
 import getPrivacyRulesDetails from '@appManagers/utils/privacy/getPrivacyRulesDetails';
 import PrivacyType from '@appManagers/utils/privacy/privacyType';
 import type {BusinessChatLinkDraft} from '@appManagers/appBusinessManager';
+import blah from '@config/blah';
+import {blahLinkPrefix, blahShortLinkPrefix} from '@lib/blah/links';
 
 type AppBusinessChatLinksTabType = typeof AppBusinessChatLinksTab;
 type ChatLink = BusinessChatLink.businessChatLink;
@@ -304,8 +306,8 @@ function createSimpleLinksCaption(managers: AppManagers) {
   ), () => false) : false);
 
   const makeLink = (path: string) => {
-    const a = anchorCallback(() => copyLink('https://t.me/' + path));
-    a.textContent = 't.me/' + path;
+    const a = anchorCallback(() => copyLink((blah ? blahLinkPrefix() : 'https://t.me/') + path));
+    a.textContent = (blah ? blahShortLinkPrefix() : 't.me/') + path;
     a.dir = 'ltr';
     return a;
   };
