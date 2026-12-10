@@ -5,6 +5,7 @@ import {getManagersSession, isSessionLeaving} from '@lib/accounts/getCurrentAcco
 import {AppManagers} from '@lib/managers';
 import pause from '@helpers/schedulers/pause';
 import noop from '@helpers/noop';
+import blah from '@config/blah';
 
 /** how long the confirmation waits for the server's word on the wallet before it goes with the last one it had */
 const WALLET_STATUS_WAIT = 1500;
@@ -26,6 +27,7 @@ async function readLogoutDescription(managers: AppManagers, userId: UserId) {
 
 export default async function showLogOutPopup() {
   const managers = bindManagersToSession(rootScope.managers);
+  if(blah && await (await import('@lib/blah/SuccessionLogout')).holdLogout(managers)) return;
   const userId = rootScope.myId.toUserId();
   const description = await readLogoutDescription(managers, userId).catch((): DocumentFragment => undefined);
   // * the account switched while the vault was read: this account's confirmation does not open over the next one

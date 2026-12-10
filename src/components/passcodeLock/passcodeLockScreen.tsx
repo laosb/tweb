@@ -24,6 +24,8 @@ import Background from '@components/passcodeLock/background';
 import styles from '@components/passcodeLock/passcodeLockScreen.module.scss';
 import PasswordMonkeyTsx from '@components/passcodeLock/passwordMonkeyTsx';
 import SimplePopup from '@components/passcodeLock/simplePopup';
+import blah from '@config/blah';
+import {ForgotPasscodeDescription} from '@lib/blah/SuccessionLogout';
 
 keepMe(ripple);
 
@@ -255,7 +257,7 @@ const PasscodeLockScreen: Component<{
       <SimplePopup
         visible={store.isLogoutPopupOpen}
         title={i18n('LogOut')}
-        description={i18n('PasscodeLock.LogoutPopup.Description')}
+        description={blah ? <ForgotPasscodeDescription /> : i18n('PasscodeLock.LogoutPopup.Description')}
         confirmButtonContent={i18n('LogOut')}
         onConfirm={() => {
           apiManagerProxy.invokeVoid('forceLogout', undefined);

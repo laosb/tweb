@@ -7,8 +7,9 @@ import {measure, readBudget} from '../../scripts/import-graph.mjs';
 // Blah config/discovery, its schema extension, worker fallback and sandbox stories count towards reloadPage, including dynamic imports.
 // Seed custody, its signing, session management, identity succession and the cache reset at load are shared with
 // workers and cannot accept page HMR.
-// The link hosts (lib/blah/links) are read by wrapUrl, which langPack loads before any boundary.
-const BLAH_RELOAD_PAGE_ALLOWANCE = 26;
+// The link hosts (lib/blah/links) are read by wrapUrl, which langPack loads before any boundary. The succession
+// hold (lib/blah/successionHold) is read by the worker's succession and by the passcode screen's logout warning.
+const BLAH_RELOAD_PAGE_ALLOWANCE = 27;
 
 /**
  * A ratchet over the import graph (scripts/import-graph.mjs): the largest import cycle — what makes an edit reach
