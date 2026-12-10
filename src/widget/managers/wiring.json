@@ -1,7 +1,7 @@
 {
   "src/lib/appManagers/manager.ts": "7aabc71ad1915dbc612b2e820a88d47c6c43ddbd73a3720b504c50656a6097b6",
   "src/lib/appManagers/createManagers.ts": "26a441fb29b151e89f80afb70b8be04efc92791e3617beb80cc18e2ad6f798f7",
-  "src/lib/appManagers/appManagersManager.ts": "9596c7ad4712744f86ea862fd1a85111aa0fbaa64b5d814da4b675d0be312e9a",
-  "src/lib/appManagers/apiUpdatesManager.ts": "6d4574afb90fd1fa27b12f6d684ec2989aa808d5a706452d2dd4ca3b7931bffd",
+  "src/lib/appManagers/appManagersManager.ts": "8eed025dd40c3ec1a8203d82f5b076ed0d4514a44387336f7e6e40a417cfd33a",
+  "src/lib/appManagers/apiUpdatesManager.ts": "88e65431bda6a18391d5519b7d3463b43d40c2027b30e7cc8ae1b6602c855b20",
   "src/lib/getProxiedManagers.ts": "c27806185a3919d43cdb8de77becf5629cfd539c3f2c8826e84931a315a34b29"
 }
