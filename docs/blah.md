@@ -218,6 +218,35 @@ mentions) use the DC's origin instead of `t.me`. The prefix is remembered per DC
 the vault, so links parse before the first `help.getConfig` of a load; until a DC has
 answered once its home domain stands in. `src/lib/blah/links.ts` owns this.
 
+## Replacing a legacy identity
+
+Before the runtime's `legacyCutoff`, a device holding the recovery words replaces a legacy
+identity with the seed's current one (identity succession, `src/lib/blah/succession.ts`):
+the same words, account, chats and names. It is always started by the user: the chat-list
+banner or **Blah Identity → Update identity keys**. A device without the words is asked
+for them. Every other device of the account is signed out by the DC and links again;
+there is no extra recovery-word step.
+
+1. The worker signs the succession record and the successor's first profile with a new
+   device, and journals them (`succession:<predecessor ID>`). Custody is untouched.
+2. Hosted names move in one request at a host whose policy says `"succession": true`; any
+   other host is refused (`BlahSuccessionHostUnsupported`). An own domain must serve the
+   exported successor profile before the flow continues.
+3. The successor's device proves `blah.succeedIdentity` on the account's session, with the
+   cloud password when one is set. Then custody, slot binding, metadata and names move in
+   one write and every tab reloads. A lost answer is resolved with
+   `blah.getIdentitySuccession`.
+
+Each step resumes from the journal with the same bytes; it can be discarded only before a
+name moved. Held chat identities homed at the slot's DC succeed one by one from their row
+in **Blah Identity → Chat identities**, without a reload. After the cutoff a legacy slot
+is signed out by the DC; the sign-in card then says why.
+
+Cached peers and sticker sets carry access hashes of the former identity. Each signed-in
+slot drops them once on the first load of this release (`refetch-done:<n>`), and again
+after its succession (`refetch-slot:<n>`), through the state reset a changed
+authorization uses (`src/lib/blah/refetch.ts`); downloaded files stay.
+
 ## Runtime and validation
 
 BlahDiem owns the cryptographic rules and the JavaScript/WASM implementation. Only matching
@@ -226,7 +255,8 @@ and `bridge-js.d.ts`). The runtime loads lazily from the pinned CDN URL in
 `scripts/blah-config.mjs` (release `20261210-23cc`, Diem v5 profiles only); set
 `BLAH_DIEM_CDN_HOST` to override its DNS host.
 Keep production pins unchanged until the new runtime release is published. Local integration
-fixtures accept `BLAH_DIEM_LOCAL_DIST=/path/to/BlahDiem/Web/dist` for unpublished assets.
+fixtures accept `BLAH_DIEM_LOCAL_DIST=/path/to/BlahDiem/Web/dist` for unpublished assets, and
+`BLAH_DIEM_LEGACY_DIST` for an older build that makes the succession check's legacy identities.
 The runtime must expose `seeds`, `deviceKeys`, seed-aware device linking, `enroll`, `create`
 with `fields` and `applicationWirePair`
 (the application wire pair is BlahDiem's derivation, never a local one).

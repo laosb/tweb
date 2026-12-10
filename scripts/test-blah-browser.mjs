@@ -11,6 +11,7 @@ import {blahDiemRuntimeURL} from './blah-config.mjs';
 import {localDiemRuntime, routeDiemRuntime} from '../tests/blah/localRuntime.mjs';
 import {checkKeyTypes} from '../tests/blah/keyTypes.mjs';
 import {checkDCFollowing} from '../tests/blah/dcFollowing.mjs';
+import {checkSuccession} from '../tests/blah/succession.mjs';
 
 const diemRuntimeURL = blahDiemRuntimeURL(process.env.BLAH_DIEM_CDN_HOST);
 const localRuntime = await localDiemRuntime(diemRuntimeURL);
@@ -214,6 +215,7 @@ try {
   assert.equal((await page.evaluate(() => fixture.identityAction(1, {action: 'inspect'}))).identity.id, created.identity.id);
   console.log('PASS non-extractable P-256 custody, recovery-word enrollment with a fresh device, holder downgrade/upgrade, chat isolation, renewal, cross-origin QR with/without seed transfer and installed-custody proof continuation after failure/reload.');
   await checkKeyTypes(page, 2);
+  await checkSuccession(page, 2);
   await checkDCFollowing(browser, origin, localRuntime);
 } finally {
   await browser?.close();
