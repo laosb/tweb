@@ -13,6 +13,8 @@ export default function IdentitySettings() {
   const [identity, setIdentity] = createSignal<IdentityView>();
   const [chats, setChats] = createSignal<IdentitySummary[]>([]);
   const [message, setMessage] = createSignal('');
+  // Held chat identities whose keys need replacing (identity succession), each marked in the list.
+  const [legacyChats, setLegacyChats] = createSignal<string[]>([]);
   let disposed = false;
   onCleanup(() => { disposed = true; });
   const action: IdentityActions = (request) => tab.managers.appAccountManager.blahIdentity(request);
@@ -21,6 +23,8 @@ export default function IdentitySettings() {
   async function refresh() {
     const resources = await action({action: 'list', kind: 'channel'});
     if(!disposed) setChats(resources.identities || []);
+    const succession = await tab.managers.appAccountManager.blahSuccession({action: 'status'}).catch((): undefined => undefined);
+    if(!disposed) setLegacyChats(succession?.chats || []);
   }
   onMount(() => {
     void refresh();
@@ -35,7 +39,8 @@ export default function IdentitySettings() {
     <Section name="BlahChatIdentities">
       <For each={chats()}>{(entry) => <Row clickable={() => details(entry)}>
         <Row.Icon icon="key" /><Row.Title>{entry.title || entry.domain}</Row.Title>
-        <Row.Subtitle>{entry.chatId ? entry.domain : i18n('BlahIdentityNotAttachedSubtitle')}</Row.Subtitle>
+        <Row.Subtitle>{legacyChats().includes(entry.id) ? i18n('BlahSuccessionChat') :
+          entry.chatId ? entry.domain : i18n('BlahIdentityNotAttachedSubtitle')}</Row.Subtitle>
       </Row>}</For>
       <Row clickable={() => showIdentitySetup({action, onIdentity: (identity) => { void refresh(); details(identity, identity); }})}>
         <Row.Icon icon="key" /><Row.Title>{i18n('BlahRestoreChatIdentity')}</Row.Title>
