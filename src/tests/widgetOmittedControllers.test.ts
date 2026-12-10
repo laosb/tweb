@@ -5,7 +5,7 @@ import PriceChangedInterceptor from '@/widget/omitted/priceChangedInterceptor';
 import {disposeActiveAuthFlow, mountAuthFlow} from '@/widget/omitted/authFlow';
 import showToggleReadDatePopup from '@/widget/omitted/readDate';
 import memoryReport from '@/widget/omitted/memoryReport';
-import {createPeakRecorder, readThreadMemory} from '@/widget/omitted/memoryStats';
+import {canvasBytes, createPeakRecorder, readThreadMemory, sumCanvasBytes} from '@/widget/omitted/memoryStats';
 import {getLogEntries, isLogBufferEnabled, setLogBufferEnabled} from '@/widget/omitted/logsBuffer';
 import {getMemoryLogEntries, isMemoryWatchOn, startMemoryWatch} from '@/widget/omitted/memoryWatch';
 import Countries from '@/widget/omitted/countries';
@@ -70,6 +70,8 @@ it('keeps worker diagnostic shapes without collecting, scheduling or registering
   recorder.reset();
   expect(recorder.events).toEqual([]);
   expect(readThreadMemory('lottie')).toEqual({thread: 'lottie'});
+  expect(canvasBytes()).toBe(0);
+  expect(sumCanvasBytes()).toBe(0);
   expect(await memoryReport()).toEqual({threads: {}, metrics: {}, events: []});
   setLogBufferEnabled();
   startMemoryWatch();
@@ -120,6 +122,9 @@ it.each([
   'src/components/quizHint.ts',
   'src/lib/debug/newReporter.ts',
   'src/vendor/rnnoise/renamed.wasm?url',
+  'src/lib/calls/opusDred/opusDredCall.ts',
+  'src/lib/calls/helpers/preloadCallAssets.ts',
+  'src/vendor/opus-dred/weights.bin?url',
   'src/components/wallet/newScreen.tsx',
   'src/lib/wallet/newEngine.ts',
   'src/lib/appManagers/appWalletManager.ts',
