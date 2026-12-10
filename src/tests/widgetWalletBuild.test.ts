@@ -34,8 +34,8 @@ it('keeps every supported wire definition byte-for-byte and removes reviewed unu
 it('removes Wallet draft pairing without losing ordinary sends, edits, updates or reads', () => {
   const source = transform('src/lib/appManagers/appMessagesManager.ts');
   expect(source).not.toMatch(/gramTransferDrafts|dispatchTonConnectRequest|messageActionGramTransfer|wallet_tonconnect/);
-  expect(source).toContain('this.pendingByMessageId[mid] = randomId;');
-  expect(source).toContain('const randomId = this.pendingByMessageId[message.mid];');
+  expect(source).toContain('this.pendingByMessageId[makeFullMid(peerId, mid)] = randomId;');
+  expect(source).toContain('const randomId = this.pendingByMessageId[fullMid];');
   expect(source).toContain('this.finalizePendingMessage(randomId, message)');
   expect(source).toContain('this.adoptStreamedMessageDraft(message)');
   expect(() => parse(source)).not.toThrow();
