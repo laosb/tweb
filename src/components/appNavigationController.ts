@@ -348,7 +348,11 @@ export class AppNavigationController {
 
         this.ignoreNextNavigations.unshift('traverse');
         if(USE_NAVIGATION_API) {
-          return navigation.back();
+          // * refused with no event (Safari): the traverse ignored for it is not the next real Back's
+          const resolve = this.modificationResolve;
+          const result = navigation.back();
+          result.committed.catch(() => this.modificationResolve === resolve && this.ignoreNextNavigations.shift());
+          return result;
           // const entries = navigation.entries().reverse().filter((entry) => entry.getState() === this.id);
           // const currentEntryIndex = entries.findIndex((entry) => entry.key === navigation.currentEntry.key);
           // if(currentEntryIndex !== -1) entries.splice(0, currentEntryIndex);

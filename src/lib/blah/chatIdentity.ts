@@ -144,7 +144,7 @@ async function bindChat(slot: number, managers: Managers, id: string, change: Ch
     // Replays after a partial save are harmless; upstream caches/updates stay authoritative.
     if(change.changedTitle !== undefined && resuming) await edit(appChatsManager.editTitle(change.chatId, change.changedTitle));
     if(change.about !== undefined && (change.changedTitle !== undefined || resuming)) await edit(appChatsManager.editAbout(change.chatId, change.about));
-    if(change.photo && (change.changedTitle !== undefined || change.about !== undefined || resuming)) await edit(appChatsManager.editPhoto(change.chatId, change.photo));
+    if(change.photo && (change.changedTitle !== undefined || change.about !== undefined || resuming)) await edit(appChatsManager.editPhoto(change.chatId, {file: change.photo}));
     attachment.title = change.changedTitle ?? change.title;
     await stored('metadata:' + id, attachment);
   }
