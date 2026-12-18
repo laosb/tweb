@@ -182,10 +182,18 @@ describe('deferred viewer call sites', () => {
 
   it('builds viewers only as the facades record them', () => {
     expect(new Set(uses)).toEqual(new Set([
+      'AppMediaViewer# (result used)',
       'AppMediaViewer#setSearchContext.openMedia',
       'AppMediaViewer.isMediaCompatibleForDocumentViewer',
       'AppMediaViewerStatic#openMedia'
     ]));
+  });
+
+  it('keeps a viewer only to mark it as opened from News before the recorded chain', () => {
+    const source = readFileSync('src/components/chat/bubbles.ts', 'utf8');
+    expect(source.match(/new hotReloadGuard\.AppMediaViewer\((?:[^()]|\([^()]*\))*\)(?!\s*\.)/g)).toHaveLength(1);
+    expect(source).toMatch(/const viewer = new hotReloadGuard\.AppMediaViewer\(undefined, isSponsored\);\n\s*viewer\.fromNews = [^;\n]+;\n\s*viewer\.setSearchContext\(/);
+    expect(source.match(/\bviewer\.\w+/g)?.filter((use) => !['viewer.fromNews', 'viewer.setSearchContext'].includes(use)) ?? []).toEqual([]);
   });
 
   it('takes caption clicks only from screens the widget leaves out', () => {

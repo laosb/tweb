@@ -5,4 +5,5 @@ export function mountSendMenu(..._args: unknown[]) {}
 export default class WidgetSendMenu {
   constructor(..._args: unknown[]) {}
   setPeerParams(..._args: unknown[]) {}
+  close() {}
 }

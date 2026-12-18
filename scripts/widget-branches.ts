@@ -13,7 +13,7 @@ const TOPICS_TITLE = [
   '',
   '      const fragment = document.createDocumentFragment();',
   '      const emojiText = document.createElement(\'span\');',
-  '      /* !IS_EMOJI_SUPPORTED && */ emojiText.classList.add(\'emoji-topic-icon\');',
+  '      emojiText.classList.add(\'emoji-topic-icon\');',
   '      emojiText.append(wrapEmojiText(\'💬\'));',
   '      fragment.append(emojiText, inner);',
   '',
@@ -29,7 +29,7 @@ export function pruneWidgetPeerTitle(source: string) {
 
 // Remove the Wallet menu records before constructors resolve their hidden labels/icons.
 export function pruneWidgetWalletMenu(source: string) {
-  const records = [...source.matchAll(/    \}, \{\n      \/\/ \* [^\n]+\n      icon: 'wallet',[\s\S]*?(?=\n    \}, \{)/g)];
+  const records = [...source.matchAll(/    \}, \{\n(?:      \/\/ \* [^\n]+\n)?      icon: 'wallet',[\s\S]*?(?=\n    \}, \{)/g)];
   if(records.length !== 1 || !/text: 'Wallet(AttachMoney|SendMoney)'/.test(records[0][0])) {
     throw new Error('WIDGET_BRANCH_TARGET_CHANGED: wallet menu');
   }

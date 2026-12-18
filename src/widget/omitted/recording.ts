@@ -2,6 +2,7 @@
 export default class WidgetRecording {
   constructor(..._args: unknown[]) {}
   active = false;
+  busy = false;
   hasVoiceRecorder() { return false; }
   hasAnyRecorder() { return false; }
   canSwitchRecordingMode() { return false; }
@@ -12,5 +13,9 @@ export default class WidgetRecording {
   handleSendButtonClick() {}
   startActive() {}
   setRecordingMediaType() {}
+  isDictationInstead() { return false; }
+  refreshVoiceForbidden() {}
+  onTargetLeaving() {}
+  onChatTargetChange() {}
   destroy() {}
 }
