@@ -1,8 +1,12 @@
 import Recording from '@/widget/omitted/recording';
+import ComposerDictation from '@/widget/omitted/composerDictation';
+import {getTranscriptionRoute, getStoredLocalTranscription, resolveTranscriptionRoute} from '@/widget/omitted/messageTranscription';
+import {isAgentBotPeer, isBubblelessChat} from '@/widget/omitted/agent';
+import NewsChannelControls from '@/widget/omitted/newsChannelControls';
 import CommandsHelper from '@/widget/omitted/commandsHelper';
 import PaidMessagesInterceptor, {PAYMENT_REJECTED} from '@/widget/omitted/paidMessagesInterceptor';
 import PriceChangedInterceptor from '@/widget/omitted/priceChangedInterceptor';
-import {disposeActiveAuthFlow, mountAuthFlow} from '@/widget/omitted/authFlow';
+import {disposeActiveAuthFlow, mountAuthFlow, onPreloadedCardFailed, preloadAuthFlow} from '@/widget/omitted/authFlow';
 import showToggleReadDatePopup from '@/widget/omitted/readDate';
 import memoryReport from '@/widget/omitted/memoryReport';
 import {canvasBytes, createPeakRecorder, readThreadMemory, sumCanvasBytes} from '@/widget/omitted/memoryStats';
@@ -27,9 +31,37 @@ it('never acquires recording devices or creates panels', () => {
   recording.startActive();
   recording.handleSendButtonClick();
   recording.finishRecordingFromMenu();
+  recording.refreshVoiceForbidden();
+  recording.onTargetLeaving();
+  recording.onChatTargetChange();
+  expect(recording.busy).toBe(false);
+  expect(recording.isDictationInstead()).toBe(false);
   recording.destroy();
   expect(recording.active).toBe(false);
   expect(document.querySelector('.voice-recording-panel, .video-recording-panel')).toBeNull();
+});
+
+it('never offers dictation, on-device transcription, News controls or an agent layout', async() => {
+  const dictation = new ComposerDictation(new Proxy({}, {get() { throw new Error('dictation touched the input'); }}));
+  expect(dictation.isAvailable()).toBe(false);
+  expect(dictation.isActive).toBe(false);
+  expect(dictation.holdsSendButton).toBe(false);
+  expect(dictation.onSendPress()).toBe(false);
+  expect(dictation.pressStop()).toBe(false);
+  expect(dictation.turn).toBeUndefined();
+  await dictation.start();
+  dictation.cancel();
+  expect(getTranscriptionRoute(false)).toBe('premium');
+  expect(getTranscriptionRoute(true)).toBe('cloud');
+  expect(await resolveTranscriptionRoute(true)).toBe('cloud');
+  expect(await getStoredLocalTranscription()).toBeUndefined();
+  const news = new NewsChannelControls();
+  expect(news.buttons).toEqual([]);
+  expect(news.shown).toBe(false);
+  news.update(undefined);
+  news.setMuted(true);
+  expect(isAgentBotPeer(1)).toBe(false);
+  expect(isBubblelessChat({})).toBe(false);
 });
 
 it('returns a false boolean from command checks without reading managers', async() => {
@@ -56,6 +88,8 @@ it('keeps payment rejection identity and zero-price promises without manager loo
 
 it('keeps auth disposal and read-date opener callable without UI', async() => {
   disposeActiveAuthFlow(1000);
+  preloadAuthFlow({_: 'authStateSignIn'});
+  onPreloadedCardFailed({_: 'authStateSignIn'}, () => {});
   const host = mountAuthFlow();
   await host.leave();
   host.back();
@@ -87,6 +121,7 @@ it('builds no send menu or schedule picker and refuses every schedule time', () 
   const trigger = document.createElement('button');
   const menu = new SendMenu({onContextElement: trigger});
   menu.setPeerParams({peerId: 42, isPaid: false});
+  menu.close();
   mountSendMenu(document.createElement('div'), trigger, 'top-left');
   showSchedulingPopup({onPick: () => { throw new Error('picked'); }});
   expect(refuseScheduleTimeInPast((Date.now() / 1000 | 0) + 3600)).toBe(true);
