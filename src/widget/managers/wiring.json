@@ -1,7 +1,7 @@
 {
-  "src/lib/appManagers/manager.ts": "7aabc71ad1915dbc612b2e820a88d47c6c43ddbd73a3720b504c50656a6097b6",
-  "src/lib/appManagers/createManagers.ts": "26a441fb29b151e89f80afb70b8be04efc92791e3617beb80cc18e2ad6f798f7",
-  "src/lib/appManagers/appManagersManager.ts": "8eed025dd40c3ec1a8203d82f5b076ed0d4514a44387336f7e6e40a417cfd33a",
-  "src/lib/appManagers/apiUpdatesManager.ts": "88e65431bda6a18391d5519b7d3463b43d40c2027b30e7cc8ae1b6602c855b20",
-  "src/lib/getProxiedManagers.ts": "c27806185a3919d43cdb8de77becf5629cfd539c3f2c8826e84931a315a34b29"
+  "src/lib/appManagers/manager.ts": "c25994a906a9456a57af0a79e06d385caf2f92b3d272349cd3f66710addea4f5",
+  "src/lib/appManagers/createManagers.ts": "d08a4b748885afa2c4179c297bd2c1c5a30ba31d28211c7c5b220959c6028665",
+  "src/lib/appManagers/appManagersManager.ts": "dcbbb2600db46f518123d82db03b7f292ef02204fe3a04f640f0b7e638c6590a",
+  "src/lib/appManagers/apiUpdatesManager.ts": "c4eb601853c4f319632aa6438d35c843185787d19649f9e95802bf7de5b3cb55",
+  "src/lib/getProxiedManagers.ts": "3bea08687c565cb4b0ca950bc6cd43d17a34b0559dc120fe0581b3cf5d79e198"
 }
