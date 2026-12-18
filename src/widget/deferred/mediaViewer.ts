@@ -25,6 +25,7 @@ export function loadMediaViewer() {
  * (widgetDeferred.test.ts checks every call site), opened once the upstream module arrives.
  */
 export default class AppMediaViewer {
+  public fromNews: boolean;
   private args: ConstructorParameters<typeof Upstream>;
   private searchContext: Parameters<Viewer['setSearchContext']>;
 
@@ -40,6 +41,7 @@ export default class AppMediaViewer {
   public openMedia(...args: Parameters<Viewer['openMedia']>) {
     return loadMediaViewer().then(({default: Viewer}) => {
       const viewer = new Viewer(...this.args);
+      viewer.fromNews = this.fromNews;
       if(this.searchContext) viewer.setSearchContext(...this.searchContext);
       return viewer.openMedia(...args);
     });

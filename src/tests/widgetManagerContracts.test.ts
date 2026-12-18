@@ -82,3 +82,12 @@ it('discards wallet metadata without installing observers, touching storage or m
   await expect(manager.saveWalletAddress(42, 'excluded')).resolves.toBeUndefined();
   expect((manager as any).after).toBeUndefined();
 });
+
+it('keeps no News feed store, listeners or reported events', async() => {
+  const {default: News} = await import('@/widget/managers/news');
+  const manager = new News();
+  const poison = new Proxy({}, {get() { throw new Error('unexpected News dependency'); }});
+  manager.setManagersAndAccountNumber(poison as any, 1);
+  expect((manager as any).after).toBeUndefined();
+  expect(manager.dropForYouByChannelCutoff(1 as PeerId, 10)).toBeUndefined();
+});

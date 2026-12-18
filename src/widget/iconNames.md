@@ -49,3 +49,7 @@ compares every retained glyph and every observed icon with the original font.
 Wallet's new `gram_filled` glyph is excluded. The shared paid-media branch keeps
 its previous `ton` glyph; Wallet's service-message preview branch is removed at
 build time before its icon is resolved. No Wallet glyph is added to the font.
+
+`cloud` is kept for a word, not a glyph: a received voice message's transcription
+route (`'device' | 'cloud' | 'premium'`) is a string literal in the voice row and
+round-video bubble. Dictation's language menu, the only `cloud` icon, is left out.

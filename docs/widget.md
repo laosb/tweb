@@ -3,7 +3,7 @@
 The `feedback-widget` branch ships one conversation with the configured DC support
 account. Customers can browse history, reply, quote, edit and send text, system
 emoji, photos, videos and files. There are no calls, voice or round messages,
-contact sharing, message multi-select, pinning, forwarding or search. Emoji
+dictation, contact sharing, message multi-select, pinning, forwarding or search. Emoji
 buttons, panels and autocomplete, sticker/GIF pickers (including in the media
 editor), inline bots, custom emoji sending and attach-menu apps are unavailable.
 Quick reactions and the full reaction-participant list remain, without an expanded
@@ -44,7 +44,10 @@ and service text remain. Stickers and custom emoji render and play, with Copy bu
 no pack popups, attribution or pack menu items. Code blocks have no syntax
 highlighting; polls show only their question. Gifts, giveaways, games, call history,
 stories, invoices, contact/location cards and web-page previews show an
-unsupported-message fallback. Pin service messages and their date separators are
+unsupported-message fallback. A PDF downloads like any other file, without the in-app
+viewer, and a received voice or round message is transcribed only by the server
+(on-device speech models stay out). The chat always keeps its bubbles: News,
+Bubble Mode's bubble-free layout and AI agent chats are left out. Pin service messages and their date separators are
 hidden; forwarded messages keep their attribution, and imported ones their mark. Outgoing messages show sending,
 sent or failed, never read (double checks), and menus omit read dates and seen-by
 lists. Message read acknowledgements otherwise stay unchanged.

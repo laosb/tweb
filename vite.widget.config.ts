@@ -27,7 +27,7 @@ const isRuntimePublic = (name: string, directory: boolean) => (directory || keep
   !/\.(?:xml|webmanifest|html)$|^changelogs$/.test(name);
 // Public files only for what the widget leaves out: emoji images (it renders emoji natively),
 // webfonts (it uses the system's), wallpapers, calls, voice recording, Stars, payments, settings,
-// sign-in, notifications, QR codes and the installable app's icons.
+// sign-in, notifications, QR codes, the PDF viewer and the installable app's icons.
 const WIDGET_OMITTED_PUBLIC = [
   /^assets\/img\/emoji(\/|$)/,
   /^assets\/img\/qr(\/|$)/,
@@ -36,7 +36,8 @@ const WIDGET_OMITTED_PUBLIC = [
   /^assets\/fonts\/(?!tgico\.ttf$)/, // the icon font, whose first source is the .ttf
   /^assets\/blah(\/|$)/,
   /^assets\/img\/(blank\.gif|doc-in|icon-verified|logo|masked|monoforum|favicon|apple-touch-icon|pattern|bg\.|android-chrome|mstile|favicon-|favicon_unread|icon_square|safari-pinned|logo_512|screenshot|camomile|password-monkey|premium|stars|anon_paid|amex|card|diners|discover|jcb|mastercard|mir|unionpay|visa|accounts-limit|add-chats-to-folder|android-device|EmptyChats\.svg|chat-thread-separator-dash)/,
-  /^(encoderWorker\.min\.|recorder\.min\.js)/
+  /^(encoderWorker\.min\.|recorder\.min\.js)/,
+  /^pdfjs-licenses(\/|$)/ // the PDF viewer's, which the widget leaves out
 ];
 
 // Modules whose features the widget does without, replaced by src/widget/omitted so their
@@ -58,6 +59,8 @@ const WIDGET_REPLACED: Record<string, string> = {
   'src/lib/calls/rtmpCallsController.ts': omitted('callsController.ts'),
   'src/lib/serviceWorker/rtmp.ts': omitted('serviceWorkerRtmp.ts'),
   // Composer and recipients.
+  'src/components/chat/agent/agentChat.ts': omitted('agent.ts'),
+  'src/components/chat/agent/agentComposer.tsx': omitted('agent.ts'),
   'src/components/chat/aiRewriteEffect.ts': omitted('aiSendEffects.ts'),
   'src/components/chat/aiSendFlight.ts': omitted('aiSendEffects.ts'),
   'src/components/chat/aiSendSparkles.ts': omitted('aiSendEffects.ts'),
@@ -89,7 +92,9 @@ const WIDGET_REPLACED: Record<string, string> = {
   'src/components/emoticonsDropdown/tabs/emoji.ts': omitted('emojiTab.ts'),
   // Media and recording.
   'src/components/chat/audio.tsx': omitted('chatAudio.ts'),
+  'src/components/chat/dictation/index.ts': omitted('composerDictation.ts'),
   'src/components/chat/recording/chatRecording.ts': omitted('recording.ts'),
+  'src/lib/dictation/messageTranscription.ts': omitted('messageTranscription.ts'),
   'src/helpers/math/loadTemml.ts': omitted('loadTemml.ts'),
   'src/helpers/voiceRecorder/isNativeSupported.ts': omitted('recordingSupported.ts'),
   // Message actions and received content.
@@ -124,6 +129,8 @@ const WIDGET_REPLACED: Record<string, string> = {
   'src/components/chat/themeChooser.tsx': omitted('themeChooser.ts'),
   'src/components/chat/topbar.ts': omitted('topbar.ts'),
   'src/components/dialogsPinnedReorder.ts': omitted('dialogsPinnedReorder.ts'),
+  'src/components/news/channelControls.ts': omitted('newsChannelControls.ts'),
+  'src/environment/pdfViewerSupport.ts': omitted('pdfViewerSupport.ts'),
   'src/components/folderTags/dialogFolderTags.tsx': omitted('dialogFolderTags.ts'),
   'src/components/peerProfileAvatars.ts': omitted('profileAvatars.ts'),
   'src/components/popups/addBotToChat.ts': omitted('profilePopup.ts'),
@@ -192,6 +199,8 @@ const WIDGET_INERT = [
   'src/components/chat/translation.tsx',
   'src/components/chatTips/index.tsx',
   'src/components/communities/communityLinkSection.tsx',
+  'src/components/news/index.tsx', // the News column a client mounts beside its chats
+  'src/components/pdfViewer/newTab.ts',
   'src/components/popups/createBot/index.tsx',
   'src/components/popups/createContact.tsx',
   'src/components/popups/editMemberTag.tsx',
@@ -240,6 +249,7 @@ const WIDGET_UNREACHABLE = [
   /\/hls\.js\//, // Blah sends no alternative qualities
   // Diagnostics and in-page workers.
   /^src\/lib\/debug\//,
+  /^src\/lib\/bootSnapshot\/writer\.ts$/, // the widget's page reads no boot snapshot, so it never starts a writer
   /^src\/lib\/(mainWorker\/index|crypto\/crypto)\.worker\.ts$/,
   // Message actions and received content.
   /^src\/components\/avatarEdit\./, // excluded suggested-profile-photo service action
@@ -249,13 +259,14 @@ const WIDGET_UNREACHABLE = [
   /^src\/components\/popups\/(createPoll|aiEditorPopup|translate)\//,
   // Navigation, settings and profiles.
   /^src\/components\/(communities|forumTab|addToFolderDropdownMenu|passcodeLock|iconLibrary)\//,
-  /^src\/components\/popups\/(ageVerification|musicSearch|richButton)\./,
+  /^src\/components\/popups\/(ageVerification|musicSearch|richButton|agentConnect)\./,
   /^src\/components\/popups\/(channelsTooMuch|emailSetup|passkey|deleteDialog|mute)\./,
   /^src\/components\/sidebarLeft\/tabs\/(?!background\.)/, // settings and the hidden chat list
   /^src\/components\/sidebarRight\/tabs\/(?!sharedMedia(?:Tab)?\.|boosts\.)/, // the profile column is hidden
   /^src\/lib\/blah\/IdentitySettings\./, // the Blah identity's settings
   /^src\/lib\/settingsSearch\//,
   /^src\/lib\/tchart\//,
+  /^src\/components\/pdfViewer\/(?!files\.)/, // a PDF is downloaded, as any other file
   // Wallet screens and TON Connect are never entered, including after upstream releases them.
   /^src\/components\/wallet\//,
   // Recording.
@@ -430,7 +441,30 @@ function widgetOmittedModules(requireTargets = true): import('vite').Plugin {
  * scripts/blah-config.mjs): widget/index.html carries the deployment pins and status
  * element, and the client's own markup is spliced in so upstream index.html stays the source.
  */
-export default mergeConfig(upstream, defineConfig({
+// Upstream starts its main worker from a stub that imports the worker lazily, for Chrome's code cache. The widget
+// builds each worker as one file, and its omission of lazily imported workers would leave the stub importing nothing.
+const UPSTREAM_WORKER_STUB = 'worker-code-cache';
+const upstreamWorkerPlugins = upstream.worker.plugins;
+function widgetUpstreamWorkerPlugins() {
+  const plugins = upstreamWorkerPlugins();
+  if(!plugins.some((plugin) => plugin && 'name' in plugin && plugin.name === UPSTREAM_WORKER_STUB)) {
+    throw new Error('upstream worker plugins changed: no ' + UPSTREAM_WORKER_STUB + ' to leave out');
+  }
+  return plugins.filter((plugin) => !(plugin && 'name' in plugin && plugin.name === UPSTREAM_WORKER_STUB));
+}
+
+// Upstream's page plugins that would recut the widget's chunks (WIDGET chunkName above) into its own boot and app
+// chunks, mark every chunk for eager compilation, and ship the licenses of a PDF viewer the widget leaves out.
+const UPSTREAM_PAGE_PLUGINS_LEFT_OUT = ['boot-chunk', 'compile-hints', 'pdfjs-licenses'];
+const upstreamPagePlugins = upstream.plugins.filter((plugin) => {
+  const name = plugin && 'name' in plugin ? plugin.name : undefined;
+  return !UPSTREAM_PAGE_PLUGINS_LEFT_OUT.includes(name);
+});
+if(upstream.plugins.length - upstreamPagePlugins.length !== UPSTREAM_PAGE_PLUGINS_LEFT_OUT.length) {
+  throw new Error('upstream page plugins changed: re-review ' + UPSTREAM_PAGE_PLUGINS_LEFT_OUT.join(', '));
+}
+
+export default mergeConfig({...upstream, plugins: upstreamPagePlugins, worker: {...upstream.worker, plugins: widgetUpstreamWorkerPlugins}}, defineConfig({
   mode: 'widget',
   root: resolve(__dirname, 'widget'),
   envDir: __dirname,
