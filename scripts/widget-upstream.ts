@@ -143,7 +143,7 @@ export function pruneWidgetUpstream(source: string, path: string, parse: (source
     if(widgetNetwork) {
       showTooltip({
         element: widgetNetwork,
-        container: this.container,
+        container: this.keepsNoList ? findUpClassName(widgetNetwork, 'bubbles-inner') : this.container,
         vertical: 'top',
         textElement: i18n('Widget.NetworkMarker')
       });

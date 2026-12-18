@@ -115,9 +115,9 @@ export function pruneWidgetWallet(source: string, path: string, parse: (source: 
     const end = source.indexOf(' else if((tgMatch', start);
     if(start < 0 || end < start || !source.slice(start, end).includes('getAnchorHandlerName(\'tonconnect\', \'tc\')')) fail('link protocols');
     result.remove(start, end);
-    const sendStart = source.indexOf(' else if(\n      // * the wallet');
-    const sendEnd = source.indexOf(' else if(path[0])', sendStart);
-    if(sendStart < 0 || sendEnd < sendStart) fail('sendgrams');
+    const sendStart = source.indexOf(' else if(\n      hasAnchorHandler(\'sendgrams\')');
+    const sendEnd = source.indexOf(' else if(', sendStart + 1);
+    if(sendStart < 0 || sendEnd < sendStart || source.slice(sendEnd, source.indexOf('{', sendEnd)).includes('sendgrams')) fail('sendgrams');
     result.remove(sendStart, sendEnd);
   }
   if(path.endsWith('/bubbles.ts')) {
