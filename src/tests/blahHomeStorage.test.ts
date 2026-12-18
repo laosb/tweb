@@ -27,7 +27,15 @@ vi.mock('@lib/sessionStorage', () => ({default: {
   },
   delete: async(key: string) => { session.encrypted.delete(key); localStorage.removeItem(key); },
   localStorageProxy: async(_type: string, key: string) => { localStorage.removeItem(key); },
-  encryptedStorageProxy: session.flush
+  encryptedStorageProxy: session.flush,
+  setIfEqual: async(key: string, value: unknown, expected: unknown) => {
+    const {default: storage} = await import('@lib/sessionStorage');
+    const {default: compareAndWrite} = await import('@/tests/helpers/compareAndWrite');
+    return compareAndWrite(await storage.get(key as any), value, expected, () => {
+      void (value === undefined ? storage.delete(key as any) : storage.set({[key]: value} as any));
+    });
+  },
+  clearsOf: async(): Promise<number> => undefined
 }}));
 const first = {domain: 'one.example.org', identity: 'ab'.repeat(32), generation: '1'};
 const second = {domain: 'two.example.org', identity: 'cd'.repeat(32), generation: '1'};

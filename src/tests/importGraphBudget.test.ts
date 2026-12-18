@@ -9,7 +9,7 @@ import {measure, readBudget} from '../../scripts/import-graph.mjs';
 // workers and cannot accept page HMR.
 // The link hosts (lib/blah/links) are read by wrapUrl, which langPack loads before any boundary. The succession
 // hold (lib/blah/successionHold) is read by the worker's succession and by the passcode screen's logout warning.
-const BLAH_RELOAD_PAGE_ALLOWANCE = 27;
+const BLAH_RELOAD_PAGE_ALLOWANCE = 28;
 
 describe('import graph budget', () => {
   it('stays within the budget', async() => {

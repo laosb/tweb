@@ -4,5 +4,6 @@ import type {BlahConfig} from '@config/blah';
 declare const __BLAH_CONFIG__: BlahConfig | undefined;
 
 // Keep the range in one place for URL validation, auth-key migration and cleanup.
-export const MAX_DC_ID = __BLAH_CONFIG__ ? 255 : 5;
+// * `typeof`: the boot snapshot's reader is an inline script bundled without the build's defines
+export const MAX_DC_ID = typeof __BLAH_CONFIG__ !== 'undefined' && __BLAH_CONFIG__ ? 255 : 5;
 export const DC_IDS = Array.from({length: MAX_DC_ID}, (_, i) => i + 1);
