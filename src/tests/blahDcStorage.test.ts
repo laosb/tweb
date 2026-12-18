@@ -5,7 +5,15 @@ vi.mock('@lib/sessionStorage', () => ({
     set: vi.fn(async(values: Record<string, unknown>) => {
       for(const [key, value] of Object.entries(values)) storage.set(key, structuredClone(value));
     }),
-    delete: vi.fn(async(key: string) => { storage.delete(key); })
+    delete: vi.fn(async(key: string) => { storage.delete(key); }),
+    setIfEqual: vi.fn(async(key: string, value: unknown, expected: unknown) => {
+      const {default: compareAndWrite} = await import('@/tests/helpers/compareAndWrite');
+      return compareAndWrite(storage.get(key), value, expected, () => {
+        if(value === undefined) storage.delete(key);
+        else storage.set(key, structuredClone(value));
+      });
+    }),
+    clearsOf: async(): Promise<number> => undefined
   }
 }));
 vi.mock('@lib/passcode/deferredIsUsingPasscode', () => ({

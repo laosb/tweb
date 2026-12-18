@@ -17,7 +17,7 @@ vi.mock('@/pages/authFlow', () => ({useAuthFlow: () => ({accountNumber: 1,
     appStateManager: {pushToState: mock.pushState}}, navigate: mock.navigate, toIm: mock.toIm})}));
 vi.mock('@lib/langPack', () => ({default: {format: (key: string) => key}, i18n: (key: string) => key}));
 vi.mock('@helpers/dom/focusWhenSettled', () => ({default: vi.fn()}));
-vi.mock('@helpers/qrCode/paintQrCode', () => ({paintQrCode: mock.paint}));
+vi.mock('@helpers/qrCode/paintQrCode', () => ({paintQrCode: mock.paint, loadQRCodeStyling: async() => class {}}));
 vi.mock('qr-code-styling', () => ({default: class {}}));
 vi.mock('@components/putPreloader', () => ({putPreloader: (): undefined => undefined}));
 vi.mock('@components/languageChangeButton', () => ({default: (): null => null}));
