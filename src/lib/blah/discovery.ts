@@ -1,6 +1,6 @@
 import {fetchProfile, unreadableProfile} from '@lib/blah/profile';
 import type {BlahConfig} from '@config/blah';
-import type {DCDiscoveryResult} from '@blahdiem/diem';
+import type {DCDiscoveryResult, DCEndpointInfo} from '@blahdiem/diem';
 import {diemClient, verifySignature} from '@lib/blah/runtime';
 import {decode, encode, exclusively, stored} from '@lib/blah/vault';
 import {bindHomeStorage, migrateHomeStorage} from '@lib/blah/homeStorage';
@@ -55,6 +55,27 @@ export async function transportKey(pem: string): Promise<BlahConfig['dcs'][numbe
   return {modulus: hex(jwk.n), exponent: hex(jwk.e)};
 }
 
+function endpointURL(endpoints: DCEndpointInfo[]) {
+  const endpoint = endpoints.find((endpoint) => endpoint.transport === 'webSocket' && endpoint.tls);
+  if(!endpoint) throw new Error('This DC needs a TLS WebSocket endpoint in its public profile.');
+  const host = endpoint.host.includes(':') ? `[${endpoint.host}]` : endpoint.host;
+  const url = new URL(`wss://${host}:${endpoint.port}${endpoint.path}`);
+  // URL parsers normalize dot segments; dialing a different signed path is not discovery.
+  if(url.pathname + url.search !== endpoint.path || url.username || url.password || url.hash) {
+    throw new Error('The DC WebSocket path cannot be represented exactly by this browser.');
+  }
+  return url.href;
+}
+
+/** Optional: files go to the main address without one, so an endpoint this browser cannot dial is no failure. */
+function mediaEndpointURL(endpoints: DCEndpointInfo[] | undefined, main: string) {
+  if(!endpoints?.length) return;
+  try {
+    const url = endpointURL(endpoints);
+    return url === main ? undefined : url;
+  } catch{}
+}
+
 /**
  * `pinned`: the saved pin. The runtime then accepts the pinned DC or its verified successor (key 6) and
  * returns the ID to pin next. `authority` is the slot's saved one; a fresh slot takes the predecessor's.
@@ -70,18 +91,12 @@ export async function profileConfig(domain: string, profile: Uint8Array, pinned?
     if(!unreadableProfile(error)) throw error;
     throw new Error('This DC\'s profile is in an older format that this app no longer reads. Its operator needs to sign it again.');
   }
-  const endpoint = version.endpoints.find((endpoint) => endpoint.transport === 'webSocket' && endpoint.tls);
-  if(!endpoint) throw new Error('This DC needs a TLS WebSocket endpoint in its public profile.');
-  const host = endpoint.host.includes(':') ? `[${endpoint.host}]` : endpoint.host;
-  const url = new URL(`wss://${host}:${endpoint.port}${endpoint.path}`);
-  // URL parsers normalize dot segments; dialing a different signed path is not discovery.
-  if(url.pathname + url.search !== endpoint.path || url.username || url.password || url.hash) {
-    throw new Error('The DC WebSocket path cannot be represented exactly by this browser.');
-  }
+  const url = endpointURL(version.endpoints);
+  const mediaUrl = mediaEndpointURL(version.mediaEndpoints, url);
   const config: BlahConfig = {discovery: true, defaultDcId: 1, expiresAt: version.expiresAt, profileDigest: version.digest,
     home: {domain, identity: version.pin, generation: version.namespaceGeneration,
       authority: authority ?? version.predecessor ?? version.pin, ...(version.predecessor ? {predecessor: version.predecessor} : {})},
-    dcs: [{id: 1, url: url.href, rsaKey: await transportKey(version.transportPublicKey)}]};
+    dcs: [{id: 1, url, ...(mediaUrl ? {mediaUrl} : {}), rsaKey: await transportKey(version.transportPublicKey)}]};
   return {config, version};
 }
 

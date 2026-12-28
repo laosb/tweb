@@ -78,7 +78,7 @@ export default class TempAuthKeys {
     });
   }
 
-  public invalidate(authKey: MTAuthKey) {
+  public invalidate(authKey = this.authKey) {
     if(!authKey || authKey.invalid) {
       return;
     }

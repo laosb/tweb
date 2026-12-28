@@ -11,6 +11,7 @@ export function getMaxPacketLength(plain: boolean) {
 
 export default interface MTTransport {
   networker?: MTPNetworker;
+  url?: string;
   send: (data: Uint8Array) => void;
   connected: boolean;
   destroy: () => void;

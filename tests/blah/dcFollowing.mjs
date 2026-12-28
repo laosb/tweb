@@ -52,7 +52,7 @@ export async function checkDCFollowing(browser, origin, localRuntime) {
       const seed = client.seeds.generate().entropy;
       const legacy = await legacyIdentity(client, seed);
       const blah = {0: 5, 2: [{0: domain, 1: 443, 2: true, 3: 1, 4: '/apiws'}], 3: [{0: domain, 1: 8443, 2: true, 3: 0, 4: null}],
-        4: transport, 5: 1};
+        4: transport, 5: 1, 7: [{0: 'media.example.org', 1: 443, 2: true, 3: 1, 4: '/files'}]};
       const now = Math.floor(Date.now() / 1000);
       const profile = await signProfile({identity: legacy, device: await p384(), domains: [domain], blah, notBefore: now - 60, lifetime: 10 * 86_400});
       window.dcFollowing = {seed, data: bytes(cbor({9: [domain], 'com.blahim': blah})), profile, p384};
@@ -71,8 +71,10 @@ export async function checkDCFollowing(browser, origin, localRuntime) {
       const chat = (await fixture.identityAction(1, {action: 'create', kind: 'channel', domain: 'daily.example.org',
         phrase: chatWords.join(' '), attempt: 'dc-following'})).identity;
       const published = (await fixture.identityAction(1, {action: 'inspect'})).identity.profile;
-      return {words, id: identity.id, chat: chat.id, published, home: fixture.getBlahConfig(1).home};
+      return {words, id: identity.id, chat: chat.id, published, home: fixture.getBlahConfig(1).home,
+        mediaUrl: fixture.getBlahConfig(1).dcs[0].mediaUrl};
     }, domain);
+    assert.equal(before.mediaUrl, 'wss://media.example.org/files');
     assert.deepEqual(before.home, {domain, identity: legacyDC.id, generation: '1', authority: legacyDC.id});
     served.set('carol.example.org', Buffer.from(before.published));
     const seedless = await page.evaluate(async({words}) => {

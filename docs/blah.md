@@ -66,6 +66,27 @@ prefills the independent hosted-name chooser. `BLAH_BOOTSTRAP_FILE` and
 through the TLS proxy with the DC's real-IP header. Transport never falls back
 to Telegram endpoints.
 
+### Media address
+
+A DC may list extra endpoints for file traffic in its signed profile. The first TLS WebSocket
+one, under the same checks as the main endpoint, becomes the slot's media address
+(`src/lib/blah/mediaEndpoint.ts`); with none, or one the browser cannot dial, files use the main
+address. Download and upload connections go there, over WebSocket or `/apiw1` alike, with the
+handshake and binding of their temporary key. Client connections never do, nor does anything
+with `?noPfs=1`, because the media address takes temporary keys only.
+
+- **Fallback.** When a file connection at the media address has requests waiting and none is
+  answered for 30 seconds (an error is an answer; nothing counts while the browser is offline),
+  all of the account's file connections move to the main address, over a new temporary key. For 10 minutes
+  new ones go there too; after that they try the media address again. The state is per account
+  and worker, and is not saved.
+- **Sign-out.** A session refused on a file connection (any 401, or `AUTH_KEY_DUPLICATED`) is
+  checked over the client connection first. If that is refused too, the account signs out as
+  before. If not, the file connections leave the media address and the request is sent once
+  more; refused again, only that request fails.
+- **Permanent key.** The media address never decides about it. A forgotten temporary key (-404)
+  is made again, and a refused binding has the permanent key checked over the main address.
+
 ## Create an account
 
 After home selection, the entry offers **Create Account**, **Sign In with Recovery

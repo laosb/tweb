@@ -21,6 +21,7 @@ import {IDB} from '@lib/files/idb';
 import ctx from '@environment/ctx';
 import blah, {ensureBlahConfig, getBlahConfig} from '@config/blah';
 import {invokeBlah} from '@lib/blah/invoke';
+import {isAtMedia, MediaHost, sendMindingMedia} from '@lib/blah/mediaEndpoint';
 import {logoutIdentity, logoutAllIdentities} from '@lib/blah/sessions';
 import {requireAccountBinding} from '@lib/blah/accountStorage';
 import {blahApplicationResolved, resolveBlahApplication, withApplicationPair} from '@lib/blah/application';
@@ -373,6 +374,15 @@ export class ApiManager extends ApiManagerMethods {
       this.changeNetworkerTransport(info.networker, transport);
     });
   }
+
+  private mediaHost: MediaHost = {
+    askMain: () => this.invokeApiSingleProcess({method: 'updates.getState', options: {noErrorBox: true}}),
+    reconnect: () => this.iterateNetworkers(({networker, dcId, connectionType}) => {
+      if(!isAtMedia(networker, this.getAccountNumber())) return;
+      this.tempAuthKeys[`${dcId}-media`]?.invalidate();
+      this.changeNetworkerTransport(networker, this.chooseServer(dcId, connectionType, this.getTransportType(connectionType)));
+    })
+  };
 
   public async getBaseDcId() {
     if(this.baseDcId) {
@@ -1237,7 +1247,7 @@ export class ApiManager extends ApiManagerMethods {
 
       params = withApplicationPair(params);
       const promise = getBlahConfig(this.getAccountNumber())?.home ?
-        invokeBlah(this.getAccountNumber(), cachedNetworker, method, params, options) :
+        sendMindingMedia(this.getAccountNumber(), cachedNetworker, () => invokeBlah(this.getAccountNumber(), cachedNetworker, method, params, options), this.mediaHost) :
         cachedNetworker.wrapApiCall(method, params, options);
 
       if(prepareTempMessageId) {
