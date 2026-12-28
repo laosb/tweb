@@ -62,6 +62,10 @@ export interface DCDiscoveryResult {
      * The identity this DC succeeded (its verified key 6), or nil.
      */
     predecessor: string | null;
+    /**
+     * Extra endpoints for file traffic only (key 7); empty when the DC lists none.
+     */
+    mediaEndpoints: DCEndpointInfo[];
 }
 export interface DCSetupRequest {
     data: number[];
@@ -75,6 +79,11 @@ export interface DCSetupRequest {
      * result is the successor DC's first profile, carrying the record at key 6.
      */
     succession: number[] | null;
+    /**
+     * Extra endpoints for file traffic only (key 7), replacing any in `data`; empty removes
+     * them. When nil, the result lists `data`'s, or else those `profile` already lists.
+     */
+    mediaEndpoints: DCEndpointInfo[] | null;
 }
 export interface DCSetupResult {
     id: string;
@@ -114,6 +123,10 @@ export interface ProfileInfo {
      * Decoded content, present only for `application` profiles.
      */
     application: ApplicationInfo | null;
+    /**
+     * Recommended bot trait slugs, present only for `bot` profiles.
+     */
+    recommendedTraits: string[] | null;
     /**
      * The identity key's Diem encoding, as `seeds.identity` and `seeds.succession` expect it.
      */
@@ -181,9 +194,9 @@ export interface IdentityRequest {
     domain: string;
     profile: number[];
     now: number;
-    dc: number[];
-    dcDomain: string;
-    generation: string;
+    dc: number[] | null;
+    dcDomain: string | null;
+    generation: string | null;
     profileLifetime: number;
     deviceLifetime: number;
     account: string | null;
@@ -210,6 +223,14 @@ export interface IdentityRequest {
      * ID must follow to `dc` (`DCProfile.following`).
      */
     dcProfile: number[] | null;
+    /**
+     * Application profile content, for `kind: "application"` on `create` and `update`.
+     */
+    application: ApplicationInfo | null;
+    /**
+     * Recommended bot trait slugs, for `kind: "bot"` on `create` and `update`.
+     */
+    recommendedTraits: string[] | null;
 }
 export interface DeviceInfo {
     id: string;
@@ -228,6 +249,14 @@ export interface IdentityResult {
     notBefore: number;
     expiresAt: number;
     devices: DeviceInfo[];
+    /**
+     * Decoded content, present only for `application` profiles.
+     */
+    application: ApplicationInfo | null;
+    /**
+     * Recommended bot trait slugs, present only for `bot` profiles.
+     */
+    recommendedTraits: string[] | null;
 }
 export interface DeviceLinkInspection {
     device: number[];
