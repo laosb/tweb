@@ -292,6 +292,7 @@ with `fields` and `applicationWirePair`
 NODE_OPTIONS=--max-old-space-size=3072 ./node_modules/.bin/tsc --noEmit
 node scripts/test-blah-browser.mjs
 BLAH_SERVER_REPO=/path/to/Teleblah node scripts/test-blah-server.mjs
+BLAH_SERVER_REPO=/path/to/Teleblah BLAH_SATELLITE_BIN=/path/to/blah-media-satellite BLAH_S3_…=… node scripts/test-blah-media.mjs
 ./node_modules/.bin/playwright test e2e/blahDomains.spec.ts e2e/blahHome.spec.ts e2e/blahHosting.spec.ts e2e/blahChatIdentity.spec.ts
 ```
 
@@ -299,7 +300,11 @@ Unit tests use runtime mocks and real WebCrypto custody checks. Browser/server f
 exercise the unpublished runtime and disposable DCs; they are a separate integration
 stage. The server fixture runs `<BLAH_SERVER_REPO>/.build/debug/BlahMTProtoServer` unless
 `BLAH_SERVER_BIN` names another build; it also creates and binds community identities and
-checks `messages.createChat`'s already-upgraded group. Popup stories cover recovery words, restore, holder/non-holder settings, public
+checks `messages.createChat`'s already-upgraded group. `test-blah-media.mjs` adds a media satellite and an
+S3 bucket (`BLAH_S3_ENDPOINT`, `_REGION`, `_BUCKET`, `_ACCESS_KEY`, `_SECRET_KEY`), counts what passes
+each address, and takes the satellite, its link and the media address away while files move;
+`BLAH_TEST_SCENARIOS` picks among its scenarios by a pattern. Both go over WebSocket, or over HTTPS with
+`BLAH_TEST_HTTP_ONLY=1`. Popup stories cover recovery words, restore, holder/non-holder settings, public
 publication, hosted names and QR approval. The e2e specs include narrow layouts and RTL.
 Screen-reader and touch-device checks remain manual.
 

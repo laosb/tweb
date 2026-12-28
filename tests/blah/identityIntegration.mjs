@@ -10,6 +10,12 @@ export async function signInWords({browser, origin, domain, words, http = false}
   const context = await browser.newContext({ignoreHTTPSErrors: true});
   const page = await context.newPage();
   await page.goto(origin + '/?noServiceWorker=1&a11y=1' + (http ? '&http=1' : ''));
+  await enterWords(page, {domain, words});
+  return {context, page};
+}
+
+/** Signs in on a page that shows the first step. */
+export async function enterWords(page, {domain, words}) {
   await page.getByRole('textbox', {name: 'DC domain', exact: true}).fill('dc.example.org');
   await page.getByRole('button', {name: 'Connect to Blah', exact: true}).click();
   await expect(page.getByRole('heading', {name: 'Blah', exact: true, level: 1})).toBeFocused();
@@ -28,7 +34,6 @@ export async function signInWords({browser, origin, domain, words, http = false}
   await expect(page.getByRole('button', {name: 'Export public profile', exact: true})).toBeFocused();
   await page.getByRole('button', {name: 'Sign in to Blah', exact: true}).click();
   await page.locator('#page-chats').waitFor();
-  return {context, page};
 }
 
 export async function checkSessionTermination(page) {
