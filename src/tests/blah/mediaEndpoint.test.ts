@@ -236,6 +236,53 @@ describe('a session refused at the media address', () => {
   });
 });
 
+describe('an upload lost at the media address', () => {
+  const send = async(slotConfig: BlahConfig, type = 'FILE_PARTS_INVALID') => {
+    const used: string[] = [];
+    const {apiManager} = await account(slotConfig, async() => { throw apiError(type, 400); });
+    const networker = await (apiManager as any).getNetworker(1, {});
+    networker.wrapApiCall = async(_method: string, params: any) => {
+      const {id, parts, name} = params.media.file;
+      used.push(`${id} ${parts} ${name}`);
+      if(id === 'lost') throw apiError(type, 400);
+      return {_: 'updates'};
+    };
+    const {rememberUpload} = await import('@lib/blah/mediaEndpoint');
+    const file = {_: 'inputFile', id: 'lost', parts: 3, name: 'a.bin', md5_checksum: ''} as const;
+    const again = vi.fn(async() => ({...file, id: 'again', name: 'other'}));
+    const sendMedia = (remembered: boolean) => {
+      const input = {...file};
+      if(remembered) rememberUpload(input, again);
+      return apiManager.invokeApi('messages.sendMedia', {media: {_: 'inputMediaUploadedDocument', file: input}, message: ''} as any);
+    };
+    return {sendMedia, again, used};
+  };
+
+  it.each(['FILE_PARTS_INVALID', 'FILE_ID_INVALID', 'FILE_PART_2_MISSING'])('is made again and the request sent once more: %s', async(type) => {
+    const {sendMedia, again, used} = await send(config(media), type);
+    await expect(sendMedia(true)).resolves.toEqual({_: 'updates'});
+    expect(again).toHaveBeenCalledTimes(1);
+    expect(used).toEqual(['lost 3 a.bin', 'again 3 a.bin']);
+  });
+
+  it('is made again once only', async() => {
+    const {sendMedia, again} = await send(config(media));
+    again.mockResolvedValue({_: 'inputFile', id: 'lost', parts: 3, name: '', md5_checksum: ''} as any);
+    await expect(sendMedia(true)).rejects.toMatchObject({type: 'FILE_PARTS_INVALID'});
+    expect(again).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails the request as before for another error, a file this worker did not upload, or a DC without a media address', async() => {
+    for(const [slotConfig, type, remembered] of [
+      [config(media), 'FILE_REFERENCE_INVALID', true], [config(media), 'FILE_PARTS_INVALID', false], [config(), 'FILE_PARTS_INVALID', true]
+    ] as const) {
+      const {sendMedia, again} = await send(slotConfig, type);
+      await expect(sendMedia(remembered)).rejects.toMatchObject({type});
+      expect(again).not.toHaveBeenCalled();
+    }
+  });
+});
+
 describe('the permanent key', () => {
   /** The keys of an account whose DC knows its permanent key; at the media address `bind` answers for the server. */
   async function keys(bind: () => Promise<boolean>) {

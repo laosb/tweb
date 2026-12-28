@@ -84,6 +84,10 @@ with `?noPfs=1`, because the media address takes temporary keys only.
   checked over the client connection first. If that is refused too, the account signs out as
   before. If not, the file connections leave the media address and the request is sent once
   more; refused again, only that request fails.
+- **Lost uploads.** The parts of an upload are gone when the server at the media address dies, and what was
+  to send the file is refused (`FILE_PARTS_INVALID`, `FILE_ID_INVALID`). The worker then uploads the file again and
+  sends the request once more. An upload made in the page's name and handed back through it (an
+  avatar) is not covered: its request fails as any other.
 - **Permanent key.** The media address never decides about it. A forgotten temporary key (-404)
   is made again, and a refused binding has the permanent key checked over the main address.
 

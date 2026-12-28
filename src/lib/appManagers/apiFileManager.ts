@@ -45,6 +45,7 @@ import {ActiveAccountNumber} from '@lib/accounts/types';
 import assumeType from '@helpers/assumeType';
 import pause from '@helpers/schedulers/pause';
 import toArray from '@helpers/array/toArray';
+import {rememberUpload} from '@lib/blah/mediaEndpoint';
 
 export type DownloadOptions = {
   dcId: DcId,
@@ -1170,6 +1171,8 @@ export class ApiFileManager extends AppManager {
       name: fileName,
       md5_checksum: ''
     };
+
+    rememberUpload(resultInputFile, () => this.upload({file, fileName}));
 
     const deferred = deferredPromise<typeof resultInputFile>();
     if(totalParts > this.maxUploadParts) {

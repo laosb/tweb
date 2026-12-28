@@ -1264,7 +1264,7 @@ export class ApiManager extends ApiManagerMethods {
 
       params = withApplicationPair(params);
       const promise = getBlahConfig(this.getAccountNumber())?.home ?
-        sendMindingMedia(this.getAccountNumber(), cachedNetworker, () => invokeBlah(this.getAccountNumber(), cachedNetworker, method, params, options), this.mediaHost) :
+        sendMindingMedia(this.getAccountNumber(), cachedNetworker, params, () => invokeBlah(this.getAccountNumber(), cachedNetworker, method, params, options), this.mediaHost) :
         cachedNetworker.wrapApiCall(method, params, options);
 
       if(prepareTempMessageId) {
