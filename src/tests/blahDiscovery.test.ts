@@ -82,6 +82,31 @@ it('uses only verified client TLS WebSocket endpoints and preserves the signed p
   }
 });
 
+it('takes the media address from a TLS WebSocket media endpoint, and none from one it cannot dial', async() => {
+  const media = {host: '2001:db8::1', port: 443, tls: true, transport: 'webSocket', path: '/files?x=%2F'};
+  const mediaUrl = async(mediaEndpoints: DCDiscoveryResult['mediaEndpoints']) => {
+    state.verify.mockResolvedValueOnce({...version, mediaEndpoints});
+    const {config} = await profileConfig(saved.domain, new Uint8Array([1]));
+    expect(config.dcs[0].url).toBe('wss://dc.example.org:8443/mtproto/ws?route=one%2Ftwo');
+    return config.dcs[0].mediaUrl;
+  };
+  expect(await mediaUrl([{...media, transport: 'tcp', path: null}, media])).toBe('wss://[2001:db8::1]/files?x=%2F');
+  // A runtime or saved profile from before media endpoints lists none.
+  for(const none of [undefined, [], [{...media, tls: false}], [{...media, transport: 'tcp'}], [{...media, path: '/a/../b'}],
+    [{...media, host: 'bad host'}], [{...media, path: '/x#y'}], version.endpoints]) {
+    expect(await mediaUrl(none)).toBeUndefined();
+  }
+});
+
+it('restores a profile saved before media endpoints, and takes up one listed since', async() => {
+  const {mediaEndpoints: _, ...before} = version;
+  state.storage.set('dc-profile:1', {...saved, version: before});
+  state.verify.mockResolvedValueOnce(before);
+  expect((await restoreDC()).dcs[0]).not.toHaveProperty('mediaUrl');
+  state.verify.mockResolvedValueOnce({...version, revision: '9007199254740995', mediaEndpoints: [{...version.endpoints[0], host: 'media.example.org'}]});
+  expect((await refreshDC()).dcs[0].mediaUrl).toBe('wss://media.example.org:8443/mtproto/ws?route=one%2Ftwo');
+});
+
 it('pins identities and database generations while allowing forward profile and endpoint rotation', () => {
   for(const change of [{id: 'ef'.repeat(32)}, {namespaceGeneration: '2'}, {generation: '9007199254740992'},
     {revision: '9007199254740993'}, {digest: 'ef'.repeat(32)}]) {

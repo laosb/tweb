@@ -17,7 +17,8 @@ import {DcId} from '@types';
 import {getEnvironment} from '@environment/utils';
 import SocketProxied from '@lib/mtproto/transports/socketProxied';
 import isValidDcId from '@lib/mtproto/isValidDcId';
-import {getBlahConfig, getBlahDc} from '@config/blah';
+import {getBlahConfig} from '@config/blah';
+import {getBlahDcFor} from '@lib/blah/mediaEndpoint';
 
 export type TransportType = 'websocket' | 'https' | 'http';
 export type ConnectionType = 'client' | 'download' | 'upload';
@@ -57,7 +58,7 @@ export function constructTelegramWebSocketUrl(_dcId: DcId, connectionType: Conne
   const dcId = assertValidDcId(_dcId);
   const suffix = getTelegramConnectionSuffix(connectionType);
   const path = connectionType !== 'client' ? 'apiws' + TEST_SUFFIX + (premium ? PREMIUM_SUFFIX : '') : ('apiws' + TEST_SUFFIX);
-  const blahDc = getBlahDc(dcId, slot);
+  const blahDc = getBlahDcFor(connectionType, dcId, slot);
   if(blahDc) {
     return getBlahConfig(slot)?.home ? blahDc.url : blahDc.url + path.slice('apiws'.length);
   }
@@ -120,7 +121,7 @@ export class DcConfigurator {
     const suffix = getTelegramConnectionSuffix(connectionType);
     const path = Modes.test ? 'apiw_test1' : 'apiw1';
     let chosenServer: string | undefined;
-    const blahDc = getBlahDc(dcId, this.accountNumber);
+    const blahDc = getBlahDcFor(connectionType, dcId, this.accountNumber);
     if(blahDc) {
       const url = new URL('/apiw1', blahDc.url);
       url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';

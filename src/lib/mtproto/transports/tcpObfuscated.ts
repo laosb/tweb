@@ -34,7 +34,7 @@ export default class TcpObfuscated implements MTTransport {
   constructor(
     private Connection: MTConnectionConstructable,
     private dcId: number,
-    private url: string,
+    public url: string,
     private logSuffix: string,
     private retryTimeout: number
   ) {

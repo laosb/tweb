@@ -17,6 +17,8 @@ export type BlahConfig = {
   dcs: {
     id: number,
     url: string,
+    /** Where file connections go instead (lib/blah/mediaEndpoint), when the DC's profile lists such an endpoint. */
+    mediaUrl?: string,
     rsaKey: {modulus: string, exponent: string}
   }[]
 };

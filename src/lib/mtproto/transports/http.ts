@@ -25,7 +25,7 @@ export default class HTTP implements MTTransport {
 
   constructor(
     protected dcId: DcId,
-    protected url: string,
+    public url: string,
     logSuffix: string
   ) {
     this.debug = Modes.debug && false;

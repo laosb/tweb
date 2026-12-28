@@ -78,6 +78,11 @@ export default class TempAuthKeys {
     });
   }
 
+  /** Blah: when the file connections leave the media address, the key they talked over goes too */
+  public invalidateCurrent() {
+    this.invalidate(this.authKey);
+  }
+
   public invalidate(authKey: MTAuthKey | undefined) {
     if(!authKey || authKey.invalid) {
       return;
