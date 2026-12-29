@@ -314,6 +314,13 @@ try {
   await reloadBoth();
 
   await scenario('files over the media address, and nothing else', [alice, bob], async() => {
+    // A reload fetches the last files of the chat again; on a slow machine that would be counted here too.
+    let last = -1, since = Date.now();
+    await until('the downloads of the reload end', () => {
+      const now = moved(edge.total(), 'media>satellite');
+      if(now !== last) [last, since] = [now, Date.now()];
+      return Date.now() - since > 2000;
+    });
     let size = 0;
     const sums = await traffic(async() => {
       const picture = await makeFile(alice.page, 'picture.jpg'), small = await makeFile(alice.page, 'small.bin', 300_000);
