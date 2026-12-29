@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import PeerTitle from '@components/peerTitle';
 import {useWidgetSelfTitle} from '@/widget/selfTitle';
 import I18n from '@lib/langPack';

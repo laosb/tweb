@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
-import {widgetStyles, assertWidgetStyleSelector} from '../../scripts/widget-styles';
+import {widgetStyles, assertWidgetStyleSelector} from '../../../scripts/widget-styles';
 import omitted from '@/widget/omittedStyles.json';
 
 const source = readFileSync('src/scss/style.scss', 'utf8');

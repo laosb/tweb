@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import ListenerSetter from '@helpers/listenerSetter';
 import '@helpers/peerIdPolyfill';
 import ChatSelection from '@/widget/omitted/selection';

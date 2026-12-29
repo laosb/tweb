@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type {LangPackDifference} from '@layer';
 import blah from '@config/blah';
 import I18n, {i18n} from '@lib/langPack';

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import '@helpers/peerIdPolyfill';
 import SlicedArray from '@helpers/slicedArray';
 import ChatBubbles, {makeFullMid} from '@components/chat/bubbles';

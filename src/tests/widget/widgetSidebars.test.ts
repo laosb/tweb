@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import '@helpers/peerIdPolyfill';
 import SharedMedia from '@/widget/omitted/sharedMedia';
 import WidgetTab from '@/widget/omitted/tab';

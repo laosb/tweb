@@ -1,7 +1,7 @@
 import {expect, it, vi} from 'vitest';
 import '@helpers/peerIdPolyfill';
 import {parseSync} from '@babel/core';
-import {assertWidgetManagerCalls} from '../../scripts/widget-manager-contracts';
+import {assertWidgetManagerCalls} from '../../../scripts/widget-manager-contracts';
 import {AppManager} from '@appManagers/manager';
 import {AiTonesManager} from '@/widget/managers/aiTones';
 import AppAttachMenuBotsManager from '@/widget/managers/attachMenuBots';

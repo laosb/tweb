@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type {BlahConfig} from '@config/blah';
 
 const dc = {id: 1, url: 'wss://dc.example.org/apiws', rsaKey: {modulus: '', exponent: ''}};

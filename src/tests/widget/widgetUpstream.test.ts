@@ -1,8 +1,9 @@
+// @vitest-environment jsdom
 import {readFileSync} from 'node:fs';
 import {parseSync} from '@babel/core';
-import {pruneWidgetUpstream, WIDGET_UPSTREAM_TARGETS} from '../../scripts/widget-upstream';
-import {assertWidgetCleanupAssets, assertWidgetCleanupModules, assertWidgetUpstreamOutput} from '../../scripts/widget-cleanup-guards';
-import {widgetStyleSelector} from '../../scripts/widget-styles';
+import {pruneWidgetUpstream, WIDGET_UPSTREAM_TARGETS} from '../../../scripts/widget-upstream';
+import {assertWidgetCleanupAssets, assertWidgetCleanupModules, assertWidgetUpstreamOutput} from '../../../scripts/widget-cleanup-guards';
+import {widgetStyleSelector} from '../../../scripts/widget-styles';
 import {widgetReceivedMessage} from '@/widget/receivedContent';
 
 const parse = (source: string) => parseSync(source, {configFile: false, parserOpts: {plugins: ['typescript', 'estree']}});
@@ -41,7 +42,11 @@ it('keeps deferred history rendering without tracking bot-widget visibility or d
   expect(bubbles).not.toContain('watchFirstScreenSight(');
   expect(bubbles).not.toContain('OUT_OF_SIGHT');
   expect(bubbles).not.toContain('follow: position');
-  expect(bubbles).toContain('this.performHistoryResult(cut.beyond, true, true)');
+  expect(bubbles).toMatch(/this\.performHistoryResult\(beyond, true, true, +!cut\.hasNewer\)/);
+  // what the transform leaves of the sight's plumbing must not name what it removed
+  expect(bubbles).toMatch(/return this\.performHistoryResult\(historyResult, reverse, true, +outOfSight && reverse\);/);
+  expect(bubbles).toContain('onCachedHistoryReady, outOfSight);');
+  expect(bubbles).toMatch(/isHistoryPage = false,\s+(?:\/\*\*[^*]+\*\/\s+)?inSlices\?: boolean\n/);
   expect(bubbles).toContain('this.firstScreenRestPromise = promise.then(');
   const scroll = transform('src/helpers/fastSmoothScroll.ts');
   expect(scroll).toContain('const following = false;');

@@ -558,7 +558,7 @@ function createSharedProjectBase() {
   return {
     plugins: createVitestPlugins(),
     // globals here, not text: a test sets the Blah build it wants
-    define: {__BLAH_CONFIG__: undefined as unknown, __BLAH_DIEM_RUNTIME_URL__: JSON.stringify(blahDiemRuntimeURL())},
+    define: {__BLAH_CONFIG__: undefined as unknown, __BLAH_WIDGET__: false, __BLAH_DIEM_RUNTIME_URL__: JSON.stringify(blahDiemRuntimeURL())},
     resolve: {alias: resolveAliases},
     server: {fs: serverOptions.fs},
     css: {}

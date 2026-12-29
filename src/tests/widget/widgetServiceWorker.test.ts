@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {onRtmpFetch, onRtmpLeftCall} from '@/widget/omitted/serviceWorkerRtmp';
-import {assertWidgetServiceWorkerModules} from '../../scripts/widget-service-worker';
+import {assertWidgetServiceWorkerModules} from '../../../scripts/widget-service-worker';
 
 describe('widget service worker', () => {
   it('answers the intercepted RTMP fetch with a closed 404', async() => {

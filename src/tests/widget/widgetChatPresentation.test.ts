@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import Chat from '@components/chat/chat';
 import ChatBubbles from '@components/chat/bubbles';
 import PeerTitle from '@components/peerTitle';

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import ChatInput from '@components/chat/input';
 import ChatBubbles from '@components/chat/bubbles';
 import {restrictRecipients} from '@/widget/recipientRestrictions';
