@@ -1,8 +1,9 @@
+// @vitest-environment jsdom
 import '@/tests/mocks/widgetEmoji';
 import {readFileSync} from 'node:fs';
 import {parseSync} from '@babel/core';
 import {describe, expect, it} from 'vitest';
-import {assertWidgetEmojiSource, assertWidgetEmojiConsumer, assertWidgetEmojiModules} from '../../scripts/widget-emoji-guards';
+import {assertWidgetEmojiSource, assertWidgetEmojiConsumer, assertWidgetEmojiModules} from '../../../scripts/widget-emoji-guards';
 import getEmojiUnified from '@lib/richTextProcessor/getEmojiUnified';
 import parseEntities from '@lib/richTextProcessor/parseEntities';
 import mergeEntities from '@lib/richTextProcessor/mergeEntities';

@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {parseSync} from '@babel/core';
-import {assertWidgetManagerCalls, assertWidgetManagerSource} from '../../scripts/widget-manager-contracts';
+import {assertWidgetManagerCalls, assertWidgetManagerSource} from '../../../scripts/widget-manager-contracts';
 import {AppCallsManager} from '@/widget/managers/calls';
 import {AppGroupCallsManager} from '@/widget/managers/groupCalls';
 

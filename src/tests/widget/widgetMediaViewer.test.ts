@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import AppMediaViewer from '@components/mediaViewer';
 import {restrictMediaViewer} from '@/widget/mediaViewerRestrictions';
 

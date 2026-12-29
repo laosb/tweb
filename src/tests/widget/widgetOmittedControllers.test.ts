@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import Recording from '@/widget/omitted/recording';
 import ComposerDictation from '@/widget/omitted/composerDictation';
 import {getTranscriptionRoute, getStoredLocalTranscription, resolveTranscriptionRoute} from '@/widget/omitted/messageTranscription';
@@ -17,7 +18,7 @@ import SendMenu, {mountSendMenu} from '@/widget/omitted/sendMenu';
 import showSchedulingPopup, {refuseScheduleTimeInPast} from '@/widget/omitted/scheduling';
 import {formatPhoneNumber} from '@helpers/formatPhoneNumber';
 import I18n from '@lib/langPack';
-import {assertWidgetCleanupAssets, assertWidgetCleanupModules, assertWidgetCleanupReferences, assertWidgetWalletOutput, assertWidgetSendOptionsOutput} from '../../scripts/widget-cleanup-guards';
+import {assertWidgetCleanupAssets, assertWidgetCleanupModules, assertWidgetCleanupReferences, assertWidgetWalletOutput, assertWidgetSendOptionsOutput} from '../../../scripts/widget-cleanup-guards';
 
 it('never acquires recording devices or creates panels', () => {
   const input = new Proxy({}, {get() { throw new Error('capture touched the input'); }});

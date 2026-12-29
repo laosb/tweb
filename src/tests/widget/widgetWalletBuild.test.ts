@@ -1,9 +1,10 @@
+// @vitest-environment jsdom
 import {readFileSync} from 'node:fs';
 import {parseSync} from '@babel/core';
-import widgetWallet, {pruneWidgetWallet} from '../../scripts/widget-wallet';
+import widgetWallet, {pruneWidgetWallet} from '../../../scripts/widget-wallet';
 import {mergeConfig} from 'vite';
-import {languageCoveragePlugin} from '../../tests/widget/languageCoverage.mjs';
-import {pruneWidgetSchema} from '../../scripts/widget-schema';
+import {languageCoveragePlugin} from '../../../tests/widget/languageCoverage.mjs';
+import {pruneWidgetSchema} from '../../../scripts/widget-schema';
 import omitted from '@/widget/omittedSchema.json';
 import contracts from '@/widget/managers/contracts.json';
 

@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {relative, resolve} from 'node:path';
 import {defineConfig, mergeConfig} from 'vite';
 import upstream from './vite.config';
+import {blahDiemRuntimeURL} from './scripts/blah-config.mjs';
 import widgetBuildRevision from './scripts/widget-build-revision';
 import widgetLanguage from './scripts/widget-language';
 import widgetIconFont from './scripts/widget-icon-font';
@@ -460,14 +461,17 @@ const upstreamPagePlugins = upstream.plugins.filter((plugin) => {
   const name = plugin && 'name' in plugin ? plugin.name : undefined;
   return !UPSTREAM_PAGE_PLUGINS_LEFT_OUT.includes(name);
 });
-if(upstream.plugins.length - upstreamPagePlugins.length !== UPSTREAM_PAGE_PLUGINS_LEFT_OUT.length) {
+// Upstream's unit tests run with a short plugin list of their own, which has none of them.
+if(!process.env.VITEST && upstream.plugins.length - upstreamPagePlugins.length !== UPSTREAM_PAGE_PLUGINS_LEFT_OUT.length) {
   throw new Error('upstream page plugins changed: re-review ' + UPSTREAM_PAGE_PLUGINS_LEFT_OUT.join(', '));
 }
 
-export default mergeConfig({...upstream, plugins: upstreamPagePlugins, worker: {...upstream.worker, plugins: widgetUpstreamWorkerPlugins}}, defineConfig({
+export default mergeConfig({...upstream, plugins: upstreamPagePlugins, test: {...upstream.test, projects: undefined}, worker: {...upstream.worker, plugins: widgetUpstreamWorkerPlugins}}, defineConfig({
   mode: 'widget',
   root: resolve(__dirname, 'widget'),
   envDir: __dirname,
+  // As in vite.config.ts: globals its tests can replace, where the build has the plugin of the Blah configuration.
+  ...(process.env.VITEST ? {define: {__BLAH_CONFIG__: undefined as unknown, __BLAH_WIDGET__: false, __BLAH_DIEM_RUNTIME_URL__: JSON.stringify(blahDiemRuntimeURL())}} : {}),
   plugins: [widgetBuildRevision(__dirname), {
     name: 'widget-entries',
     // The e2e fixture also builds its support-side driver with this config, as a library.
@@ -572,7 +576,6 @@ export default mergeConfig({...upstream, plugins: upstreamPagePlugins, worker: {
     sourcemap: false
   },
   worker: {plugins: () => [widgetOmittedModules(false), widgetManagerContracts(__dirname), widgetWallet(false), widgetMethods(false), widgetUpstream(false), widgetEarlyKeyExchange()], rolldownOptions: {output: {codeSplitting: false}}},
-  // Upstream's bot HTML-widget suites belong to the main client, whose runtime
-  // this build deliberately removes. Keep the support-widget suites here.
-  test: {root: __dirname, include: ['src/tests/widget*.test.ts'], exclude: ['src/tests/widgetSandbox*.test.ts', 'src/tests/widgetMessageShell.test.ts'], provide: {widgetBuild: true}}
+  // The support widget's own suites, with this build's replacements: the ordinary run takes them too, without.
+  test: {root: __dirname, include: ['src/tests/widget/**/*.test.ts'], environment: 'jsdom', provide: {widgetBuild: true}}
 }));
