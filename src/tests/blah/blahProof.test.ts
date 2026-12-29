@@ -15,7 +15,7 @@ vi.mock('@lib/blah/identity', () => ({
 vi.mock('@lib/blah/wasm', () => ({diem: mocks.diem}));
 import {invokeBlah, provenCall, provenCallWith} from '@lib/blah/invoke';
 import {BLAH_LAYER} from '@lib/blah/schema';
-import {makeNetworker} from './networkerHarness';
+import {makeNetworker} from '../networkerHarness';
 
 function connection() {
   let binding = {keyID: '123', sessionID: '456'};

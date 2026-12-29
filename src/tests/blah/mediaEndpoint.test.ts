@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type {BlahConfig} from '@config/blah';
 import type {ConnectionType} from '@lib/mtproto/dcConfigurator';
 
@@ -88,7 +89,7 @@ async function account(slotConfig: BlahConfig, answer: (method: string, url: str
   delete (apiManager as any).chooseServer;
   const logOut = apiManager.logOut = vi.fn(async() => {}) as any;
   const invalidate = vi.fn();
-  (apiManager as any).tempAuthKeys = {'1': {invalidate: () => { throw new Error('not the client\'s key'); }}, '1-media': {invalidate}};
+  (apiManager as any).tempAuthKeys = {'1': {invalidateCurrent: () => { throw new Error('not the client\'s key'); }}, '1-media': {invalidateCurrent: invalidate}};
 
   const {default: noop} = await import('@helpers/noop');
   const networkers = Object.fromEntries(types.map((type) => {

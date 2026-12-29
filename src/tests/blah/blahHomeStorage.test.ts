@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {IDBFactory} from 'fake-indexeddb';
 
 let homeStorage: typeof import('@lib/blah/homeStorage');

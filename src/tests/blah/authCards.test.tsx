@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {render} from 'solid-js/web';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 vi.mock('@components/confirmationPopup', () => ({default: vi.fn().mockResolvedValue(undefined)}));

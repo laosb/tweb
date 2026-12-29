@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {createEffect} from 'solid-js';
 import {render} from 'solid-js/web';
 import {afterEach, describe, expect, it, vi} from 'vitest';

@@ -1,7 +1,8 @@
+// @vitest-environment jsdom
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import path from 'node:path';
-import blahBrandingPlugin, {brandBlahHtml, brandBlahManifest, brandBlahSource, brandBlahText} from '../../scripts/blah-branding.mjs';
+import blahBrandingPlugin, {brandBlahHtml, brandBlahManifest, brandBlahSource, brandBlahText} from '../../../scripts/blah-branding.mjs';
 
 const html = readFileSync('index.html', 'utf8').replace(/{{title}}/g, 'Telegram Web');
 const parseHtml = (value: string) => new DOMParser().parseFromString(value, 'text/html');

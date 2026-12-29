@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /*
  * Which hosts a Blah build opens itself, and which prefix it writes before a username. The DC's
  * own web origin (`me_url_prefix`) and `blah.ing` are internal, each matched exactly: a name below

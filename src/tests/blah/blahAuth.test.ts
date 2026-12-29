@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {describe, expect, it, vi} from 'vitest';
 import App from '@config/app';
 import AppAccountManager from '@appManagers/appAccountManager';

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {render} from 'solid-js/web';
 import {afterEach, expect, it, vi} from 'vitest';
 const managers = vi.hoisted(() => ({

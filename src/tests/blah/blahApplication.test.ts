@@ -1,5 +1,5 @@
 import type {ProfileInfo} from '@blahdiem/diem';
-import {blahApplication} from '../../scripts/blah-config.mjs';
+import {blahApplication} from '../../../scripts/blah-config.mjs';
 
 const mocks = vi.hoisted(() => ({
   verify: vi.fn(),

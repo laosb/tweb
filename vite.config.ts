@@ -17,7 +17,7 @@ import hotReloadPlugin from './scripts/hot-reload-plugin.mjs';
 import {reachable, stronglyConnected} from './scripts/graph.mjs';
 import inlineScriptsPlugin from './scripts/inline-scripts-plugin';
 import widgetSandboxPlugin, {widgetSandboxBundlesPlugin, widgetSandboxQuickjsPlugin} from './scripts/widget-sandbox-plugin.mjs';
-import {blahPlugin} from './scripts/blah-config.mjs';
+import {blahDiemRuntimeURL, blahPlugin} from './scripts/blah-config.mjs';
 import path from 'path';
 import {createRequire} from 'module';
 import {fileURLToPath} from 'url';
@@ -540,8 +540,6 @@ const resolveAliases = USE_OWN_SOLID ? {
 
 function createVitestPlugins() {
   return [
-    // each test project is configured on its own and needs the build's defines too
-    blahPlugin(rootDir),
     vitestCssStubPlugin(),
     solidPlugin({hot: false}),
     widgetSandboxPlugin(rootDir)
@@ -551,6 +549,8 @@ function createVitestPlugins() {
 function createSharedProjectBase() {
   return {
     plugins: createVitestPlugins(),
+    // globals here, not text: a test sets the Blah build it wants
+    define: {__BLAH_CONFIG__: undefined as unknown, __BLAH_DIEM_RUNTIME_URL__: JSON.stringify(blahDiemRuntimeURL())},
     resolve: {alias: resolveAliases},
     server: {fs: serverOptions.fs},
     css: {}

@@ -1,19 +1,22 @@
+// @vitest-environment jsdom
 // The cache reset's hook in state loading: a slot whose cached access hashes are dropped (refetch.ts) loads as a
 // changed authorization does, its auth state kept.
 import {AUTH_KEY, storage, states, load, resetLoadState, resetOf, ALL_RESET, SIGNED_IN} from '@/tests/helpers/loadStateHarness';
 
-const refetch = vi.hoisted(() => ({consume: vi.fn()}));
-vi.mock('@lib/blah/refetch', () => ({consumeRefetch: refetch.consume}));
+const vault = vi.hoisted(() => ({storeEntries: vi.fn()}));
 // A Blah build; a Telegram build (no configuration) never loads the hook.
 vi.mock('@lib/blah/accountStorage', () => ({prepareAccountStorage: async() => {}}));
 vi.mock('@lib/blah/homeStorage', () => ({requireHomeStorage: async() => {}}));
-// The harness's module reset lets the slots loaded first reach the real refetch.ts: its vault finds nothing to do.
-vi.mock('@lib/blah/vault', () => ({stored: async(key: string) => key.startsWith('refetch-done:') || undefined, storeEntries: async() => {}}));
+// A succession asked slot 2 for it; slot 3, signed out, has not seen this release yet.
+vi.mock('@lib/blah/vault', () => ({
+  stored: async(key: string) => key === 'refetch-slot:2' || (key.startsWith('refetch-done:') && key !== 'refetch-done:3') || undefined,
+  storeEntries: vault.storeEntries
+}));
 
 beforeEach(() => {
   vi.stubGlobal('__BLAH_CONFIG__', {discovery: true, defaultDcId: 1, dcs: []});
   resetLoadState();
-  refetch.consume.mockReset().mockImplementation(async(slot: number) => slot === 2);
+  vault.storeEntries.mockReset().mockResolvedValue(undefined);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -29,6 +32,5 @@ test('only the slot that asks for it is reset, keeping its sign-in', async() => 
   expect(loaded[2].state.updates).toEqual({});
   expect(loaded[2].state.authState).toEqual(SIGNED_IN);
   expect(loaded[2].state.userId).toBe(2);
-  expect(refetch.consume).toHaveBeenCalledWith(2, true);
-  expect(refetch.consume).toHaveBeenCalledWith(3, false);
+  expect(vault.storeEntries.mock.calls.map(([entries]) => entries).sort()).toEqual([2, 3].map((slot) => [['refetch-done:' + slot, true], ['refetch-slot:' + slot, null]]));
 });

@@ -1,5 +1,5 @@
 import {generateKeyPairSync} from 'node:crypto';
-import blahBuildDefines, {BLAH_DIEM_WEB_RELEASE, blahDiemRuntimeURL, parseBlahServerConfig, parseBlahBootstrap} from '../../scripts/blah-config.mjs';
+import blahBuildDefines, {BLAH_DIEM_WEB_RELEASE, blahDiemRuntimeURL, parseBlahServerConfig, parseBlahBootstrap} from '../../../scripts/blah-config.mjs';
 
 const {publicKey} = generateKeyPairSync('rsa', {modulusLength: 2048});
 const rsaPublicKey = publicKey.export({type: 'pkcs1', format: 'pem'});

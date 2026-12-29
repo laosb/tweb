@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {render} from 'solid-js/web';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import BlahSignInCard from '@/pages/cards/BlahSignInCard';

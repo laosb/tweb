@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /*
  * A mention is drawn as a link the client composes itself: on a Blah build it names the DC's own
  * origin (`me_url_prefix`), on an ordinary Telegram build `t.me`, as upstream writes it.
