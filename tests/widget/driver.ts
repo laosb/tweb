@@ -35,7 +35,11 @@ let transport: WidgetTransport;
     if(album) return transport.call('messages.sendMultiMedia', {peer, multi_media: [0, 1].map(index => ({
       _: 'inputSingleMedia', media, random_id: String(Date.now() + index), message: index ? '' : text
     }))});
-    return transport.call('messages.sendMedia', {peer, media, message: text, entities, random_id: String(Date.now())});
+    // As a client sends one: the DC, like Telegram, drops a received form of the named mention.
+    const sent = entities?.map((entity): MessageEntity => entity._ === 'messageEntityMentionName' && peer._ === 'inputPeerUser' ?
+      {_: 'inputMessageEntityMentionName', offset: entity.offset, length: entity.length, user_id: {_: 'inputUser', user_id: peer.user_id, access_hash: peer.access_hash}} :
+      entity);
+    return transport.call('messages.sendMedia', {peer, media, message: text, entities: sent, random_id: String(Date.now())});
   },
   async pinLatest(id: number) {
     const result = await history(id);
