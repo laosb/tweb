@@ -44,12 +44,19 @@ it('keeps client placeholders and ordinary text', () => {
   }
 });
 
-it('preserves channel service reply targets but falls back for the same event in a private chat', () => {
+it('preserves channel service reply targets but falls back for the same event in a private chat or live group bubble', () => {
   const action = {_: 'messageActionChatEditTitle', title: 'Group title'};
   const target = {_: 'messageService', peerId: -123, action} as Message;
   expect(widgetReceivedMessage(target)).toBe(target);
+  expect((widgetReceivedMessage(target, false) as Message.message).media!._).toBe('messageMediaUnsupported');
   const privateMessage = {...target, peerId: 123} as Message;
   expect((widgetReceivedMessage(privateMessage) as Message.message).media!._).toBe('messageMediaUnsupported');
+  for(const type of ['messageActionChangeCommunity', 'messageActionPaidMessagesPrice']) {
+    const groupEvent = {_: 'messageService', peerId: -123, action: {_: type}} as unknown as Message;
+    expect(isExcludedService(groupEvent, true)).toBe(false);
+    expect(isExcludedService(groupEvent, false)).toBe(true);
+    expect((widgetReceivedMessage(groupEvent, false) as Message.message).media!._).toBe('messageMediaUnsupported');
+  }
 });
 
 it('drops an unexpected fact-check renderer and preserves supported rich content', () => {

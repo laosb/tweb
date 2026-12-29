@@ -1,7 +1,7 @@
 # Embed customer support
 
 The `feedback-widget` branch ships one conversation with the configured DC support
-account. Customers can browse history, reply, quote, edit and send text, system
+account or, when the URL fragment includes `group=<id>`, that support group. Customers can browse history, reply, quote, edit and send text, system
 emoji, photos, videos and files. There are no calls, voice or round messages,
 dictation, contact sharing, message multi-select, pinning, forwarding or search. Emoji
 buttons, panels and autocomplete, sticker/GIF pickers (including in the media
@@ -49,8 +49,10 @@ unsupported-message fallback. A PDF downloads like any other file, without the i
 viewer, and a received voice or round message is transcribed only by the server
 (on-device speech models stay out). A video opens in the viewer, with play, seek, volume and
 full screen, but no speed control, Picture-in-Picture or subtitles menu. The chat always keeps its bubbles: News,
-Bubble Mode's bubble-free layout and AI agent chats are left out. Pin service messages and their date separators are
-hidden; forwarded messages keep their attribution, and imported ones their mark. Outgoing messages show sending,
+Bubble Mode's bubble-free layout and AI agent chats are left out. Pin service messages, group housekeeping messages (creation, joins, leaves, title/photo
+changes and creator/topic events), redacted staff-only notices (`messageActionEmpty`) and
+their date separators are hidden; hidden trailing messages are still marked as read.
+Forwarded messages keep their attribution, and imported ones their mark. Outgoing messages show sending,
 sent or failed, never read (double checks), and menus omit read dates and seen-by
 lists. Message read acknowledgements otherwise stay unchanged.
 
@@ -69,7 +71,9 @@ with that limit; nothing offers Premium. A chat that is loading shows a spinner.
 History fills the frame without a chat header, pinned bar or floating audio player.
 Support replies show an avatar beside each group and a sender name where the client
 normally shows one (not on photo/video/album bubbles); customer messages keep their
-private-chat appearance. The media viewer labels customer media “Me”. There are no
+private-chat appearance. Member tags/roles, group-only menu actions, group empty-state text,
+bot-command parsing, join controls and group delete wording are omitted so a group conversation
+looks identical to the one-on-one support chat. The media viewer labels customer media “Me”. There are no
 presence or typing indicators, no hidden button to turn on the client's keyboard layer, bot-command suggestions, onboarding tips or login
 screens. Developer memory and log collection is disabled, including URL switches.
 The widget follows the system's light or dark appearance.
@@ -185,10 +189,14 @@ same-origin storage and downloads. No camera, microphone or popup permission is 
 The page needs a secure context and working IndexedDB storage.
 
 Every load requires the hash token and revalidates it, even for a restored session.
-A token for a different account logs the previous one out before the replacement
-signs in; removing the token logs out. Changes to the fragment in a running frame
-reload it and follow the same path. A revoked or invalid token shows an error with no
-login form, and the chat stays hidden.
+An optional `group=<id>` parameter in the fragment (for example `#token=...&group=123`)
+opens that supergroup via `messages.getFullChat` instead of calling `help.getSupport`;
+omitting `group` keeps the one-on-one support chat. An invalid, ambiguous or inaccessible
+`group` (including when the customer is not a member) fails closed with the support-unavailable
+error. A token for a different account logs the previous one out before the replacement
+signs in; removing the token logs out. Changes to `token` or `group` in the fragment of a
+running frame reload it and follow the same path. A revoked or invalid token shows an error
+with no login form, and the chat stays hidden.
 
 Startup overlaps what does not depend on the token: the language pack loads alongside
 revalidation, and a restored session of the token's account also asks for its support

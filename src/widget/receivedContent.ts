@@ -30,15 +30,15 @@ const REPLY_ACTIONS = new Set([
   'messageActionPaidMessagesPrice'
 ]);
 
-export function isExcludedService(message: Message) {
+export function isExcludedService(message: Message, allowExternalReply = true) {
   return message?._ === 'messageService' && message.action && !ACTIONS.has(message.action._) &&
-    !(message.peerId! < 0 && REPLY_ACTIONS.has(message.action._));
+    !(allowExternalReply && message.peerId! < 0 && REPLY_ACTIONS.has(message.action._));
 }
 
 /** A render-only copy: storage, history cursors, reactions and read state keep their IDs. */
-export function widgetReceivedMessage<T extends Message>(message: T): T {
+export function widgetReceivedMessage<T extends Message>(message: T, allowExternalReply = true): T {
   const storyReply = message?._ !== 'messageEmpty' && message?.reply_to?._ === 'messageReplyStoryHeader';
-  const excluded = storyReply || isExcludedService(message) ||
+  const excluded = storyReply || isExcludedService(message, allowExternalReply) ||
     (message?._ === 'message' && ((message.media && !MEDIA.has(message.media._)) || message.factcheck));
   if(!excluded) return message;
   return {

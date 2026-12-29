@@ -1,5 +1,6 @@
 import Chat from '@components/chat/chat';
 import ChatBubbles from '@components/chat/bubbles';
+import ChatInput from '@components/chat/input';
 import PeerTitle from '@components/peerTitle';
 import cancelEvent from '@helpers/dom/cancelEvent';
 import {getWidgetInsetTop} from '@/widget/insets';
@@ -9,10 +10,13 @@ import {getWidgetInsetTop} from '@/widget/insets';
 export function restrictChatPresentation() {
   const chat = Chat.prototype as any;
   const bubbles = ChatBubbles.prototype as any;
+  const input = ChatInput.prototype as any;
   const targets = [
     [chat, '_isLikeGroup'], [chat, 'recomputePaddings'],
     [chat, 'init'], [chat, 'initSearch'], [chat, 'isPinnedMessagesNeeded'], [chat, 'canChooseTheme'],
-    [bubbles, 'attachContainerListeners'], [bubbles, 'createTitle'], [PeerTitle.prototype, 'update']
+    [bubbles, 'attachContainerListeners'], [bubbles, 'createTitle'], [bubbles, 'wrapTitleAndRank'],
+    [bubbles, 'renderEmptyPlaceholder'], [input, 'getEphemeralCommandResolution'], [input, 'getJoinButtonType'],
+    [PeerTitle.prototype, 'update']
   ];
   for(const [object, key] of targets) {
     if(typeof(object[key]) !== 'function') throw new Error('WIDGET_RESTRICTION_TARGET_MISSING: ' + key);
@@ -22,6 +26,14 @@ export function restrictChatPresentation() {
   // The embedding page owns the theme: a theme or wallpaper service message only shows.
   chat.canChooseTheme = () => false;
   chat._isLikeGroup = () => Promise.resolve(true);
+  bubbles.wrapTitleAndRank = (): undefined => undefined;
+  input.getEphemeralCommandResolution = () => ({state: 'none'} as const);
+  input.getJoinButtonType = (): undefined => undefined;
+
+  const renderEmptyPlaceholder = bubbles.renderEmptyPlaceholder;
+  bubbles.renderEmptyPlaceholder = function(type: string, ...args: unknown[]) {
+    return renderEmptyPlaceholder.call(this, type === 'group' ? 'noMessages' : type, ...args);
+  };
 
   const init = chat.init;
   chat.init = function(...args: unknown[]) {

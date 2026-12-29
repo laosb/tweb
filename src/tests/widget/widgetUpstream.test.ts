@@ -62,6 +62,7 @@ it('keeps only Copy in the header of a code block', () => {
 it('names what upstream words anew with the texts the widget has', () => {
   expect(transform('src/components/mediaViewer/base.ts')).not.toMatch(/Section\.MediaViewer|Video\.NetworkError/);
   expect(transform('src/components/popups/newMedia.tsx')).not.toContain('EditMedia.NotForAlbum');
+  expect(transform('src/components/popups/deleteMessages.ts')).not.toMatch(/AreYouSureDelete(?:Single|Few)MessagesMega/);
   expect(transform('src/components/wrappers/messageActionTextNewUnsafe.ts')).not.toContain('ActionTakeScreenshoot');
 });
 
