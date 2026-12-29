@@ -22,6 +22,7 @@ export const WIDGET_UPSTREAM_TARGETS = [
   'src/components/chat/contextMenu.ts',
   'src/components/chat/messageRender.ts',
   'src/components/chat/firstScreenHistory.ts',
+  'src/components/chat/inputEditor/markdownPaste.ts',
   'src/components/chat/bubbleParts/solidMessageShell.ts',
   'src/components/wrappers/messageForReply.ts',
   'src/components/wrappers/messagePreviewIcon.ts',
@@ -80,16 +81,14 @@ export function pruneWidgetUpstream(source: string, path: string, parse: (source
       if(node.type === 'IfStatement' && node.test?.name === 'sight') { remove(node); return; }
       if(node.type === 'Property' && ['sight', 'follow'].includes(node.key?.name)) { removeListItem(node); return; }
       for(const param of node.params || []) {
-        if(['sight', 'outOfSight'].includes(param.name)) removeListItem(param);
+        if(param.name === 'sight') removeListItem(param);
       }
       if(node.type === 'CallExpression') {
         const args = node.arguments;
-        const method = node.callee?.property?.name;
-        const from = method === 'performHistoryResult' && args.length === 4 ? 3 :
-          method === 'getHistory1' && args.length === 8 ? 5 :
-          method === 'getHistory' && args.length === 9 ? 8 :
-          args.at(-1)?.name === 'sight' ? args.length - 1 : -1;
-        if(from !== -1) removeListItem({start: args[from].start, end: args.at(-1).end});
+        // `inSlices` comes after the sight and stays: long pages still render a few milliseconds at a time.
+        const sight = node.callee?.property?.name === 'performHistoryResult' && args.length > 3 ? args[3] :
+          args.at(-1)?.name === 'sight' ? args.at(-1) : undefined;
+        if(sight) removeListItem(sight);
       }
     }
     if(path.endsWith('/internalLinkProcessor.ts') && node.type === 'IfStatement' && node.test?.object?.name === 'link' && node.test?.property?.name === 'free') { remove(node); return; }
@@ -155,13 +154,17 @@ export function pruneWidgetUpstream(source: string, path: string, parse: (source
   if(path.endsWith('/serviceWorker/index.service.ts')) {
     replace('|ttf|mesh)', '|ttf)');
   }
+  if(path.endsWith('/inputEditor/markdownPaste.ts')) {
+    // What only a rich message can hold stays as pasted: the widget sells no Premium to format it with.
+    replace('return message.blocks.some(carriesStructure) ? {offer: \'premium\'} : undefined;');
+  }
   if(path.endsWith('/databases/state.ts')) {
     replace(',\n    {\n      name: \'widgets\',\n      encryptedName: \'widgets__encrypted\'\n    }');
   }
   if(path.endsWith('/storages/dialogs.ts')) {
-    replace('        const deleted = new Set<number>();');
-    replace('            deleted.add(+topicId);');
-    replace('        if(deleted.size) {', '        if(false) {');
+    replace(`    if(topicIds.length) {
+      this.appMessagesManager.deleteKeptOfMessages(peerId, {topics: topicIds});
+    }`);
   }
   if(!changes) fail('no unreachable entry points');
   return result;

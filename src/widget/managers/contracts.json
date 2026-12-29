@@ -1,17 +1,17 @@
 {
   "appCallsManager": {
     "source": "src/lib/appManagers/appCallsManager.ts",
-    "sha256": "8e90a2d09a394fd1b6b896f4ce0e4b30d8d0a2e9a03a5121c0e38a198f710429",
+    "sha256": "2df9bc1658571fd9e11f8d109908982bef793fcc94fd0706f0a073dfa799bafa",
     "replacement": "src/widget/managers/calls.ts"
   },
   "appGroupCallsManager": {
     "source": "src/lib/appManagers/appGroupCallsManager.ts",
-    "sha256": "259989b82aeb979b5d6236bd939cecd82fb1f34b45e7249206660a155c86a956",
+    "sha256": "a5a4f084ad2572a7a5306528141888468b84482b4ea7279fdd90da1d31e4a612",
     "replacement": "src/widget/managers/groupCalls.ts"
   },
   "appStatisticsManager": {
     "source": "src/lib/appManagers/appStatisticsManager.ts",
-    "sha256": "e9b79063faf21d18b9f9019ec46edeac69a44018694c7ca0d07a3b54257b61da",
+    "sha256": "0e6b1c1ba3ceaa3c726814124034103dfae70f5cc6d630b702c4f7d76f46d69b",
     "replacement": "src/widget/managers/statistics.ts"
   },
   "appBoostsManager": {
@@ -21,77 +21,77 @@
   },
   "appBusinessManager": {
     "source": "src/lib/appManagers/appBusinessManager.ts",
-    "sha256": "fe7721d21681c2b180b35821cac745dcd34e09f30417e9db70bf0609523b6e65",
+    "sha256": "0b01e41f3f1ec2ee8bb7717d9caeb5a5bb0d45553db69d45375a1dc9629f8a4c",
     "replacement": "src/widget/managers/business.ts"
   },
   "appSeamlessLoginManager": {
     "source": "src/lib/appManagers/appSeamlessLoginManager.ts",
-    "sha256": "b65f8a229cca516b34595af2f5f6fe32883bd62f731ccdde8249f629f6f60cf6",
+    "sha256": "7e4bb98ed871a98a6d2cb27357737cf8044b8aa9e57aae231c05ab13a96412a2",
     "replacement": "src/widget/managers/seamlessLogin.ts"
   },
   "appWalletManager": {
     "source": "src/lib/appManagers/appWalletManager.ts",
-    "sha256": "d67204cd0b89f4acad8452e966cbde63e24d69c07ed4b55c074bbfaf0f447205",
+    "sha256": "3396c20fa5eb15a10f9009a95cddff4a5e4b3f984d07803ac1ab49b4237e5ee4",
     "replacement": "src/widget/managers/wallet.ts"
   },
   "appCommunitiesManager": {
     "source": "src/lib/appManagers/appCommunitiesManager.ts",
-    "sha256": "b468c05cfc86843a066e4a5dad08cc95605dc699d209f7036880838cc1f053d5",
+    "sha256": "d76032fc2088edf338cb355c74a19ee56ab41055e4ba5614d4fad4b62b05be53",
     "replacement": "src/widget/managers/communities.ts"
   },
   "appStoriesManager": {
     "source": "src/lib/appManagers/appStoriesManager.ts",
-    "sha256": "7c480d2c2f5607fd07caa6f7e8b6df438f3738e890ceeadac3f85e662ff9e7e6",
+    "sha256": "339abeda520da818d7b43dc09fd0abca3c6ac72ad2bd1c486eaf863302335215",
     "replacement": "src/widget/managers/stories.ts"
   },
   "appGiftsManager": {
     "source": "src/lib/appManagers/appGiftsManager.ts",
-    "sha256": "b0aeee29442c08034e3087660ae8bdd61d9651f31227fbe091c739daef5963f8",
+    "sha256": "0eae6126a299d3807dc723186c98b02fd125510e979e7d97804eaaa7288d1a02",
     "replacement": "src/widget/managers/gifts.ts"
   },
   "appTranslationsManager": {
     "source": "src/lib/appManagers/appTranslationsManager.ts",
-    "sha256": "54d0dfa851fe0a135c4f5b946a292bd1d0d87cc210d77c22ecdd7262cca2bb36",
+    "sha256": "79dff158612af0e0ecad876a14f8465322550c0cd5c278590741df0a65a1e66f",
     "replacement": "src/widget/managers/translations.ts"
   },
   "appPaymentsManager": {
     "source": "src/lib/appManagers/appPaymentsManager.ts",
-    "sha256": "55b0cb6183c3fc38728852977542d8e5f1a874e265bf6cc45477fb07d9cebb71",
+    "sha256": "0feda51cfce36b97421cfb168a4184450ceee86eb94b4fb2836126ec3008e928",
     "replacement": "src/widget/managers/payments.ts"
   },
   "appAttachMenuBotsManager": {
     "source": "src/lib/appManagers/appAttachMenuBotsManager.ts",
-    "sha256": "11c0d723dde559cc42f8a7c38303b9fb73f87db56f3fba10799b4150916a2c16",
+    "sha256": "ab3c5c2437365d6c8b62e907f6e8554e191a31d5e2177a1301cd483972031e43",
     "replacement": "src/widget/managers/attachMenuBots.ts"
   },
   "aiTonesManager": {
     "source": "src/lib/appManagers/aiTonesManager.ts",
-    "sha256": "5e8b339b334a564165cf4147f0ea90083e6e6dfe637749a47141902b9c5be082",
+    "sha256": "d475b6ad8dc236746322d57a061d3b8ff6c322f3ee3ccd576f797d9975b1c9a6",
     "replacement": "src/widget/managers/aiTones.ts"
   },
   "appPromoManager": {
     "source": "src/lib/appManagers/appPromoManager.ts",
-    "sha256": "ca784ce5591ead026e9bbe6ab835868498cac10529e101dec300f660f572ad64",
+    "sha256": "2711ee81cc32dad72b490321ddad906063bd40a355aeb01003e118b0b7db1da6",
     "replacement": "src/widget/managers/promo.ts"
   },
   "appChatInvitesManager": {
     "source": "src/lib/appManagers/appChatInvitesManager.ts",
-    "sha256": "2aed4665b25151a779d22d3267c6e75fdf009f982495237bb3ab74fc735eac3c",
+    "sha256": "441074fcba25f81e62d55d3e80a1abeb3b2d49b316d493fc1c6dd3f054c35f3d",
     "replacement": "src/widget/managers/chatInvites.ts"
   },
   "appSavedMusicManager": {
     "source": "src/lib/appManagers/appSavedMusicManager.ts",
-    "sha256": "8dfcf963e559e89ca6c05e9e0f7871d50e636d331e5285e3e25ff8cacb74542f",
+    "sha256": "3c6efae5f397af15e3566cb97a51e5f369e861a8f692c009e04ba652a5189101",
     "replacement": "src/widget/managers/savedMusic.ts"
   },
   "passwordManager": {
     "source": "src/lib/appManagers/passwordManager.ts",
-    "sha256": "15ec04cb753e8317544242d82f10b78ca46bd99da240a9ad7570c836fb8bdbfd",
+    "sha256": "2060b77d954f889f19607b9b45b1d99f5d19797bce5dbc5f47073f3d024df61c",
     "replacement": "src/widget/managers/password.ts"
   },
   "appNewsManager": {
     "source": "src/lib/appManagers/appNewsManager.ts",
-    "sha256": "a8d6fbf9f5433722a4713cff1214f0599976015a01abf3d9a915270818e7c876",
+    "sha256": "376ea0fe10118d88903011214fb15d566a0e68d74e3d48e29a535f10bc363c33",
     "replacement": "src/widget/managers/news.ts"
   }
 }

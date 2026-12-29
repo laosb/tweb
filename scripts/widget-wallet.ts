@@ -63,14 +63,16 @@ export function pruneWidgetWallet(source: string, path: string, parse: (source: 
   for(const name of [...cases, ...members]) if(!found.has(name)) fail(name);
 
   if(path.endsWith('/messageActionTextNewUnsafe.ts')) {
-    replace('const UNSUPPORTED_ACTIONS = new Set<string>([\'messageActionGramTransfer\', \'messageActionWalletTonConnectRequest\']);');
-    replace('(UNSUPPORTED_ACTIONS.has(_) ? UNSUPPORTED_LANG_PACK_KEY : `[${action._}]`)', '`[${action._}]`');
+    // The third, an on-chain gift offer, is excluded before any text is made (src/widget/receivedContent.ts).
+    replace('const UNSUPPORTED_ACTIONS = new Set<string>([\'messageActionGramTransfer\', \'messageActionWalletTonConnectRequest\', \'messageActionStarGiftOnchainOffer\']);');
+    replace(`        if(UNSUPPORTED_ACTIONS.has(_)) langPackKey = noLinks ? 'UnsupportedMessageTitle' : UNSUPPORTED_LANG_PACK_KEY;
+        else langPackKey`, '        langPackKey');
   }
   if(path.endsWith('/appMessagesManager.ts')) {
     replace('import GramTransferDrafts, {GramTransferDraftContent, WALLET_FIRST_GRAMS_SUGGESTION} from \'@lib/wallet/transferMessages\';');
     replace('    this.gramTransferDrafts.clear();');
     replace('this.pendingByMessageId[fullMid] ?? this.adoptGramTransferDraft(message)', 'this.pendingByMessageId[fullMid]');
-    replace('      this.gramTransferDrafts.settle(randomId, message.mid);');
+    replace('      this.gramTransferDrafts.settle(randomId, message.mid!);');
     replace('\n    this.dispatchTonConnectRequest(message);');
     replace(`      if(!isLocalThreadUpdate) {
         this.dispatchTonConnectRequest(message);

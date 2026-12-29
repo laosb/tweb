@@ -14,6 +14,11 @@ declare module '@helpers/addAnchorListener?widget-original' {
   export const UNSAFE_ANCHOR_LINK_TYPES: typeof import('@helpers/addAnchorListener').UNSAFE_ANCHOR_LINK_TYPES;
   export const listenForMaskedAnchorAuxClicks: typeof import('@helpers/addAnchorListener').listenForMaskedAnchorAuxClicks;
   export const setLinkHandler: typeof import('@helpers/addAnchorListener').setLinkHandler;
+  export const MASKED_LINK_OPENED_EVENT: typeof import('@helpers/addAnchorListener').MASKED_LINK_OPENED_EVENT;
+  export const getAnchorCallbackName: typeof import('@helpers/addAnchorListener').getAnchorCallbackName;
+  export const getHandlingAnchor: typeof import('@helpers/addAnchorListener').getHandlingAnchor;
+  export const isMaskedAnchor: typeof import('@helpers/addAnchorListener').isMaskedAnchor;
+  export const isMaskedLink: typeof import('@helpers/addAnchorListener').isMaskedLink;
 }
 
 declare module '@lib/richTextProcessor/wrapUrl?widget-original' {
@@ -30,6 +35,10 @@ declare module '@components/wrappers/keyboardButton?widget-original' {
   export default wrap;
   export const getKeyboardButtonHandler: typeof import('@components/wrappers/keyboardButton').getKeyboardButtonHandler;
   export const getRichPageButtonHandler: typeof import('@components/wrappers/keyboardButton').getRichPageButtonHandler;
+}
+
+declare module '@lib/mtproto/tl_utils?widget-original' {
+  export const TLSerialization: typeof import('@lib/mtproto/tl_utils').TLSerialization;
 }
 
 declare module '@components/mediaViewer/index?widget-original' {
