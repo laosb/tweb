@@ -50,7 +50,7 @@ describe('widget icon font', () => {
     expect(() => widgetIconCodes(source, ['not_an_upstream_icon'])).toThrow('absent upstream');
     expect(() => subsetWidgetFont(original, [0xe000])).toThrow('missing from upstream font');
     const assertValue = widgetIconValueGuard(icons);
-    const missing = Object.keys(icons).find(name => !names.includes(name));
+    const missing = Object.keys(icons).find(name => !names.includes(name))!;
     for(const value of [missing, missing + ' button-icon', 'tgico-' + missing, String.fromCodePoint(icons[missing])]) {
       expect(() => assertValue(value)).toThrow('not allowed');
     }

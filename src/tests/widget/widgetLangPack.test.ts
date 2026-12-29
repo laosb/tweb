@@ -9,7 +9,7 @@ import {applyWidgetLanguage, loadWidgetLanguage} from '@/widget/langPack';
 vi.mock('@config/blah', () => ({default: {widget: {param: 'pins', lang: 'ar'}}}));
 vi.mock('@lib/accounts/bindManagersToAccount', () => ({bindManagersToSession: (managers: unknown) => managers}));
 const pack = vi.fn(), language = vi.fn(), difference = vi.fn();
-let stored: LangPackDifference & {lang_pack?: string};
+let stored: (LangPackDifference & {lang_pack?: string}) | undefined;
 let local: LangPackDifference;
 const remote = (lang = 'ar'): LangPackDifference => ({
   _: 'langPackDifference', lang_code: lang, from_version: 0, version: 1,
@@ -23,7 +23,7 @@ const cached = (lang = 'ar') => ({
   strings: [...local.strings.map((string) => ({...string, local: true})), ...remote(lang).strings]
 });
 const deferred = <T>() => {
-  let resolve: (value: T) => void, reject: (error: unknown) => void;
+  let resolve!: (value: T) => void, reject!: (error: unknown) => void;
   const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail; });
   return {promise, resolve, reject};
 };
@@ -35,7 +35,7 @@ beforeEach(async() => {
   vi.spyOn(commonStateStorage, 'get').mockImplementation(async() => structuredClone(stored) as any);
   vi.spyOn(commonStateStorage, 'set').mockImplementation(async({langPack}) => { stored = structuredClone(langPack); });
   rootScope.managers = {appLangPackManager: {getLangPack: pack, getLanguage: language, getDifference: difference}} as any;
-  blah.widget.lang = 'ar';
+  blah!.widget!.lang = 'ar';
   document.head.innerHTML = '<title>Support</title>';
   document.body.replaceChildren();
   pack.mockResolvedValue(remote());
@@ -82,17 +82,17 @@ it('applies the persisted matching pack before any RPC and fetches only its diff
   expect(difference).toHaveBeenCalledExactlyOnceWith('ar', 1, 'webk_bfb');
   expect(pack).not.toHaveBeenCalled();
   expect(language).not.toHaveBeenCalled();
-  expect(stored.version).toBe(2);
+  expect(stored!.version).toBe(2);
 });
 
 it.each(['another-language', 'no-language', 'stale-local-version', 'ordinary-pack', 'invalid-locale'])(
   'ignores a cached %s without deleting it', async(reason) => {
     stored = cached();
     if(reason === 'another-language') stored.lang_code = 'de';
-    if(reason === 'no-language') blah.widget.lang = undefined;
-    if(reason === 'stale-local-version') stored.localVersion--;
+    if(reason === 'no-language') blah!.widget!.lang = undefined;
+    if(reason === 'stale-local-version') stored.localVersion!--;
     if(reason === 'ordinary-pack') delete stored.lang_pack;
-    if(reason === 'invalid-locale') stored.lang_code = blah.widget.lang = '1';
+    if(reason === 'invalid-locale') stored.lang_code = blah!.widget!.lang = '1';
     const previous = structuredClone(stored);
     await applyWidgetLanguage();
     expect(I18n.format('BfbConnecting', true)).toBe('Connecting to support…');
@@ -119,9 +119,9 @@ it('merges changed and plural strings, retains unchanged strings and exposes Eng
   expect(I18n.format('BfbReconnect', true)).toBe('إعادة الاتصال');
   expect(I18n.format('BfbSupport', true)).toBe('الدعم');
   expect(stored).toMatchObject({version: 3, from_version: 1, rtl: true, localVersion: local.localVersion});
-  expect(stored.strings.filter((string) => string.key === 'BfbReconnect' && !(string as any).local)).toHaveLength(1);
-  expect(stored.strings.some((string) => string._ === 'langPackStringDeleted')).toBe(false);
-  expect(stored.strings).toContainEqual({_: 'langPackStringPluralized', key: 'Minutes', one_value: 'دقيقة', other_value: 'دقائق'});
+  expect(stored!.strings.filter((string) => string.key === 'BfbReconnect' && !(string as any).local)).toHaveLength(1);
+  expect(stored!.strings.some((string) => string._ === 'langPackStringDeleted')).toBe(false);
+  expect(stored!.strings).toContainEqual({_: 'langPackStringPluralized', key: 'Minutes', one_value: 'دقيقة', other_value: 'دقائق'});
   await applyWidgetLanguage();
   expect(I18n.format('BfbConnecting', true)).toBe('Connecting to support…');
   expect(I18n.format('BfbReconnect', true)).toBe('إعادة الاتصال');
@@ -137,7 +137,7 @@ it.each(['error', 'version-mismatch', 'wrong-language'])('falls back to a fresh 
   await loadWidgetLanguage();
   expect(pack).toHaveBeenCalledExactlyOnceWith('ar', 'webk_bfb', 'no-store');
   expect(language).toHaveBeenCalledExactlyOnceWith('ar', 'webk_bfb', 'no-store');
-  expect(stored.version).toBe(5);
+  expect(stored!.version).toBe(5);
   expect(document.documentElement.dir).toBe('ltr');
   expect(I18n.format('BfbConnecting', true)).toBe('Connecting to support…');
 });
@@ -147,14 +147,14 @@ it('honours explicit pack RTL over metadata and keeps it at the next boot', asyn
   await loadWidgetLanguage();
   await applyWidgetLanguage();
   expect(document.documentElement.dir).toBe('ltr');
-  expect(stored.rtl).toBe(false);
+  expect(stored!.rtl).toBe(false);
 });
 
 it.each(['pack', 'metadata', 'unknown', 'invalid-locale'])('keeps English on %s failure', async(failure) => {
   if(failure === 'pack') pack.mockRejectedValue({type: 'LANG_PACK_INVALID'});
   if(failure === 'metadata') language.mockRejectedValue(new Error('offline'));
   if(failure === 'unknown') language.mockResolvedValue({lang_code: 'en', pFlags: {}});
-  if(failure === 'invalid-locale') blah.widget.lang = '1';
+  if(failure === 'invalid-locale') blah!.widget!.lang = '1';
   await loadWidgetLanguage();
   expect(I18n.format('BfbConnecting', true)).toBe('Connecting to support…');
   expect(document.documentElement.lang).toBe('en');
@@ -173,7 +173,7 @@ it.each(['resolve', 'reject'])('bounds a hung difference and ignores its late %s
   if(completion === 'resolve') pending.resolve({...remote(), from_version: 1, version: 2, strings: []});
   else pending.reject(new Error('offline'));
   await vi.advanceTimersByTimeAsync(1);
-  expect(stored.version).toBe(1);
+  expect(stored!.version).toBe(1);
   expect(pack).not.toHaveBeenCalled();
   expect(I18n.format('BfbConnecting', true)).toBe('جارٍ الاتصال بالدعم…');
   expect(commonStateStorage.set).not.toHaveBeenCalled();
@@ -242,7 +242,7 @@ it.each(['langpack_update', 'langpack_update_too_long'] as const)('catches up ma
   await loadWidgetLanguage();
   expect(difference).toHaveBeenLastCalledWith('ar', 2, 'webk_bfb');
   expect(pack).toHaveBeenCalledTimes(1);
-  expect(stored.version).toBe(3);
+  expect(stored!.version).toBe(3);
 });
 
 it('keeps the applied cache when both difference and full fetch fail', async() => {
@@ -300,7 +300,7 @@ it('does not apply or persist a result after the URL language changes', async() 
   const pending = deferred<LangPackDifference>();
   pack.mockReturnValue(pending.promise);
   const loaded = loadWidgetLanguage();
-  blah.widget.lang = undefined;
+  blah!.widget!.lang = undefined;
   pending.resolve(remote());
   await loaded;
   expect(document.documentElement.lang).toBe('en');

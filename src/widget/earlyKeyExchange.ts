@@ -69,7 +69,7 @@ export function listenForEarlyKeyExchange() {
   channel.onmessage = (event) => {
     if(event.data !== 'start') return;
     channel.close();
-    if(canStartEarlyAuthKey()) exchange(blah.defaultDcId);
+    if(canStartEarlyAuthKey()) exchange(blah!.defaultDcId);
   };
   channel.postMessage('ask');
 }

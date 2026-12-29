@@ -34,7 +34,7 @@ export function restrictMessageActions() {
   const setButtons = contextMenu.setButtons;
   contextMenu.setButtons = function() {
     const result = setButtons.call(this);
-    this.buttons = this.buttons.filter((button: {icon: string, text?: string, localName?: string}) => button.localName !== 'emojis' && !MENU_ICONS.has(button.icon) && !MENU_KEYS.has(button.text));
+    this.buttons = this.buttons.filter((button: {icon: string, text?: string, localName?: string}) => button.localName !== 'emojis' && !MENU_ICONS.has(button.icon) && !MENU_KEYS.has(button.text!));
     return result;
   };
 
@@ -108,7 +108,7 @@ export function restrictMessageActions() {
 
   const buildNotification = uiNotificationsManager.buildNotification;
   uiNotificationsManager.buildNotification = function(payload) {
-    if('message' in payload && isPinServiceMessage(payload.message)) return Promise.resolve(false);
+    if('message' in payload && isPinServiceMessage(payload.message)) return Promise.resolve(undefined);
     return buildNotification.call(this, payload);
   };
 

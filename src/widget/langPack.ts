@@ -11,8 +11,8 @@ import withTimeout from '@helpers/schedulers/withTimeout';
 type WidgetLangPack = LangPackDifference & {lang_pack: typeof WIDGET_LANG_PACK};
 let english: LangPackDifference;
 let englishStrings: Map<string, LangPackString>;
-let applied: WidgetLangPack;
-let loading: Promise<void>;
+let applied: WidgetLangPack | undefined;
+let loading: Promise<void> | undefined;
 const LANGUAGE_DEADLINE = 5_000;
 
 function validateLocale(lang: string) {
@@ -22,8 +22,8 @@ function validateLocale(lang: string) {
   new Intl.DateTimeFormat(lang.split('-')[0]);
 }
 
-function validPack(pack: LangPackDifference) {
-  return pack && Array.isArray(pack.strings) && Number.isSafeInteger(pack.version) && pack.version >= 0;
+function validPack(pack: LangPackDifference | undefined): pack is LangPackDifference {
+  return !!pack && Array.isArray(pack.strings) && Number.isSafeInteger(pack.version) && pack.version >= 0;
 }
 
 function validString(string: LangPackString) {
@@ -37,7 +37,7 @@ function validString(string: LangPackString) {
 
 /** Restore only the URL's language, with the current bundled English underneath it. */
 export async function applyWidgetLanguage() {
-  const lang = blah.widget.lang;
+  const lang = blah!.widget!.lang;
   const [pack, stored] = await Promise.all([
     I18n.loadLocalLangPack(),
     lang ? withTimeout(commonStateStorage.get('langPack'), LANGUAGE_DEADLINE).catch((): undefined => undefined) : undefined,
@@ -46,7 +46,7 @@ export async function applyWidgetLanguage() {
   english = pack;
   englishStrings = new Map(pack.strings.map((string) => [string.key, string]));
   applied = undefined;
-  if(lang && blah.widget.lang === lang && validPack(stored) && stored.lang_code === lang && stored.localVersion === pack.localVersion &&
+  if(lang && blah!.widget!.lang === lang && validPack(stored) && stored.lang_code === lang && stored.localVersion === pack.localVersion &&
     (stored as WidgetLangPack).lang_pack === WIDGET_LANG_PACK && typeof stored.rtl === 'boolean') {
     try {
       validateLocale(lang);
@@ -75,8 +75,8 @@ function overlayEnglish(pack: LangPackDifference): WidgetLangPack {
 
 /** A missing, unknown or unresponsive pack must not consume the widget's 45-second startup. */
 export function loadWidgetLanguage(): Promise<void> {
-  const lang = blah.widget.lang;
-  if(!english || !lang || !blah.widget.param) return Promise.resolve();
+  const lang = blah!.widget!.lang;
+  if(!english || !lang || !blah!.widget!.param) return Promise.resolve();
   if(loading) return loading;
   const managers = bindManagersToSession(rootScope.managers);
   const base = applied?.lang_code === lang ? applied : undefined;
@@ -84,7 +84,7 @@ export function loadWidgetLanguage(): Promise<void> {
     let active = true;
     try {
       validateLocale(lang);
-      const fetchPack = async(): Promise<WidgetLangPack> => {
+      const fetchPack = async(): Promise<WidgetLangPack | undefined> => {
         if(base) {
           try {
             const difference = await managers.appLangPackManager.getDifference(lang, base.version, WIDGET_LANG_PACK);
@@ -116,7 +116,7 @@ export function loadWidgetLanguage(): Promise<void> {
       };
       const result = await withTimeout(fetchPack(), LANGUAGE_DEADLINE);
       // All application/persistence happens outside the race: late results have no effects.
-      if(!result || result === base || blah.widget.lang !== lang) return;
+      if(!result || result === base || blah!.widget!.lang !== lang) return;
       I18n.setLangCode(lang);
       I18n.applyLangPack(result);
       applied = result;
@@ -134,8 +134,8 @@ export function loadWidgetLanguage(): Promise<void> {
 
 // The upstream handlers use the ordinary client's pack; widget pushes catch up from ours.
 hotListen(import.meta.hot, rootScope, 'langpack_update', ({difference}) => {
-  if(difference.lang_code === blah.widget.lang) void loadWidgetLanguage();
+  if(difference.lang_code === blah!.widget!.lang) void loadWidgetLanguage();
 });
 hotListen(import.meta.hot, rootScope, 'langpack_update_too_long', ({lang_code}) => {
-  if(lang_code === blah.widget.lang) void loadWidgetLanguage();
+  if(lang_code === blah!.widget!.lang) void loadWidgetLanguage();
 });

@@ -3,7 +3,7 @@ import Chat from '@components/chat/chat';
 const insets = new WeakMap<Chat, {top: number, right: number, bottom: number, left: number, surplus: number}>();
 function getInsets(instance: Chat) {
   if(!insets.has(instance)) insets.set(instance, {top: 0, right: 0, bottom: 0, left: 0, surplus: 0});
-  return insets.get(instance);
+  return insets.get(instance)!;
 }
 
 export function getWidgetInsetTop(chat: Chat) {

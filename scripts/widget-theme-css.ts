@@ -1,7 +1,7 @@
 type Declaration = {
   prop: string,
   value: string,
-  parent: {type: string, selector?: string},
+  parent?: {type: string, selector?: string},
   source?: {input: {file?: string}}
 };
 
@@ -22,7 +22,7 @@ export function widgetThemeDeclaration(declaration: Declaration) {
     declaration.value = 'var(--widget-accent-color, #F0DB56)';
   }
   const file = declaration.source?.input.file || '';
-  const selector = declaration.parent.type === 'rule' ? declaration.parent.selector : '';
+  const selector = declaration.parent?.type === 'rule' && declaration.parent.selector || '';
   // Sass bundles the partial into style.scss before Vite calls PostCSS.
   const bubble = /(?:^|[\\/])_chatBubble\.scss$/.test(file) || /[\\/]scss[\\/]style\.scss$/.test(file) && /\.bubble(?:[\s.:#]|$)/.test(selector);
   if(bubble && /^--border-(?:start|end)-(?:start|end)-radius$/.test(declaration.prop)) {

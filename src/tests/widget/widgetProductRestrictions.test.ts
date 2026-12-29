@@ -188,7 +188,7 @@ it('preserves Copy and ordinary URL handlers', () => {
 it('fails on a missing or newly introduced direct link handler', () => {
   const value = processor.processJoinChatLink;
   try {
-    processor.processJoinChatLink = undefined;
+    processor.processJoinChatLink = undefined!;
     expect(() => restrictInternalLinks(42 as PeerId, [])).toThrow('WIDGET_RESTRICTION_TARGET_MISSING: processJoinChatLink');
     processor.processJoinChatLink = value;
     (processor as any).processNewLink = () => {};

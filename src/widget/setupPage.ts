@@ -4,20 +4,20 @@ import widgetCSS from '@/widget/preview.css?inline';
 import '@/widget/setupStyle.css';
 import {widgetRevision} from '@/widget/revision';
 
-document.querySelector('#build-revision').textContent = widgetRevision();
+document.querySelector('#build-revision')!.textContent = widgetRevision();
 
-const domain = document.querySelector<HTMLInputElement>('#dc-domain');
-const verify = document.querySelector<HTMLButtonElement>('#verify');
-const download = document.querySelector<HTMLButtonElement>('#download');
-const dcStatus = document.querySelector<HTMLElement>('#dc-status');
-const downloadStatus = document.querySelector<HTMLElement>('#download-status');
-const details = document.querySelector<HTMLElement>('#dc-details');
-const fields = document.querySelector<HTMLElement>('#theme-fields');
-const preview = document.querySelector<HTMLIFrameElement>('#preview');
-const previewDark = document.querySelector<HTMLInputElement>('#preview-dark');
+const domain = document.querySelector<HTMLInputElement>('#dc-domain')!;
+const verify = document.querySelector<HTMLButtonElement>('#verify')!;
+const download = document.querySelector<HTMLButtonElement>('#download')!;
+const dcStatus = document.querySelector<HTMLElement>('#dc-status')!;
+const downloadStatus = document.querySelector<HTMLElement>('#download-status')!;
+const details = document.querySelector<HTMLElement>('#dc-details')!;
+const fields = document.querySelector<HTMLElement>('#theme-fields')!;
+const preview = document.querySelector<HTMLIFrameElement>('#preview')!;
+const previewDark = document.querySelector<HTMLInputElement>('#preview-dark')!;
 const urls = new ObjectURLScope();
 const theme: WidgetTheme = {};
-let verified: Awaited<ReturnType<typeof discoverWidgetDC>>;
+let verified: Awaited<ReturnType<typeof discoverWidgetDC>> | undefined;
 let revision = 0;
 
 function updatePreview() {
@@ -75,7 +75,7 @@ for(const [index, {name, label: text, property, schemes}] of themeFields.entries
   }
 }
 
-document.querySelector('#reset-theme').addEventListener('click', () => {
+document.querySelector('#reset-theme')!.addEventListener('click', () => {
   for(const input of fields.querySelectorAll('input')) {
     input.value = '';
     input.setCustomValidity('');
@@ -95,7 +95,7 @@ function clearDC() {
   downloadStatus.textContent = 'Verify a DC to enable download.';
 }
 domain.addEventListener('input', clearDC);
-document.querySelector('#dc-form').addEventListener('submit', async(event) => {
+document.querySelector('#dc-form')!.addEventListener('submit', async(event) => {
   event.preventDefault();
   clearDC();
   const current = revision;
@@ -107,9 +107,9 @@ document.querySelector('#dc-form').addEventListener('submit', async(event) => {
     if(current !== revision) return;
     verified = result;
     domain.value = result.domain;
-    document.querySelector('#dc-identity').textContent = result.version.id;
-    document.querySelector('#dc-endpoint').textContent = result.dc.url;
-    document.querySelector('#dc-expires').textContent = new Date(Number(result.version.expiresAt) * 1000).toLocaleString();
+    document.querySelector('#dc-identity')!.textContent = result.version.id;
+    document.querySelector('#dc-endpoint')!.textContent = result.dc.url;
+    document.querySelector('#dc-expires')!.textContent = new Date(Number(result.version.expiresAt) * 1000).toLocaleString();
     details.hidden = false;
     dcStatus.textContent = 'DC profile verified.';
     downloadStatus.textContent = 'Add your app credentials, then download your configuration.';
@@ -121,11 +121,11 @@ document.querySelector('#dc-form').addEventListener('submit', async(event) => {
   }
 });
 
-document.querySelector('#configuration-form').addEventListener('invalid', (event) => {
+document.querySelector('#configuration-form')!.addEventListener('invalid', (event) => {
   if(more.contains(event.target as Node)) more.open = true;
 }, true);
 
-document.querySelector('#configuration-form').addEventListener('submit', async(event) => {
+document.querySelector('#configuration-form')!.addEventListener('submit', async(event) => {
   event.preventDefault();
   if(!verified) return;
   const selected = verified;
@@ -135,9 +135,9 @@ document.querySelector('#configuration-form').addEventListener('submit', async(e
     const response = await fetch(new URL('index.html', location.href), {cache: 'no-store', credentials: 'omit', redirect: 'error'});
     if(!response.ok) throw new Error('Could not load the widget index.html: HTTP ' + response.status);
     const template = await response.text();
-    document.querySelector('#build-revision').textContent = widgetRevision(new DOMParser().parseFromString(template, 'text/html'));
+    document.querySelector('#build-revision')!.textContent = widgetRevision(new DOMParser().parseFromString(template, 'text/html'));
     if(verified !== selected) throw new Error('The DC changed. Verify it before downloading.');
-    if(!document.querySelector<HTMLFormElement>('#configuration-form').reportValidity()) {
+    if(!document.querySelector<HTMLFormElement>('#configuration-form')!.reportValidity()) {
       throw new Error('Correct the highlighted field before downloading.');
     }
     if(BigInt(selected.version.expiresAt) <= BigInt(Math.floor(Date.now() / 1000))) {
@@ -146,8 +146,8 @@ document.querySelector('#configuration-form').addEventListener('submit', async(e
     }
     const html = generateWidgetIndex(template, {
       dcId: selected.dc.id, url: selected.dc.url, rsaKey: selected.dc.rsaKey,
-      apiId: +document.querySelector<HTMLInputElement>('#api-id').value,
-      apiHash: document.querySelector<HTMLInputElement>('#api-hash').value.trim()
+      apiId: +document.querySelector<HTMLInputElement>('#api-id')!.value,
+      apiHash: document.querySelector<HTMLInputElement>('#api-hash')!.value.trim()
     }, theme);
     urls.dispose();
     const link = document.createElement('a');

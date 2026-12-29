@@ -13,14 +13,14 @@ export default class AppGiftsManager extends AppManager implements Contract {
   // gift's documents with their normal file references.
   public wrapGift(...[gift]: Parameters<Contract['wrapGift']>): ReturnType<Contract['wrapGift']> {
     if(gift._ === 'starGift') {
-      return {type: 'stargift', raw: gift, sticker: this.appDocsManager.saveDoc(gift.sticker)};
+      return {type: 'stargift', raw: gift, sticker: this.appDocsManager.saveDoc(gift.sticker)!};
     }
 
     const {model, pattern} = getUniqueGiftAttributes(gift);
-    if(pattern) pattern.document = this.appDocsManager.saveDoc(pattern.document);
+    if(pattern) pattern.document = this.appDocsManager.saveDoc(pattern.document)!;
     const sticker = model && this.appDocsManager.saveDoc(model.document);
-    if(model) model.document = sticker;
-    return {type: 'stargift', raw: gift, sticker};
+    if(model) model.document = sticker!;
+    return {type: 'stargift', raw: gift, sticker: sticker!};
   }
 
   // The users manager reports the account's worn collectible; with no gift

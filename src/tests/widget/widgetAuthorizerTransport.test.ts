@@ -21,7 +21,7 @@ async function transportWait(config: BlahConfig) {
   const {default: transportController} = await import('@lib/mtproto/transports/controller');
   const ping = vi.spyOn(transportController, 'pingTransports').mockResolvedValue({https: true, websocket: true});
   const {Authorizer} = await import('@lib/mtproto/authorizer');
-  const authorizer = new Authorizer({timeManager: undefined, dcConfigurator: {accountNumber: 1} as any});
+  const authorizer = new Authorizer({timeManager: undefined!, dcConfigurator: {accountNumber: 1} as any});
   await (authorizer as any).getTransportType();
   return ping;
 }

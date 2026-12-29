@@ -13,8 +13,8 @@ const addWidgetAnchorListener: typeof addAnchorListener = (options) => {
   // window the client's links run in, a Document PiP window's included.
   setLinkHandler(key, (element?: HTMLAnchorElement, event?: Event) => {
     if(!allowsWidgetAnchor(options.name, options.protocol, element?.href)) return cancelEvent(event);
-    try { new URL(element.href); } catch(err) { return cancelEvent(event); }
-    if(options.name === 'showMaskedAlert' && isWidgetExternalUrl(element.href)) setBlankToAnchor(element);
+    try { new URL(element!.href); } catch(err) { return cancelEvent(event); }
+    if(options.name === 'showMaskedAlert' && isWidgetExternalUrl(element!.href)) setBlankToAnchor(element!);
     return handler(element, event);
   });
 };

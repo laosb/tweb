@@ -16,7 +16,7 @@ export function restrictMediaViewer(Viewer: typeof AppMediaViewer) {
   };
   const setBtnMenuToggle = viewer.setBtnMenuToggle;
   viewer.setBtnMenuToggle = function(buttons: ButtonMenuItemOptionsVerifiable[], menuOnly: ButtonMenuItemOptionsVerifiable[] = []) {
-    const allowed = (button: ButtonMenuItemOptionsVerifiable) => !['forward', 'user', 'flag'].includes(button.icon);
+    const allowed = (button: ButtonMenuItemOptionsVerifiable) => !['forward', 'user', 'flag'].includes(button.icon!);
     return setBtnMenuToggle.call(this, buttons.filter(allowed), menuOnly.filter(allowed));
   };
 }

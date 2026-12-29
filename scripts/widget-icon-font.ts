@@ -33,7 +33,7 @@ export function widgetIconValueGuard(icons: Record<string, number>, allowlist = 
       }
     }
     for(const character of value.length <= 32 || value.includes('tgico') ? value : '') {
-      const code = character.codePointAt(0);
+      const code = character.codePointAt(0)!;
       if(code < 0xe000 || code > 0xf8ff) continue;
       const name = codes.get(code);
       // Editors/codec tables also contain private-use sentinels unrelated to
@@ -86,8 +86,8 @@ export default function widgetIconFont(repo: string): Plugin {
       order: 'post',
       sequential: true,
       async handler(options) {
-        await mkdir(resolve(options.dir, 'assets/fonts'), {recursive: true});
-        await writeFile(resolve(options.dir, 'assets/fonts/tgico.ttf'), font);
+        await mkdir(resolve(options.dir!, 'assets/fonts'), {recursive: true});
+        await writeFile(resolve(options.dir!, 'assets/fonts/tgico.ttf'), font);
       }
     }
   };
