@@ -1,4 +1,5 @@
 import getPeerActiveUsernames from '@appManagers/utils/peers/getPeerActiveUsernames';
+import type {Chat, HelpSupport, MessagesChatFull} from '@layer';
 import type {AuthState} from '@types';
 import blah from '@config/blah';
 import rootScope from '@lib/rootScope';
@@ -6,7 +7,7 @@ import AccountController from '@lib/accounts/accountController';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import {getCurrentAccount} from '@lib/accounts/getCurrentAccount';
 import appNavigationController from '@components/appNavigationController';
-import {readToken} from '@/widget/config';
+import {readGroup, readToken} from '@/widget/config';
 import {restrictToSupport} from '@/widget/restrictions';
 import {applyWidgetTheme} from '@/widget/theme';
 import {widgetRevision} from '@/widget/revision';
@@ -16,6 +17,10 @@ import {warmDeferredScreens} from '@/widget/deferred/warm';
 import '@/widget/style.scss';
 
 const AUTH_ERRORS = new Set(['ACCESS_TOKEN_INVALID', 'ACCESS_TOKEN_EXPIRED', 'AUTH_KEY_UNREGISTERED', 'MANAGED_ACCOUNT_REQUIRED']);
+const GROUP_UNAVAILABLE_ERRORS = new Set([
+  'CHAT_ID_INVALID', 'CHAT_INVALID', 'CHAT_FORBIDDEN',
+  'CHANNEL_INVALID', 'CHANNEL_PRIVATE', 'CHANNEL_FORBIDDEN', 'PEER_ID_INVALID'
+]);
 
 function errorText(code: string): LangPackKey {
   if(AUTH_ERRORS.has(code) || code?.startsWith('USER_MIGRATE_')) {
@@ -77,9 +82,10 @@ export async function startWidget(authState: AuthState) {
   console.info('Blah widget', widgetRevision());
   document.body.classList.add('blah-widget');
   const token = readToken(location.hash);
-  // A token change runs the same path as a fresh load.
+  const group = readGroup(location.hash);
+  // A token or group change runs the same path as a fresh load.
   window.addEventListener('hashchange', () => {
-    if(readToken(location.hash) !== token) location.reload();
+    if(readToken(location.hash) !== token || readGroup(location.hash) !== group) location.reload();
   });
   // Logging out reloads without the fragment; keep the replacement token for that load.
   const reload = appNavigationController.reload.bind(appNavigationController);
@@ -129,25 +135,55 @@ export async function startWidget(authState: AuthState) {
       // A restored session is already this account's, so its support lookup overlaps the
       // revalidation. Its result is used only after the token succeeds; on any failure
       // the ordinary request below runs after it. A new session must sign in first.
-      const early = signedIn ?
-        managers.apiManager.invokeApi('help.getSupport', {}, {ignoreErrors: true}).catch((): undefined => undefined) :
-        undefined;
+      const early = !signedIn || group === null ? undefined :
+        group !== undefined ?
+          managers.apiManager.invokeApi('messages.getFullChat', {chat_id: group}, {ignoreErrors: true}).catch((): undefined => undefined) :
+          managers.apiManager.invokeApi('help.getSupport', {}, {ignoreErrors: true}).catch((): undefined => undefined);
       // Also for a restored session: a revoked or rotated token must not reopen the chat.
       await managers.appAccountManager.importManagedAccountAuthorization(token);
       attempt.signal.throwIfAborted();
-      prefetchChatConfig(managers.apiManager);
-      const result = await early ?? await managers.apiManager.invokeApi('help.getSupport', {});
-      attempt.signal.throwIfAborted();
-      const user = result.user;
-      await managers.appUsersManager.saveApiUser(user);
-      attempt.signal.throwIfAborted();
-      if(user._ !== 'user' || user.pFlags?.deleted || user.id === +token.split(':')[0]) {
+      if(group === null) {
         throw new Error('SUPPORT_UNAVAILABLE');
+      }
+      prefetchChatConfig(managers.apiManager);
+      let peerId: PeerId;
+      let usernames: string[];
+      if(group !== undefined) {
+        let result: MessagesChatFull;
+        try {
+          result = (await early as MessagesChatFull | undefined) ??
+            await managers.apiManager.invokeApi('messages.getFullChat', {chat_id: group});
+        } catch(error) {
+          if(GROUP_UNAVAILABLE_ERRORS.has((error as ApiError)?.type)) {
+            throw new Error('SUPPORT_UNAVAILABLE');
+          }
+          throw error;
+        }
+        attempt.signal.throwIfAborted();
+        const chat = result.chats?.find((item): item is Chat.channel => item._ === 'channel' && item.id === group);
+        if(!chat || !chat.pFlags?.megagroup || chat.pFlags.broadcast || chat.pFlags.left || chat.pFlags.monoforum || chat.pFlags.forum) {
+          throw new Error('SUPPORT_UNAVAILABLE');
+        }
+        await managers.appChatsManager.saveApiChats(result.chats);
+        if(result.users?.length) await managers.appUsersManager.saveApiUsers(result.users);
+        attempt.signal.throwIfAborted();
+        peerId = chat.id.toPeerId(true);
+        usernames = getPeerActiveUsernames(chat);
+      } else {
+        const result = (await early as HelpSupport | undefined) ?? await managers.apiManager.invokeApi('help.getSupport', {});
+        attempt.signal.throwIfAborted();
+        const user = result.user;
+        await managers.appUsersManager.saveApiUser(user);
+        attempt.signal.throwIfAborted();
+        if(user._ !== 'user' || user.pFlags?.deleted || user.id === +token.split(':')[0]) {
+          throw new Error('SUPPORT_UNAVAILABLE');
+        }
+        peerId = user.id.toPeerId(false);
+        usernames = getPeerActiveUsernames(user);
       }
       await language;
       attempt.signal.throwIfAborted();
-      const peerId = user.id.toPeerId(false);
-      const appImManager = restrictToSupport(peerId, getPeerActiveUsernames(user));
+      const appImManager = restrictToSupport(peerId, usernames);
       const {bootstrapIm} = await import('@/pages/bootstrapIm');
       attempt.signal.throwIfAborted();
       await bootstrapIm();

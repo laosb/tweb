@@ -24,7 +24,8 @@ export async function step(name) {
 }
 export const managers = {
   appAccountManager: {importManagedAccountAuthorization: () => step('authorize')},
-  appUsersManager: {saveApiUser: () => step('save')},
+  appUsersManager: {saveApiUser: () => step('save'), saveApiUsers: () => step('save')},
+  appChatsManager: {saveApiChats: () => step('save')},
   apiManager: {
     logOut: () => step('logout'),
     invokeApi: async() => { await step('support'); return {user: {_: 'user', id: 456}}; }

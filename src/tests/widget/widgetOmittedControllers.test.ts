@@ -136,6 +136,17 @@ it('ships no country list and leaves phone numbers as sent', () => {
   expect(formatPhoneNumber('+1 555 0100')).toEqual({formatted: '15550100', country: undefined, code: undefined, leftPattern: ''});
 });
 
+it('disables group member tags and roles', async() => {
+  const memberTag = await import('@/widget/omitted/memberTag');
+  expect(memberTag.MEMBER_TAG_MAX_LENGTH).toBe(16);
+  expect(memberTag.getMemberTagRole()).toBe('member');
+  expect(memberTag.canHaveMemberTags()).toBe(false);
+  expect(memberTag.canEditMemberTag()).toBe(false);
+  expect(memberTag.applyChatParticipantRank()).toBe('old');
+  expect(memberTag.removeMemberTagEmoji('tag')).toBe('tag');
+  expect(memberTag.cleanMemberTag(' tag ')).toBe('tag');
+});
+
 it.each([
   'src/components/chat/sendContextMenu.ts',
   'src/components/popups/scheduleSendingPopup.tsx',

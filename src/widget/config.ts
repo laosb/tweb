@@ -89,3 +89,15 @@ export function readToken(hash: string): string | undefined {
     return values[0];
   } catch{ return; }
 }
+
+/** Absent -> undefined (1-on-1 support); malformed or ambiguous -> null (fail closed). */
+export function readGroup(hash: string): ChatId | null | undefined {
+  try {
+    decodeURIComponent(hash);
+    const values = new URLSearchParams(hash.replace(/^#/, '')).getAll('group');
+    if(!values.length) return undefined;
+    if(values.length !== 1 || !/^[1-9]\d*$/.test(values[0])) return null;
+    const id = +values[0];
+    return Number.isSafeInteger(id) ? id : null;
+  } catch{ return null; }
+}
