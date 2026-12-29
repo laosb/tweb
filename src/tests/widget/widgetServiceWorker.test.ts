@@ -4,7 +4,7 @@ import {assertWidgetServiceWorkerModules} from '../../../scripts/widget-service-
 
 describe('widget service worker', () => {
   it('answers the intercepted RTMP fetch with a closed 404', async() => {
-    let response: Response;
+    let response!: Response;
     onRtmpFetch({respondWith: (value: Response) => { response = value; }} as FetchEvent, 'call', '');
     expect(response.status).toBe(404);
     expect(await response.text()).toBe('');

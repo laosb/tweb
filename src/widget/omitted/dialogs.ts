@@ -40,7 +40,7 @@ export class AppDialogsManager {
       cancelEvent(event);
       if(onFound?.(row) === false) return;
       const im = hotReloadGuard.appImManager;
-      const options = {peerId: row.dataset.peerId.toPeerId()};
+      const options = {peerId: row.dataset.peerId!.toPeerId()};
       if(openInner) void im.setInnerPeer(options);
       else void im.setPeer(options);
     });

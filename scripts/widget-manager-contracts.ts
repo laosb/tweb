@@ -42,7 +42,7 @@ export function assertWidgetManagerCalls(program: any, methods: Methods, id: str
       if(!method || parent.computed && !['Literal', 'StringLiteral'].includes(parent.property.type)) {
         fail('dynamic method on ' + manager);
       }
-      if(!methods.get(manager).has(method)) fail('missing ' + manager + '.' + method);
+      if(!methods.get(manager)!.has(method)) fail('missing ' + manager + '.' + method);
     }
     if(['Property', 'ObjectProperty'].includes(node.type) && methods.has(nameOf(node.key)) && parent?.type === 'ObjectPattern') {
       fail('destructured manager: ' + nameOf(node.key));

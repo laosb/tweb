@@ -60,7 +60,7 @@ let transport: WidgetTransport;
     if(!('chats' in created)) throw new Error('Missing external channel');
     const chat = created.chats.find(chat => chat._ === 'channel');
     if(chat?._ !== 'channel') throw new Error('Missing external channel');
-    const peer: InputPeer = {_: 'inputPeerChannel', channel_id: chat.id, access_hash: chat.access_hash};
+    const peer: InputPeer = {_: 'inputPeerChannel', channel_id: chat.id, access_hash: chat.access_hash!};
     const result = await transport.call('messages.getHistory', {peer, offset_id: 0, offset_date: 0,
       add_offset: 0, limit: 10, max_id: 0, min_id: 0, hash: '0'});
     if(result._ === 'messages.messagesNotModified') throw new Error('Missing external service history');
@@ -98,12 +98,12 @@ let transport: WidgetTransport;
     await output.start();
     const context = canvas.getContext('2d');
     for(let i = 0; i < 10; ++i) {
-      context.fillStyle = i % 2 ? '#235347' : '#347852';
-      context.fillRect(0, 0, canvas.width, canvas.height);
+      context!.fillStyle = i % 2 ? '#235347' : '#347852';
+      context!.fillRect(0, 0, canvas.width, canvas.height);
       await source.add(i / 10, 0.1);
     }
     await output.finalize();
-    return Array.from(new Uint8Array(output.target.buffer));
+    return Array.from(new Uint8Array(output.target.buffer!));
   },
   async poll(id: number, question: string, answers: string[]) {
     const text = (text: string): TextWithEntities => ({_: 'textWithEntities', text, entities: []});
@@ -122,7 +122,7 @@ async function customer(id: number): Promise<InputPeer> {
   if(dialogs._ === 'messages.dialogsNotModified') throw new Error('No customer dialog');
   const user = dialogs.users.find((user) => user._ === 'user' && user.id === id);
   if(user?._ !== 'user') throw new Error('Customer not in support dialogs');
-  return {_: 'inputPeerUser', user_id: id, access_hash: user.access_hash};
+  return {_: 'inputPeerUser', user_id: id, access_hash: user.access_hash!};
 }
 
 async function history(id: number) {

@@ -93,14 +93,14 @@ describe('media viewer facade', () => {
     expect(onMediaCaptionClick(caption, new MouseEvent('click'))).toBeUndefined();
 
     upstream.failNext = true;
-    await expect(new AppMediaViewer().openMedia({message: undefined})).rejects.toThrow();
+    await expect(new AppMediaViewer().openMedia({message: undefined!})).rejects.toThrow();
     expect(upstream.restricted).toBe(0);
 
     const target = document.createElement('img');
     await expect(new AppMediaViewer(undefined, true)
     .setSearchContext({peerId: 1, inputFilter: {_: 'inputMessagesFilterPhotoVideo'}})
-    .openMedia({message: undefined, target})).resolves.toBe('opened');
-    await new AppMediaViewer(true).openMedia({message: undefined});
+    .openMedia({message: undefined!, target})).resolves.toBe('opened');
+    await new AppMediaViewer(true).openMedia({message: undefined!});
     expect(upstream.restricted).toBe(1);
     expect(upstream.viewers.map(viewer => viewer.calls)).toEqual([[
       ['new', undefined, true],
@@ -115,7 +115,7 @@ describe('media viewer facade', () => {
 
   it('checks document compatibility synchronously, like upstream', async() => {
     const {default: AppMediaViewer} = await import('@/widget/deferred/mediaViewer');
-    const body = (path: string) => /isMediaCompatibleForDocumentViewer\([^)]*\) \{\n([\s\S]*?)\n {2}\}/.exec(readFileSync(path, 'utf8'))[1];
+    const body = (path: string) => /isMediaCompatibleForDocumentViewer\([^)]*\) \{\n([\s\S]*?)\n {2}\}/.exec(readFileSync(path, 'utf8'))![1];
     expect(body('src/widget/deferred/mediaViewer.ts')).toBe(body('src/components/mediaViewer/index.ts'));
     expect(AppMediaViewer.isMediaCompatibleForDocumentViewer({_: 'photo'} as any)).toBe(true);
     expect(AppMediaViewer.isMediaCompatibleForDocumentViewer({_: 'document', mime_type: 'video/mp4', size: 1} as any)).toBe(true);
@@ -128,10 +128,10 @@ describe('attachment preview facade', () => {
   it('hands files, Stars and closing to the popup once it loads', async() => {
     const {default: showNewMediaPopup, getCurrentNewMediaPopup, canSendNewMedia} = await import('@/widget/deferred/newMedia');
     expect(getCurrentNewMediaPopup()).toBeUndefined();
-    const handle = showNewMediaPopup(undefined, [], 'media');
+    const handle = showNewMediaPopup(undefined!, [], 'media');
     expect(getCurrentNewMediaPopup()).toBe(handle);
-    getCurrentNewMediaPopup().addFiles([]);
-    getCurrentNewMediaPopup().setStarsAmount(5);
+    getCurrentNewMediaPopup()!.addFiles([]);
+    getCurrentNewMediaPopup()!.setStarsAmount(5);
     await vi.waitFor(() => expect(upstream.popups).toHaveLength(1));
     await Promise.resolve();
     const [popup] = upstream.popups;

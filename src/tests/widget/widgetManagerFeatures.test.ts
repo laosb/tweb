@@ -84,9 +84,9 @@ it('answers state queries as having nothing: no story, stars balance, attach bot
   expect(stories.getPeerStoriesSegments(1)).toBeUndefined();
   expect(stories.getUnreadType(1, 1)).toBeUndefined();
   const item = {_: 'storyItemSkipped', id: 1} as any;
-  expect(stories.saveStoryItems([item, {_: 'storyItemDeleted', id: 2}], undefined)).toEqual([item]);
-  expect(stories.saveStoryItem(item, undefined)).toBe(item);
-  expect(stories.saveStoryItem({_: 'storyItemDeleted', id: 2}, undefined)).toBeUndefined();
+  expect(stories.saveStoryItems([item, {_: 'storyItemDeleted', id: 2}], undefined!)).toEqual([item]);
+  expect(stories.saveStoryItem(item, undefined!)).toBe(item);
+  expect(stories.saveStoryItem({_: 'storyItemDeleted', id: 2}, undefined!)).toBeUndefined();
 
   const payments = wire(AppPaymentsManager);
   expect(payments.getCachedStarsStatus()).toBeUndefined();

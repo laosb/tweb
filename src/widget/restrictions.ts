@@ -59,7 +59,7 @@ export function restrictToSupport(supportPeerId: PeerId, usernames: readonly str
 
   const canSend = Chat.prototype.canSend;
   Chat.prototype.canSend = function(this: Chat, action?: ChatRights) {
-    return DENIED_RIGHTS.has(action) ? Promise.resolve(false) : canSend.call(this, action);
+    return DENIED_RIGHTS.has(action!) ? Promise.resolve(false) : canSend.call(this, action);
   };
 
   // Photos, videos and files only, and no entry into scheduled messages.

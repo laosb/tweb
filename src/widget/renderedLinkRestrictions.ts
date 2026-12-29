@@ -12,7 +12,7 @@ export function restrictRenderedLinks(document: Document) {
     const peer = anchor.matches('.follow, .mention, [data-follow]') || /^#-?\d+$/.test(href);
     const callback = anchor.dataset.callback || anchor.getAttribute('onclick')?.split('(')[0];
     const protocol = callback?.startsWith('tg_') ? 'tg' : undefined;
-    const name = protocol ? callback.slice(3) : callback;
+    const name = protocol ? callback!.slice(3) : callback;
     const internal = href && !isWidgetExternalUrl(anchor.href) && !/^(tel:|mailto:)/i.test(href);
     const modified = event instanceof MouseEvent && (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey);
     if(peer || callback && !allowsWidgetAnchor(name, protocol, anchor.href) ||

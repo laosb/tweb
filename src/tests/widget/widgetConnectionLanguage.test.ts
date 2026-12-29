@@ -13,13 +13,13 @@ it('reports webk_bfb and the URL language even before the pack is applied', () =
   const params = (factory as any).getCommonOptions().getInitConnectionParams();
   expect(params.langPack).toBe('webk_bfb');
   expect(params.langCode).toBe('zh-hans');
-  blah.widget.lang = undefined;
+  blah!.widget!.lang = undefined;
   expect((factory as any).getCommonOptions().getInitConnectionParams().langCode).toBe('en');
 });
 
 it('keeps the ordinary client connection parameters unchanged', () => {
-  const widget = blah.widget;
-  blah.widget = undefined;
+  const widget = blah!.widget;
+  blah!.widget = undefined;
   try {
     const factory = new NetworkerFactory();
     factory.language = 'fr';
@@ -27,7 +27,7 @@ it('keeps the ordinary client connection parameters unchanged', () => {
     expect(params.langPack).toBe(App.langPack);
     expect(params.langCode).toBe('fr');
   } finally {
-    blah.widget = widget;
+    blah!.widget = widget;
   }
 });
 

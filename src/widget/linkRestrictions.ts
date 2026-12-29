@@ -31,7 +31,7 @@ export function restrictInternalLinks(supportPeerId: PeerId, usernames: readonly
   restrictRenderedLinks(document);
 
   const names = new Set(usernames.map(name => name.toLowerCase()));
-  const positiveId = (value: string | number) => /^\d+$/.test(String(value)) && Number.isSafeInteger(+value) && +value > 0;
+  const positiveId = (value: string | number | undefined) => /^\d+$/.test(String(value)) && Number.isSafeInteger(+value!) && +value! > 0;
   const jump = (link: InternalLink) => {
     if(!link || !('post' in link) || !positiveId(link.post)) return Promise.resolve();
     const keys = ['_', 'domain', 'channel', 'post', 'stack', 'single', 't', 'option'];
@@ -39,8 +39,8 @@ export function restrictInternalLinks(supportPeerId: PeerId, usernames: readonly
     const isSupport = link._ === INTERNAL_LINK_TYPE.MESSAGE ? names.has(link.domain?.toLowerCase()) :
       link._ === INTERNAL_LINK_TYPE.PRIVATE_POST && link.channel === String(supportPeerId);
     if(!isSupport) return Promise.resolve();
-    return appImManager.open({peerId: supportPeerId, lastMsgId: +link.post, stack: link.stack,
-      mediaTimestamp: link.t && +link.t, wholeAlbum: link.single === undefined, pollOption: link.option});
+    return appImManager.open({peerId: supportPeerId, lastMsgId: +link.post!, stack: link.stack,
+      mediaTimestamp: link.t ? +link.t : undefined, wholeAlbum: link.single === undefined, pollOption: link.option});
   };
   processor.processInternalLink = processor.processMessageLink = processor.processPrivatePostLink = jump;
   for(const key of denied) processor[key] = () => Promise.resolve();

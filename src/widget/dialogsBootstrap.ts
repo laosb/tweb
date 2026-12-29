@@ -28,7 +28,7 @@ export function startWidgetDialogs() {
 
   appDownloadManager.construct(managers);
   // Poll creation is omitted. Upload cancellation follows the ordinary path.
-  appDownloadManager.showPollCancelConfirmation = undefined;
+  appDownloadManager.showPollCancelConfirmation = undefined!;
   appSidebarLeft.construct(managers);
   appSidebarRight.construct(managers);
   appImManager.construct(managers);

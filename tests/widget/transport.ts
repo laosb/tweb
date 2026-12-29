@@ -67,7 +67,7 @@ export class WidgetTransport implements WidgetRPC {
       isForcedStopped: () => this.closed,
       updatesProcessor: (update) => { if(!this.closed) this.onUpdate?.(update); }
     });
-    networker.changeTransport(this.dc.chooseServer(dcId, 'client', 'websocket'));
+    networker.changeTransport(this.dc.chooseServer(dcId, 'client', 'websocket')!);
     return networker;
   }
 

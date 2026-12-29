@@ -3,7 +3,7 @@ import noop from '@helpers/noop';
 // Chat keeps one of these per peer, even though the widget has no profile column.
 export default class WidgetSharedMediaTab {
   peerId: PeerId;
-  threadId: number;
+  threadId: number | undefined;
   noProfile = true;
   isLoaded = false;
   peerChanged = false;

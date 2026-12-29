@@ -7,7 +7,7 @@ import {restrictMediaViewer} from '@/widget/mediaViewerRestrictions';
 
 type Module = typeof import('@components/mediaViewer');
 type Viewer = InstanceType<typeof Upstream>;
-let loading: Promise<Module>, loaded: Module;
+let loading: Promise<Module> | undefined, loaded: Module | undefined;
 
 /** The upstream viewer, from the deferred chunk, restricted before its first use. */
 export function loadMediaViewer() {

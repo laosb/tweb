@@ -1,3 +1,4 @@
+import type {StoryItem} from '@layer';
 import type Original from '@appManagers/appStoriesManager';
 import {AppManager} from '@appManagers/manager';
 import unavailable from '@/widget/managers/unavailable';
@@ -13,7 +14,7 @@ export default class AppStoriesManager extends AppManager implements Contract {
     return undefined;
   }
 
-  public getPeerStoriesCache(..._args: Parameters<Contract['getPeerStoriesCache']>): ReturnType<Contract['getPeerStoriesCache']> {
+  public getPeerStoriesCache(..._args: Parameters<Contract['getPeerStoriesCache']>): any {
     return undefined;
   }
 
@@ -23,7 +24,7 @@ export default class AppStoriesManager extends AppManager implements Contract {
   }
 
   public saveStoryItems(...[storyItems]: Parameters<Contract['saveStoryItems']>) {
-    return storyItems.map((storyItem) => this.saveStoryItem(storyItem, undefined)).filter(Boolean);
+    return storyItems.map((storyItem) => this.saveStoryItem(storyItem, undefined!)).filter(Boolean) as StoryItem.storyItem[];
   }
 
   // Known not to exist: an expired-story quote, never a request.

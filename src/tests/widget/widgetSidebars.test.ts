@@ -80,8 +80,8 @@ it('retains sidebar peer ownership and account-switch teardown without mounting 
   expect(right.sharedMediaTab).toBeUndefined();
   expect(right.isShownOrOpening()).toBe(false);
   expect(left.hasSomethingOpenInside()).toBe(false);
-  expect(document.querySelector('#column-left').childNodes.length).toBe(0);
-  expect(document.querySelector('#column-right').childNodes.length).toBe(0);
+  expect(document.querySelector('#column-left')!.childNodes.length).toBe(0);
+  expect(document.querySelector('#column-right')!.childNodes.length).toBe(0);
 });
 
 it('keeps reacted-list row creation and close callbacks, including cancelled navigation', () => {

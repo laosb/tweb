@@ -11,7 +11,7 @@ export class AppSelection extends EventListenerBase<{toggle: (selecting: boolean
   isSelecting = false;
   isReportSelection = false;
   isScheduled = false;
-  selectedText: string;
+  selectedText: string | undefined;
 
   attachListeners(..._args: unknown[]) {}
   toggleMid(..._args: unknown[]) { return false; }

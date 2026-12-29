@@ -30,7 +30,7 @@ it.each(['Game', 'Giveaway', 'GiveawayResults', 'Contact', 'Geo', 'GeoLive', 'Ve
   const message = {_: 'message', media: {_: 'messageMedia' + type}, message: 'caption', grouped_id: '1',
     rich_message: {}, reply_markup: {}, totalEntities: []} as unknown as Message;
   const result = widgetReceivedMessage(message) as Message.message;
-  expect(result.media._).toBe('messageMediaUnsupported');
+  expect(result.media!._).toBe('messageMediaUnsupported');
   expect(result.rich_message).toBeUndefined();
   expect(result.grouped_id).toBeUndefined();
   expect(result.reply_markup).toBeUndefined();
@@ -49,7 +49,7 @@ it('preserves channel service reply targets but falls back for the same event in
   const target = {_: 'messageService', peerId: -123, action} as Message;
   expect(widgetReceivedMessage(target)).toBe(target);
   const privateMessage = {...target, peerId: 123} as Message;
-  expect((widgetReceivedMessage(privateMessage) as Message.message).media._).toBe('messageMediaUnsupported');
+  expect((widgetReceivedMessage(privateMessage) as Message.message).media!._).toBe('messageMediaUnsupported');
 });
 
 it('drops an unexpected fact-check renderer and preserves supported rich content', () => {
@@ -57,7 +57,7 @@ it('drops an unexpected fact-check renderer and preserves supported rich content
   expect(widgetReceivedMessage(base)).toBe(base);
   const result = widgetReceivedMessage({...base, factcheck: {}} as Message) as Message.message;
   expect(result.factcheck).toBeUndefined();
-  expect(result.media._).toBe('messageMediaUnsupported');
+  expect(result.media!._).toBe('messageMediaUnsupported');
 });
 
 it.each(['ChatJoinedYou', 'ChatLeaveYou', 'ChannelEditPhoto'])('keeps manager-normalized reply action %s', type => {
@@ -68,7 +68,7 @@ it.each(['ChatJoinedYou', 'ChatLeaveYou', 'ChannelEditPhoto'])('keeps manager-no
 it('falls back for a story reply header before following its reference', () => {
   const message = {_: 'message', message: 'text', reply_to: {_: 'messageReplyStoryHeader'}} as unknown as Message;
   const result = widgetReceivedMessage(message) as Message.message;
-  expect(result.media._).toBe('messageMediaUnsupported');
+  expect(result.media!._).toBe('messageMediaUnsupported');
   expect(result.reply_to).toBeUndefined();
   expect(result.fwd_from).toBeUndefined();
 });
