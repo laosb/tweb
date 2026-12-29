@@ -33,7 +33,7 @@ const mediaDc = (dcId: number, slot: number) => getBlahConfig(slot)?.dcs.find((d
 /** The DC to dial, `url` being the address for this type of connection. The media address takes temporary keys only. */
 export function getBlahDcFor(connectionType: ConnectionType, dcId: number, slot = 1) {
   const dc = getBlahDc(dcId, slot);
-  const media = connectionType !== 'client' && dc?.mediaUrl && Modes.pfs && !(Date.now() < awayUntil.get(slot));
+  const media = connectionType !== 'client' && dc?.mediaUrl && Modes.pfs && Date.now() >= (awayUntil.get(slot) ?? 0);
   return media ? {...dc, url: dc.mediaUrl} : dc;
 }
 
@@ -45,7 +45,7 @@ export function isAtMedia(networker: MTPNetworker, slot: number) {
   if(address.startsWith('ws')) return address === dc.mediaUrl;
   // Over HTTP only the origin is the endpoint's.
   const {host} = new URL(address);
-  return host === new URL(dc.mediaUrl).host && host !== new URL(dc.url).host;
+  return host === new URL(dc.mediaUrl!).host && host !== new URL(dc.url).host;
 }
 
 function leaveMedia(slot: number, host: MediaHost) {
@@ -93,7 +93,7 @@ function sendMindingUploads<T>(params: unknown, send: () => Promise<T>): Promise
     const lost = /^FILE_(ID_INVALID|PARTS_INVALID|PART_\d+_MISSING)$/.test(error?.type) ? uploadsIn(params) : [];
     if(!lost.length) throw error;
     await Promise.all(lost.map(async(input) => {
-      const {id, parts} = await uploads.get(input)() as InputFile.inputFile;
+      const {id, parts} = await uploads.get(input)!() as InputFile.inputFile;
       Object.assign(input, {id, parts});
     }));
     return send();

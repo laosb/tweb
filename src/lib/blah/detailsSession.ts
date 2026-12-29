@@ -1,7 +1,7 @@
 import type {IdentityActions} from '@lib/blah/identity';
 
 /** Closing waits for settings saves already in flight. */
-export function detailsSession(action: IdentityActions, id: string, onClose: () => void) {
+export function detailsSession(action: IdentityActions, id: string | undefined, onClose: () => void) {
   let closed = false;
   let closing: Promise<unknown>;
   const pending = new Set<Promise<unknown>>();

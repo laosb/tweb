@@ -118,11 +118,11 @@ describe('following a re-keyed DC', () => {
     const {identity} = await identityAction(1, {action: 'inspect'});
     expect(operations()).toContain('repoint');
     expect(custody().home).toEqual({dc: NEW, epoch: '1', account: '42'});
-    expect(identity.namespace).toBe(`alice@${NEW}`);
-    expect(identity.hosting).toMatchObject({dc: NEW, current: true, repointPending: false});
-    expect(identity.publicationPending).toBe(false);
+    expect(identity!.namespace).toBe(`alice@${NEW}`);
+    expect(identity!.hosting).toMatchObject({dc: NEW, current: true, repointPending: false});
+    expect(identity!.publicationPending).toBe(false);
     const write = state.entries.find((entries) => entries.some(([key]) => key === 'custody:slot:1'));
-    expect(Object.fromEntries(write)).toMatchObject({'slot:1': `alice@${NEW}`, 'metadata:alice': {namespace: `alice@${NEW}`, home: `${OLD}:1`}});
+    expect(Object.fromEntries(write!)).toMatchObject({'slot:1': `alice@${NEW}`, 'metadata:alice': {namespace: `alice@${NEW}`, home: `${OLD}:1`}});
     expect(state.publish).toHaveBeenCalledWith('alice', expect.any(Array), ['alice.example.org']);
   });
 
@@ -134,13 +134,13 @@ describe('following a re-keyed DC', () => {
       return {domain, names: true, apex: false};
     });
     const {identity} = await identityAction(1, {action: 'inspect'});
-    expect(identity.holder).toBe(false);
+    expect(identity!.holder).toBe(false);
     expect(custody().home.dc).toBe(NEW);
     expect(state.store.get('slot:1')).toBe(`alice@${NEW}`);
     expect(state.store.get('hosting:alice')).toEqual({domain: 'example.org', held: ['alice'], proofs: {}});
     expect(state.plan).toHaveBeenCalledWith('example.org', ['alice'], 'alice');
     expect(state.publish).toHaveBeenCalledWith('alice', Array.from(Buffer.from(state.store.get('custody:slot:1').profile, 'base64')), ['alice.example.org']);
-    expect(identity.publicationPending).toBe(false);
+    expect(identity!.publicationPending).toBe(false);
   });
 
   it('retries a seedless device\'s unpublished re-point at its next use, finding the host it could not reach', async() => {
@@ -149,7 +149,7 @@ describe('following a re-keyed DC', () => {
     state.policy.mockRejectedValue(new TypeError('Failed to fetch'));
     // As publishHosted does: nothing to publish at without a hosting record.
     state.publish.mockImplementation(async(id: string) => state.store.has('hosting:' + id));
-    expect((await identityAction(1, {action: 'inspect'})).identity.publicationPending).toBe(true);
+    expect((await identityAction(1, {action: 'inspect'})).identity!.publicationPending).toBe(true);
     expect(state.store.has('hosting:alice')).toBe(false);
     state.policy.mockImplementation(async(domain: string) => {
       if(domain !== 'example.org') throw {type: 'unexpectedStatus', status: 404};
@@ -159,14 +159,14 @@ describe('following a re-keyed DC', () => {
     await withIdentity(1, async() => {});
     expect(state.store.get('hosting:alice')).toEqual({domain: 'example.org', held: ['alice'], proofs: {}});
     expect(state.publish).toHaveBeenCalledOnce();
-    expect((await identityAction(1, {action: 'inspect'})).identity.publicationPending).toBe(false);
+    expect((await identityAction(1, {action: 'inspect'})).identity!.publicationPending).toBe(false);
   });
 
   it('adopts the revision another device published when a seedless retry is refused as stale', async() => {
     hold('alice', {seed: false});
     state.store.set('hosting:alice', {domain: 'example.org', held: ['alice'], proofs: {}});
     state.publish.mockRejectedValueOnce({type: 'BlahHostingUnreachable'});
-    expect((await identityAction(1, {action: 'inspect'})).identity.publicationPending).toBe(true);
+    expect((await identityAction(1, {action: 'inspect'})).identity!.publicationPending).toBe(true);
     const theirs = new Uint8Array(json(profile('alice', NEW, [other, device], 2)));
     state.publish.mockImplementationOnce(async() => {
       state.published.set('alice.example.org', theirs);
@@ -174,8 +174,8 @@ describe('following a re-keyed DC', () => {
     });
     await withIdentity(1, async() => {});
     const {identity} = await identityAction(1, {action: 'inspect'});
-    expect(new Uint8Array(identity.profile)).toEqual(theirs);
-    expect(identity.publicationPending).toBe(false);
+    expect(new Uint8Array(identity!.profile)).toEqual(theirs);
+    expect(identity!.publicationPending).toBe(false);
   });
 
   it('adopts a re-pointed revision another device published, without signing its own', async() => {
@@ -184,8 +184,8 @@ describe('following a re-keyed DC', () => {
     state.published.set('alice.example.org', published);
     const {identity} = await identityAction(1, {action: 'inspect'});
     expect(operations()).not.toContain('repoint');
-    expect(new Uint8Array(identity.profile)).toEqual(published);
-    expect(identity.publicationPending).toBe(false);
+    expect(new Uint8Array(identity!.profile)).toEqual(published);
+    expect(identity!.publicationPending).toBe(false);
     expect(state.publish).not.toHaveBeenCalled();
     expect(state.store.get('slot:1')).toBe(`alice@${NEW}`);
   });
@@ -211,15 +211,15 @@ describe('following a re-keyed DC', () => {
       throw {type: 'BlahHostingStale'};
     });
     const {identity} = await identityAction(1, {action: 'inspect'});
-    expect(new Uint8Array(identity.profile)).toEqual(theirs);
-    expect(identity.publicationPending).toBe(false);
+    expect(new Uint8Array(identity!.profile)).toEqual(theirs);
+    expect(identity!.publicationPending).toBe(false);
   });
 
   it('keeps it pending when publication fails, as any signed revision', async() => {
     hold('alice');
     state.publish.mockRejectedValue({type: 'BlahHostingUnreachable'});
     const {identity} = await identityAction(1, {action: 'inspect'});
-    expect(identity.publicationPending).toBe(true);
+    expect(identity!.publicationPending).toBe(true);
     expect(custody().home.dc).toBe(NEW);
   });
 
@@ -228,7 +228,7 @@ describe('following a re-keyed DC', () => {
     state.store.set('slot:1', `alice@${NEW}`);
     hold('news', {chat: true});
     const {identity} = await identityAction(1, {action: 'inspect', id: 'news'});
-    expect(identity.namespace).toBe(`news@${NEW}`);
+    expect(identity!.namespace).toBe(`news@${NEW}`);
     expect(custody('custody:chat:news').home.dc).toBe(NEW);
     expect(state.store.get('metadata:news')).toMatchObject({kind: 'channel', namespace: `news@${NEW}`, home: `${OLD}:1`, chatId: 7});
     expect(state.store.get('slot:1')).toBe(`alice@${NEW}`);
@@ -239,14 +239,14 @@ describe('following a re-keyed DC', () => {
     state.store.set('slot:1', 'someone-else');
     const {identity} = await identityAction(1, {action: 'inspect'});
     expect(operations()).not.toContain('repoint');
-    expect(identity.hosting).toMatchObject({current: true, repointPending: true});
+    expect(identity!.hosting).toMatchObject({current: true, repointPending: true});
   });
 
   it('proves from the old home with the saved DC profile while re-pointing is refused', async() => {
     hold('alice');
     state.refuseRepoint = true;
     const {identity} = await identityAction(1, {action: 'inspect'});
-    expect(identity.hosting.repointPending).toBe(true);
+    expect(identity!.hosting!.repointPending).toBe(true);
     expect(custody().home.dc).toBe(OLD);
     const proof = await withIdentity(1, (secret) => diem('prove', secret, {}, 1), false);
     expect(proof.proof).toEqual([1]);

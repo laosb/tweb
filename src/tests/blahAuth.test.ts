@@ -128,7 +128,7 @@ describe('shared login-code navigation', () => {
   it('waits for account persistence before allowing navigation to IM', async() => {
     const user = {_: 'user', id: 42};
     const {flow, toIm} = makeFlow({_: 'auth.sentCodeSuccess', authorization: {_: 'auth.authorization', user}});
-    let finishPersistence: () => void;
+    let finishPersistence!: () => void;
     vi.mocked(flow.managers.apiManager.setUser).mockReturnValue(new Promise<void>((resolve) => {
       finishPersistence = resolve;
     }));

@@ -44,7 +44,7 @@ export default function BlahSignInCard() {
   let hosted: IdentityRequest['hosted'];
   const action = (request: IdentityRequest) => flow.managers.appAccountManager.blahIdentity(request);
   onMount(() => { void action({action: 'inspect'}).then((result) => {
-    if(!cancelled && result.identity) { setIdentity(result.identity); setUnfinished(result.unfinished); setStep('publication'); }
+    if(!cancelled && result.identity) { setIdentity(result.identity); setUnfinished(!!result.unfinished); setStep('publication'); }
   }).catch(() => {}); });
   // Why this slot was signed out: a legacy identity past the cutoff (identity succession).
   onMount(() => { void flow.managers.appAccountManager.blahSuccession({action: 'notice'}).then(({notice, cutoff}) => { if(!cancelled && notice) setError(identityErrorText({type: notice}, cutoff) || ''); }).catch(() => {}); });
@@ -70,7 +70,7 @@ export default function BlahSignInCard() {
       // A failed publisher may already have committed the device and encrypted seed.
       try {
         const saved = await action({action: 'inspect'});
-        if(!cancelled && saved.identity) batch(() => { setIdentity(saved.identity); setUnfinished(saved.unfinished); setStep('publication'); setWords(undefined); });
+        if(!cancelled && saved.identity) batch(() => { setIdentity(saved.identity); setUnfinished(!!saved.unfinished); setStep('publication'); setWords(undefined); });
       } catch{}
       if(!cancelled) setError(identityErrorText(error) || (error as Error).message);
     } finally { setBusy(false); }
@@ -83,14 +83,14 @@ export default function BlahSignInCard() {
     if(cancelled || busy()) return;
     setBusy(true);
     try {
-      await action({action: 'discardEnrollment', id: identity().id});
+      await action({action: 'discardEnrollment', id: identity()!.id});
       if(!cancelled) batch(() => { setIdentity(undefined); setWords(undefined); setUnfinished(false); setError(''); setStep('entry'); });
     } catch(error) { if(!cancelled) setError((error as Error).message); }
     finally { setBusy(false); }
   }
   let email: HTMLInputElement;
   let token: HTMLInputElement;
-  let form: HTMLFormElement;
+  let form!: HTMLFormElement;
   let cancelled = false;
   onCleanup(() => { cancelled = true; });
 
@@ -103,7 +103,7 @@ export default function BlahSignInCard() {
       const error = cause as {type?: string, message?: string};
       if(error.type === 'SIGNUP_EMAIL_REQUIRED') setNeedsEmail(true);
       else if(error.type === 'SESSION_PASSWORD_NEEDED') flow.navigate({name: 'password'});
-      else if(applicationErrorKey(error)) setError(I18n.format(applicationErrorKey(error), true));
+      else if(applicationErrorKey(error)) setError(I18n.format(applicationErrorKey(error)!, true));
       else setError(identityErrorText(error, identity.cutoff) || error.type || error.message || 'Sign-in failed.');
     }
   }
@@ -137,7 +137,7 @@ export default function BlahSignInCard() {
     setUseToken((value) => !value);
   }
 
-  let entry: HTMLDivElement;
+  let entry!: HTMLDivElement;
   createEffect(() => {
     if(step() !== 'entry') return;
     const tokenMode = useToken();
@@ -173,12 +173,12 @@ export default function BlahSignInCard() {
       </AuthCard></div>
     </Show>
     <Show when={step() === 'address'}><BlahAddressCard action={action} creating={creating()} onAddress={address} /><p role="alert">{error()}</p></Show>
-    <Show when={step() === 'display'}><BlahWordsDisplayCard words={words()} onDone={() => setStep('verify')} /></Show>
-    <Show when={step() === 'verify'}><BlahWordsVerifyCard words={words()} busy={busy()} onVerified={() => enroll(words().join(' '))} />
+    <Show when={step() === 'display'}><BlahWordsDisplayCard words={words()!} onDone={() => setStep('verify')} /></Show>
+    <Show when={step() === 'verify'}><BlahWordsVerifyCard words={words()!} busy={busy()} onVerified={() => enroll(words()!.join(' '))} />
       <p role="alert">{error()}</p>
     </Show>
     <Show when={step() === 'words'}><BlahWordsEntryCard busy={busy()} error={error()} onPhrase={enroll} /></Show>
-    <Show when={step() === 'publication'}><BlahPublicationCard identity={identity()} action={action} onReady={() => login(identity())}>
+    <Show when={step() === 'publication'}><BlahPublicationCard identity={identity()!} action={action} onReady={() => login(identity()!)}>
       <Show when={needsEmail()}><IdentityInput label="BlahAdmissionEmail" type="email" autocomplete="email" ref={(value) => email = value} /></Show>
       <div class={styles.errorLabel} role="alert">{error()}</div>
       <Show when={unfinished()}><Button primaryTransparent text="BlahDiscardSignIn" disabled={busy()} onClick={discard} /></Show>

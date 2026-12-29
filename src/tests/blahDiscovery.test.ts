@@ -62,7 +62,7 @@ it('bounds streamed bodies as well as content-length at Diem\'s CBOR limit and r
 });
 
 it('imports PKCS#1 and SPKI RSA keys through WebCrypto and rejects unsupported keys', async() => {
-  const expected = {modulus: Buffer.from(publicKey.export({format: 'jwk'}).n, 'base64url').toString('hex'), exponent: '010001'};
+  const expected = {modulus: Buffer.from(publicKey.export({format: 'jwk'}).n!, 'base64url').toString('hex'), exponent: '010001'};
   for(const type of ['spki', 'pkcs1'] as const) {
     expect(await transportKey(publicKey.export({format: 'pem', type}).toString())).toEqual(expected);
   }
@@ -94,7 +94,7 @@ it('takes the media address from a TLS WebSocket media endpoint, and none from o
   // A runtime or saved profile from before media endpoints lists none.
   for(const none of [undefined, [], [{...media, tls: false}], [{...media, transport: 'tcp'}], [{...media, path: '/a/../b'}],
     [{...media, host: 'bad host'}], [{...media, path: '/x#y'}], version.endpoints]) {
-    expect(await mediaUrl(none)).toBeUndefined();
+    expect(await mediaUrl(none!)).toBeUndefined();
   }
 });
 
@@ -104,7 +104,7 @@ it('restores a profile saved before media endpoints, and takes up one listed sin
   state.verify.mockResolvedValueOnce(before);
   expect((await restoreDC()).dcs[0]).not.toHaveProperty('mediaUrl');
   state.verify.mockResolvedValueOnce({...version, revision: '9007199254740995', mediaEndpoints: [{...version.endpoints[0], host: 'media.example.org'}]});
-  expect((await refreshDC()).dcs[0].mediaUrl).toBe('wss://media.example.org:8443/mtproto/ws?route=one%2Ftwo');
+  expect((await refreshDC())!.dcs![0]!.mediaUrl).toBe('wss://media.example.org:8443/mtproto/ws?route=one%2Ftwo');
 });
 
 it('pins identities and database generations while allowing forward profile and endpoint rotation', () => {
@@ -172,7 +172,7 @@ it('keeps independent home pins and version floors for accounts sharing an origi
     endpoints: [{...version.endpoints[0], host: 'other.example.org'}]};
   state.verify.mockResolvedValueOnce(other);
   const second = await connectDC('other.example.org', 2);
-  expect(second.home.identity).not.toBe(first.home.identity);
+  expect(second.home!.identity).not.toBe(first.home!.identity);
   expect(state.storage.get('dc-profile:1')).toEqual(saved);
   expect(state.storage.get('dc-profile:2').domain).toBe('other.example.org');
   expect(state.bind).toHaveBeenLastCalledWith(second.home, 2);
@@ -199,12 +199,12 @@ describe('a DC that re-keys (its succession, key 6)', () => {
     state.storage.set('dc-profile:1', saved);
     state.verify.mockResolvedValueOnce(successor);
     const config = await refreshDC();
-    expect(config.home).toEqual({domain: saved.domain, identity: next, generation: version.namespaceGeneration, authority: old, predecessor: old});
-    expect(state.bind).toHaveBeenCalledWith(config.home, 1);
+    expect(config!.home).toEqual({domain: saved.domain, identity: next, generation: version.namespaceGeneration, authority: old, predecessor: old});
+    expect(state.bind).toHaveBeenCalledWith(config!.home, 1);
     expect(state.storage.get('dc-profile:1')).toMatchObject({version: successor, authority: old});
     // The successor's own floor applies from now on, and its profile restores with the new pin.
     state.verify.mockResolvedValueOnce(successor);
-    expect((await restoreDC()).home).toEqual(config.home);
+    expect((await restoreDC()).home).toEqual(config!.home);
     expect(state.verify).toHaveBeenLastCalledWith(saved.domain, expect.any(Uint8Array), expect.any(Number), expect.anything(), next);
     expect(() => checkDCUpdate(state.storage.get('dc-profile:1'), saved.domain, {...successor, revision: '0'})).toThrow('older');
   });
@@ -249,7 +249,7 @@ describe('a DC that re-keys (its succession, key 6)', () => {
     state.storage.set('dc-profile:1', saved);
     expect(await followDC(1, old)).toBeUndefined();
     state.verify.mockResolvedValueOnce(successor);
-    expect((await followDC(1, old)).home.identity).toBe(next);
+    expect((await followDC(1, old))!.home!.identity).toBe(next);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
@@ -257,7 +257,7 @@ describe('a DC that re-keys (its succession, key 6)', () => {
     state.storage.set('dc-profile:1', {...saved, version: successor, authority: old});
     state.verify.mockResolvedValueOnce(successor);
     const config = await followDC(1, old);
-    expect(config.home).toMatchObject({identity: next, authority: old});
+    expect(config!.home).toMatchObject({identity: next, authority: old});
     expect(state.storage.get('dc-profile:1').version).toEqual(successor);
     // A context already on the new pin has nothing to follow.
     state.verify.mockResolvedValueOnce(successor);

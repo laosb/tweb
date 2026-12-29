@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 
-const runtime = vi.hoisted(() => ({cutoff: undefined as number}));
+const runtime = vi.hoisted(() => ({cutoff: undefined as number | undefined}));
 vi.mock('@lib/blah/runtime', () => ({loadedLegacyCutoff: () => runtime.cutoff}));
 vi.mock('@lib/langPack', () => ({default: {
   format: (key: string, _plain: boolean, args?: string[]) => args ? `${key}(${args.join(',')})` : key,

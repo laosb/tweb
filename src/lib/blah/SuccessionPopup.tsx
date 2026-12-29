@@ -46,7 +46,10 @@ export function SuccessionFlow(props: SuccessionPopupProps & {onClose?: () => vo
   let closed = false, finished = false, passwordChecked = false;
   // Closed after the DC accepted, by OK or by the close button: custody was swapped, so the account reloads.
   onCleanup(() => { closed = true; if(status()?.done) finish(); });
-  const step = (): SuccessionStep | undefined => status() ? successionStep(status()) : undefined;
+  const step = (): SuccessionStep | undefined => {
+    const current = status();
+    return current && successionStep(current);
+  };
 
   async function call(request: Omit<SuccessionRequest, 'id'>) {
     const result = await managers.appAccountManager.blahSuccession({...request, id: props.id});
@@ -85,7 +88,7 @@ export function SuccessionFlow(props: SuccessionPopupProps & {onClose?: () => vo
     setBusy(true); setMessage('');
     try {
       if(first !== 'commit') await checkPassword();
-      let current = first === 'commit' ? status() : await call({action: first});
+      let current = first === 'commit' ? status()! : await call({action: first});
       if(first === 'start') current = await call({action: 'transfer'});
       if(current.phase === 'transferred' && !current.done) await commit();
     } catch(error) {
@@ -114,7 +117,7 @@ export function SuccessionFlow(props: SuccessionPopupProps & {onClose?: () => vo
     else apiManagerProxy.reloadEveryTab();
   }
 
-  const index = () => ({explain: 1, publish: 2, confirm: 3, done: 3} as Record<SuccessionStep, number>)[step()];
+  const index = () => ({explain: 1, publish: 2, confirm: 3, done: 3} as Record<SuccessionStep, number>)[step()!];
   return <div class={styles.panel}>
     <Show when={step()}>
       <p class={styles.sectionNote}>{index()} / 3</p>
@@ -123,15 +126,15 @@ export function SuccessionFlow(props: SuccessionPopupProps & {onClose?: () => vo
         <Button primaryTransparent class="danger" text="BlahSuccessionStart" disabled={busy()} onClick={() => advance('start')} />
       </Show>
       <Show when={step() === 'publish'}>
-        <Show when={status().publish?.length} fallback={<>
+        <Show when={status()!.publish?.length} fallback={<>
           <p>{i18n('BlahSuccessionMovingNames')}</p>
           <Button primaryFilled text="BlahSuccessionStart" disabled={busy()} onClick={() => advance('transfer')} />
-          <Show when={!status().transferring && !status().moved}>
+          <Show when={!status()!.transferring && !status()!.moved}>
             <Button primaryTransparent text="Cancel" disabled={busy()} onClick={cancel} />
           </Show>
         </>}>
-          <p>{i18n('BlahSuccessionPublishOwn', [status().publish.join(', ')])}</p>
-          <Row clickable={() => exportProfile('profile.cbor', new Uint8Array(status().profile), 'application/cbor')} disabled={busy()}>
+          <p>{i18n('BlahSuccessionPublishOwn', [status()!.publish!.join(', ')])}</p>
+          <Row clickable={() => exportProfile('profile.cbor', new Uint8Array(status()!.profile!), 'application/cbor')} disabled={busy()}>
             <Row.Icon icon="document" /><Row.Title>{i18n('BlahExportProfile')}</Row.Title>
           </Row>
           <Button primaryFilled text="BlahCheckPublication" disabled={busy()} onClick={() => advance('transfer')} />

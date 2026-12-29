@@ -8,7 +8,7 @@ describe('per-slot seed custody', () => {
   it('stores a non-extractable device and wrapping key, with no plaintext seed or identity signer', async() => {
     const {identity} = await create();
     const record = state.store.get('custody:slot:1');
-    expect(identity.holder).toBe(true);
+    expect(identity!.holder).toBe(true);
     expect(record).not.toHaveProperty('seed');
     expect(record).not.toHaveProperty('identity');
     expect(record.device.privateKey.extractable).toBe(false);
@@ -19,7 +19,7 @@ describe('per-slot seed custody', () => {
     await expect(crypto.subtle.exportKey('raw', record.wrappingKey)).rejects.toThrow();
     const secret = await openCustody(1);
     expect(secret.seed).toEqual(new Uint8Array(32).fill(1));
-    secret.seed.fill(0);
+    secret.seed!.fill(0);
   });
 
   it('names the key algorithms and the runtime\'s cutoff in the identity view', async() => {
@@ -31,8 +31,8 @@ describe('per-slot seed custody', () => {
 
   it('keeps a different device for each slot, even when recovery words are the same', async() => {
     const a = await create(); const b = await create(2);
-    expect(a.identity.id).toBe(b.identity.id);
-    expect(a.identity.devices[0].id).not.toBe(b.identity.devices[0].id);
+    expect(a.identity!.id).toBe(b.identity!.id);
+    expect(a.identity!.devices[0].id).not.toBe(b.identity!.devices[0].id);
     await expect(create()).rejects.toThrow('already has an identity');
     await bindIdentity(1);
     expect(state.store.get('slot:1')).toBe('alice-at-home');
@@ -41,26 +41,26 @@ describe('per-slot seed custody', () => {
   it('removes only the seed when downgraded and upgrades the same device with matching words', async() => {
     const {identity} = await create();
     const before = state.store.get('custody:slot:1').device.publicKey;
-    expect((await identityAction(1, {action: 'removeWords'})).identity.holder).toBe(false);
+    expect((await identityAction(1, {action: 'removeWords'})).identity!.holder).toBe(false);
     expect(state.store.get('custody:slot:1')).not.toHaveProperty('encryptedSeed');
     await expect(identityAction(1, {action: 'renew'})).rejects.toThrow('recovery words');
     await expect(identityAction(1, {action: 'words'})).rejects.toThrow('recovery words');
     await expect(identityAction(1, {action: 'enterWords', phrase: otherPhrase})).rejects.toThrow('do not match');
     const restored = await identityAction(1, {action: 'enterWords', phrase});
-    expect(restored.identity.holder).toBe(true);
-    expect(restored.identity.id).toBe(identity.id);
+    expect(restored.identity!.holder).toBe(true);
+    expect(restored.identity!.id).toBe(identity!.id);
     expect(state.store.get('custody:slot:1').device.publicKey).toEqual(before);
     expect((await identityAction(1, {action: 'words'})).words).toHaveLength(24);
   });
 
   it('enrolls a fresh device from recovery words and refuses a different identity', async() => {
     const {identity} = await create();
-    state.published = new Uint8Array(identity.profile);
-    await expect(identityAction(2, {action: 'restore', domain: identity.domain, phrase: otherPhrase})).rejects.toThrow('do not match');
+    state.published = new Uint8Array(identity!.profile);
+    await expect(identityAction(2, {action: 'restore', domain: identity!.domain, phrase: otherPhrase})).rejects.toThrow('do not match');
     expect(state.store.has('custody:slot:2')).toBe(false);
-    const restored = await identityAction(2, {action: 'restore', domain: identity.domain, phrase});
-    expect(restored.identity.id).toBe(identity.id);
-    expect(restored.identity.devices).toHaveLength(2);
+    const restored = await identityAction(2, {action: 'restore', domain: identity!.domain, phrase});
+    expect(restored.identity!.id).toBe(identity!.id);
+    expect(restored.identity!.devices).toHaveLength(2);
     expect(state.operation.mock.calls.some(([operation]) => operation === 'enroll')).toBe(true);
   });
 
@@ -72,7 +72,7 @@ describe('per-slot seed custody', () => {
   it('isolates chat custody from the account signer and allows showing its words again', async() => {
     await create();
     const chat = await create(1, 'channel');
-    const id = chat.identity.id;
+    const id = chat.identity!.id;
     expect(state.store.has('custody:chat:' + id)).toBe(true);
     expect((await identityAction(1, {action: 'list'})).ids).toEqual([]);
     expect((await identityAction(1, {action: 'list', kind: 'channel'})).ids).toEqual([id]);
@@ -82,21 +82,21 @@ describe('per-slot seed custody', () => {
   });
 
   it('requires the requested profile kind when restoring a chat', async() => {
-    const {identity} = await create(); state.published = new Uint8Array(identity.profile);
-    await expect(identityAction(2, {action: 'restore', kind: 'channel', domain: identity.domain, phrase})).rejects.toThrow('different identity kind');
+    const {identity} = await create(); state.published = new Uint8Array(identity!.profile);
+    await expect(identityAction(2, {action: 'restore', kind: 'channel', domain: identity!.domain, phrase})).rejects.toThrow('different identity kind');
   });
 
   it('publishes device removal after saving the signed revision', async() => {
     const {identity} = await create();
-    state.published = new Uint8Array(identity.profile);
-    state.store.set('hosting:' + identity.id, {domain: 'example.org', held: ['alice'], proofs: {}});
-    const restored = await identityAction(2, {action: 'restore', domain: identity.domain, phrase});
-    state.published = new Uint8Array(restored.identity.profile);
+    state.published = new Uint8Array(identity!.profile);
+    state.store.set('hosting:' + identity!.id, {domain: 'example.org', held: ['alice'], proofs: {}});
+    const restored = await identityAction(2, {action: 'restore', domain: identity!.domain, phrase});
+    state.published = new Uint8Array(restored.identity!.profile);
     state.transaction.mockClear(); state.publish.mockClear();
-    const device = restored.identity.devices[1].id;
-    await removeSessionDevices(1, [Uint8Array.from(device.match(/../g), (byte) => parseInt(byte, 16))]);
+    const device = restored.identity!.devices[1].id;
+    await removeSessionDevices(1, [Uint8Array.from(device.match(/../g)!, (byte) => parseInt(byte, 16))]);
     expect(state.publish).toHaveBeenCalledOnce();
-    expect((await identityAction(1, {action: 'inspect'})).identity.devices).toHaveLength(1);
+    expect((await identityAction(1, {action: 'inspect'})).identity!.devices).toHaveLength(1);
     expect(state.transaction.mock.invocationCallOrder[0]).toBeLessThan(state.publish.mock.invocationCallOrder[0]);
   });
   it('logout deletes only the slot custody without signing or publishing a self-removal', async() => {
@@ -108,19 +108,19 @@ describe('per-slot seed custody', () => {
     await logoutIdentity(1);
     expect(state.store.has('custody:slot:1')).toBe(false);
     expect(state.store.has('custody:slot:2')).toBe(true);
-    expect(state.store.has('custody:chat:' + chat.identity.id)).toBe(true);
+    expect(state.store.has('custody:chat:' + chat.identity!.id)).toBe(true);
     expect(state.store.get('slot:1')).toBe('alice-at-home');
     expect(state.operation).not.toHaveBeenCalled();
     expect(state.publish).not.toHaveBeenCalled();
   });
   it('prunes only retired devices and rechecks that list before publication', async() => {
-    const {identity} = await create(); state.published = new Uint8Array(identity.profile);
-    const joining = await identityAction(2, {action: 'restore', domain: identity.domain, phrase});
-    state.published = new Uint8Array(joining.identity.profile);
-    const retired = await identityAction(3, {action: 'restore', domain: identity.domain, phrase});
-    state.published = new Uint8Array(retired.identity.profile);
-    const device = Uint8Array.from(retired.identity.devices[2].id.match(/../g), (byte) => parseInt(byte, 16));
-    state.store.set('hosting:' + identity.id, {domain: 'example.org', held: ['alice'], proofs: {}});
+    const {identity} = await create(); state.published = new Uint8Array(identity!.profile);
+    const joining = await identityAction(2, {action: 'restore', domain: identity!.domain, phrase});
+    state.published = new Uint8Array(joining.identity!.profile);
+    const retired = await identityAction(3, {action: 'restore', domain: identity!.domain, phrase});
+    state.published = new Uint8Array(retired.identity!.profile);
+    const device = Uint8Array.from(retired.identity!.devices[2].id.match(/../g)!, (byte) => parseInt(byte, 16));
+    state.store.set('hosting:' + identity!.id, {domain: 'example.org', held: ['alice'], proofs: {}});
     state.publish.mockClear();
     const snapshot = vi.fn().mockResolvedValueOnce({sessions: [], retired: [device]}).mockResolvedValueOnce({sessions: [], retired: []});
     await pruneSessionDevices(1, snapshot);
@@ -129,31 +129,31 @@ describe('per-slot seed custody', () => {
     expect(JSON.parse(new TextDecoder().decode(state.published)).devices).toHaveLength(3);
     snapshot.mockResolvedValue({sessions: [], retired: [device]});
     await pruneSessionDevices(1, snapshot);
-    const remaining = (await identityAction(1, {action: 'inspect'})).identity.devices.map((entry) => entry.id);
-    expect(remaining).toEqual(joining.identity.devices.map((entry) => entry.id));
+    const remaining = (await identityAction(1, {action: 'inspect'})).identity!.devices.map((entry) => entry.id);
+    expect(remaining).toEqual(joining.identity!.devices.map((entry) => entry.id));
   });
   it('discards only a pending slot and protects completed sign-ins', async() => {
     const first = await create(); await create(2); const chat = await create(1, 'channel');
-    await identityAction(1, {action: 'discardEnrollment', id: first.identity.id});
+    await identityAction(1, {action: 'discardEnrollment', id: first.identity!.id});
     expect(state.store.has('custody:slot:1')).toBe(false);
     expect(state.store.has('enrollment:1')).toBe(false);
     expect(state.store.has('custody:slot:2')).toBe(true);
-    expect(state.store.has('custody:chat:' + chat.identity.id)).toBe(true);
+    expect(state.store.has('custody:chat:' + chat.identity!.id)).toBe(true);
     await completeEnrollment(2);
-    await expect(identityAction(2, {action: 'discardEnrollment', id: first.identity.id})).rejects.toThrow('already complete');
+    await expect(identityAction(2, {action: 'discardEnrollment', id: first.identity!.id})).rejects.toThrow('already complete');
   });
   it('restores and renews DC profiles through ordinary apex hosting', async() => {
     const {identity} = await create();
-    state.published = new TextEncoder().encode(JSON.stringify({...JSON.parse(new TextDecoder().decode(new Uint8Array(identity.profile))),
+    state.published = new TextEncoder().encode(JSON.stringify({...JSON.parse(new TextDecoder().decode(new Uint8Array(identity!.profile))),
       kind: 'dc', domains: ['dc.example.org']}));
     state.policy.mockResolvedValue({domain: 'dc.example.org', apex: true});
     const restored = await identityAction(2, {action: 'restore', domain: 'dc.example.org', phrase});
     expect(state.policy.mock.calls).toEqual([['dc.example.org']]);
-    expect(restored.identity.publicationPending).toBe(false);
-    expect(restored.identity.hostedNames).toEqual({domain: 'dc.example.org', held: ['@'], proofs: {}, unclaimed: undefined, pending: undefined});
-    expect(state.publish).toHaveBeenLastCalledWith('dc.example.org', restored.identity.profile, {via: '@', proofs: {}});
+    expect(restored.identity!.publicationPending).toBe(false);
+    expect(restored.identity!.hostedNames).toEqual({domain: 'dc.example.org', held: ['@'], proofs: {}, unclaimed: undefined, pending: undefined});
+    expect(state.publish).toHaveBeenLastCalledWith('dc.example.org', restored.identity!.profile, {via: '@', proofs: {}});
     const renewed = await identityAction(2, {action: 'renew'});
-    expect(state.publish).toHaveBeenLastCalledWith('dc.example.org', renewed.identity.profile, {via: '@', proofs: {}});
+    expect(state.publish).toHaveBeenLastCalledWith('dc.example.org', renewed.identity!.profile, {via: '@', proofs: {}});
     expect(state.plan).not.toHaveBeenCalled();
   });
   it('leaves profiles without hosted routing for manual publication regardless of kind', async() => {

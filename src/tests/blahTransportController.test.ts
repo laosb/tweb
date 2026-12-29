@@ -17,7 +17,7 @@ afterEach(() => {
 
 it('does not probe a fresh slot with no saved DC', async() => {
   const {savedDC} = await import('@lib/blah/discovery');
-  vi.mocked(savedDC).mockResolvedValue(undefined);
+  vi.mocked(savedDC).mockResolvedValue(undefined!);
   const {DcConfigurator} = await import('@lib/mtproto/dcConfigurator');
   const choose = vi.spyOn(DcConfigurator.prototype, 'chooseServer');
   const {MTTransportController} = await import('@lib/mtproto/transports/controller');

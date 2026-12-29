@@ -92,8 +92,8 @@ describe('Blah invocation boundary', () => {
     networker.connectionInited = true;
     void networker.wrapApiCall('help.getConfig', {});
     const words = (body: Uint8Array, count: number) => Array.from({length: count}, (_, i) => new DataView(body.buffer, body.byteOffset).getUint32(i * 4, true));
-    const invokeWithLayer = +Schema.API.methods.find((entry) => entry.method === 'invokeWithLayer').id >>> 0;
-    const getConfig = +Schema.API.methods.find((entry) => entry.method === 'help.getConfig').id >>> 0;
+    const invokeWithLayer = +Schema.API.methods.find((entry) => entry.method === 'invokeWithLayer')!.id >>> 0;
+    const getConfig = +Schema.API.methods.find((entry) => entry.method === 'help.getConfig')!.id >>> 0;
     expect(words(bodies[0], 4)).toEqual([0xfb8f651a, BLAH_LAYER, invokeWithLayer, Schema.layer]);
     expect(words(bodies[1], 1)).toEqual([getConfig]);
   });

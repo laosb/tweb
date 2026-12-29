@@ -117,7 +117,7 @@ it('routes concurrent account transports independently even when both homes are 
     for(const slot of [2, 1, 2]) {
       expect(constructTelegramWebSocketUrl(1, type, true, slot)).toBe(`wss://dc${slot}.example.org/exact?home=${slot}`);
       expect(new DcConfigurator(slot).chooseServer(1, type, 'https')).toMatchObject({url: `https://dc${slot}.example.org/apiw1`});
-      expect(getBlahDc(1, slot).rsaKey.modulus).toBe(String(slot));
+      expect(getBlahDc(1, slot)!.rsaKey.modulus).toBe(String(slot));
       expect(() => constructTelegramWebSocketUrl(2, type, false, slot)).toThrow('DC1');
     }
   }

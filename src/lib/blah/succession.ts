@@ -104,7 +104,7 @@ export async function successionAction(slot: number, api: ApiManager, request: S
     return {legacy: false, holder: false, cutoff: notice ? (await diemClient()).legacyCutoff : 0, notice};
   }
   await ensureBlahConfig(slot);
-  if(request.action === 'checkPassword') await api.invokeApi('account.getPasswordSettings', {password: request.password});
+  if(request.action === 'checkPassword') await api.invokeApi('account.getPasswordSettings', {password: request.password!});
   else if(request.action === 'start') await start(slot, request.id);
   else if(request.action === 'transfer') await transfer(slot, request.id);
   else if(request.action === 'commit') return commit(slot, api, request);
@@ -204,7 +204,7 @@ async function transfer(slot: number, id?: string) {
   if(!journal) throw new Error('No identity key update is in progress.');
   if(journal.phase === 'transferred') return;
   const {domains} = await (await diemClient()).verifyProfile(new Uint8Array(journal.profile), now(), {verify: verifySignature});
-  let state = await stored<HostedNames>('hosting:' + journal.predecessor);
+  let state: HostedNames | undefined = await stored<HostedNames>('hosting:' + journal.predecessor);
   if(!state && !journal.moved && (state = await probeHostedNames(domains, journal.predecessor))) await stored('hosting:' + journal.predecessor, state);
   const hosted = state ? hostedLabels(state.domain, domains).map((label) => hostedDomain(state.domain, label)) : [];
   if(state?.held.length && !journal.moved) {

@@ -37,9 +37,9 @@ type Load = (slot: number, peers: PeerId[]) => Promise<(PeerResourceProfile | un
 
 /** Tab-local cache, partitioned by the account of each lookup. */
 export function createResourceProfileLookup(load: Load) {
-  let account: number;
-  let cache = new Map<PeerId, {until: number, value: Promise<VerifiedPeerResourceProfile>}>();
-  let pending = new Map<PeerId, {resolve: (value: VerifiedPeerResourceProfile) => void, reject: (error: unknown) => void}>();
+  let account: number | undefined;
+  let cache = new Map<PeerId, {until: number, value: Promise<VerifiedPeerResourceProfile | undefined>}>();
+  let pending = new Map<PeerId, {resolve: (value: VerifiedPeerResourceProfile | undefined) => void, reject: (error: unknown) => void}>();
 
   return (slot: number, peers: PeerId[]) => {
     if(account !== slot) {
@@ -58,19 +58,19 @@ export function createResourceProfileLookup(load: Load) {
           const results = await load(slot, chunk);
           await Promise.all(chunk.map(async(peer, index) => {
             const result = results[index];
-            let value: VerifiedPeerResourceProfile;
+            let value: VerifiedPeerResourceProfile | undefined;
             if(result?.status === 'present') {
               const identity = await verifyResourceProfile(slot, peer > 0 ? 'user' : 'channel', String(Math.abs(peer)), result.profile.profile);
               if(identity) value = {status: 'present', identity};
             } else value = result;
             const entry = currentCache.get(peer);
             if(entry) entry.until = Date.now() + lifetime;
-            batch.get(peer).resolve(value);
+            batch.get(peer)!.resolve(value);
           }));
         } catch(error) {
           chunk.forEach((peer) => {
             currentCache.delete(peer);
-            batch.get(peer).reject(error);
+            batch.get(peer)!.reject(error);
           });
         }
       }
@@ -79,7 +79,7 @@ export function createResourceProfileLookup(load: Load) {
       const existing = currentCache.get(peer);
       if(existing && existing.until > Date.now()) return existing.value;
       if(!batch.size) queueMicrotask(flush);
-      const value = new Promise<VerifiedPeerResourceProfile>((resolve, reject) => batch.set(peer, {resolve, reject}));
+      const value = new Promise<VerifiedPeerResourceProfile | undefined>((resolve, reject) => batch.set(peer, {resolve, reject}));
       currentCache.set(peer, {until: Infinity, value});
       return value;
     }));

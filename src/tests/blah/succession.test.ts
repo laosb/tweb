@@ -22,7 +22,7 @@ const json = (bytes: ArrayLike<number>) => JSON.parse(new TextDecoder().decode(n
 const bytesOf = (value: object) => Array.from(new TextEncoder().encode(JSON.stringify(value)));
 
 /** The slot's (or a chat's) custody as a legacy identity: Ed25519 key, numbered, its revision published. */
-async function legacy(id?: string, account = '42', identityKey: number[] = ed25519) {
+async function legacy(id?: string, account = '42', identityKey: number[] | null = ed25519) {
   const change = async(_secret: IdentitySecret, info: any, save: any) => {
     const profile = bytesOf({...json(info.profile), identityKey, account});
     await save({...info, account, profile}, false);
@@ -44,7 +44,7 @@ function runtime() {
     const predecessor = json(decode(secret.profile));
     const device = {id: await deviceID(secret.device.publicKey), key: Array.from(secret.device.publicKey), current: true,
       notBefore: predecessor.notBefore, expiresAt: predecessor.expiresAt};
-    const info = {...predecessor, id: secret.identity.id, identityKey: undefined, devices: [device], namespace: 'alice-next',
+    const info = {...predecessor, id: secret.identity!.id, identityKey: undefined, devices: [device], namespace: 'alice-next',
       revision: 1, predecessor: predecessor.id};
     return {...info, profile: bytesOf(info), proof: []};
   });
@@ -84,8 +84,8 @@ describe('identity succession', () => {
     expect(await run({action: 'status'})).toMatchObject({legacy: true, holder: true, cutoff, chats: []});
     const started = await run({action: 'start'});
     expect(started).toMatchObject({phase: 'signed', successor: successorID, moved: false});
-    const journal = state.store.get('succession:' + identity.id);
-    expect(journal).toMatchObject({predecessor: identity.id, successor: successorID, namespace: 'alice-next', record,
+    const journal = state.store.get('succession:' + identity!.id);
+    expect(journal).toMatchObject({predecessor: identity!.id, successor: successorID, namespace: 'alice-next', record,
       phase: 'signed', domain: 'alice.example.org', kind: 'user'});
     // The runtime signed from the predecessor's profile with the seed's successor and a new device.
     expect(state.succession).toHaveBeenCalledWith(expect.any(Uint8Array), ed25519);
@@ -96,7 +96,7 @@ describe('identity succession', () => {
     // Repeating the start keeps the same record and profile.
     await run({action: 'start'});
     expect(state.succession).toHaveBeenCalledOnce();
-    expect(state.store.get('succession:' + identity.id).profile).toEqual(journal.profile);
+    expect(state.store.get('succession:' + identity!.id).profile).toEqual(journal.profile);
   });
 
   it('refuses a device without the seed, a current identity, an unpublished revision and the cutoff', async() => {
@@ -116,24 +116,24 @@ describe('identity succession', () => {
     await identityAction(1, {action: 'enterWords', phrase: Array(24).fill('abandon').join(' ')});
     const closed = await run({action: 'start'}).catch((error) => error);
     expect(identityErrorKey(closed)).toBe('BlahSuccessionClosed');
-    expect(state.store.has('succession:' + identity.id)).toBe(false);
+    expect(state.store.has('succession:' + identity!.id)).toBe(false);
   });
 
   it('moves hosted names in one transfer, and keeps the journal on a host without succession', async() => {
     const {identity} = await create();
     await legacy();
-    state.store.set('hosting:' + identity.id, {domain: 'example.org', held: ['alice'], proofs: {}});
+    state.store.set('hosting:' + identity!.id, {domain: 'example.org', held: ['alice'], proofs: {}});
     const {run} = session();
     await run({action: 'start'});
     state.transfer.mockRejectedValueOnce({type: 'successionUnsupported'});
     const refused = await run({action: 'transfer'}).catch((error) => error);
     expect(identityErrorKey(refused)).toBe('BlahSuccessionHostUnsupported');
     // The host refused the request itself: nothing moved, so the update can still be cancelled.
-    expect(state.store.get('succession:' + identity.id)).toMatchObject({phase: 'signed', transferring: false});
+    expect(state.store.get('succession:' + identity!.id)).toMatchObject({phase: 'signed', transferring: false});
     expect(await successionHoldsSlot(1)).toBe(false);
     expect(await run({action: 'discard'}).then(() => 'discarded', (error) => error.message)).toBe('discarded');
     await run({action: 'start'});
-    const {profile} = state.store.get('succession:' + identity.id);
+    const {profile} = state.store.get('succession:' + identity!.id);
     state.transfer.mockResolvedValueOnce({identity: successorID, revision: '1', domains: ['alice.example.org']});
     expect(await run({action: 'transfer'})).toMatchObject({phase: 'transferred', moved: true, publish: []});
     expect(state.transfer).toHaveBeenLastCalledWith('example.org', profile, record, {via: 'alice'});
@@ -144,21 +144,21 @@ describe('identity succession', () => {
   it('marks a transfer before the host is asked, so a lost answer or a crash before `moved` can\'t be discarded', async() => {
     const {identity} = await create();
     await legacy();
-    state.store.set('hosting:' + identity.id, {domain: 'example.org', held: ['alice'], proofs: {}});
+    state.store.set('hosting:' + identity!.id, {domain: 'example.org', held: ['alice'], proofs: {}});
     const {run} = session();
     await run({action: 'start'});
     expect(await successionHoldsSlot(1)).toBe(false);
     // The host moved the names and answered; the page died before `moved` was written.
     const write = state.transaction.getMockImplementation();
-    state.transaction.mockImplementationOnce(write).mockRejectedValueOnce(new Error('the tab closed'));
+    state.transaction.mockImplementationOnce(write!).mockRejectedValueOnce(new Error('the tab closed'));
     state.transfer.mockResolvedValueOnce({identity: successorID, revision: '1', domains: ['alice.example.org']});
     await expect(run({action: 'transfer'})).rejects.toThrow('the tab closed');
-    const journal = state.store.get('succession:' + identity.id);
+    const journal = state.store.get('succession:' + identity!.id);
     expect(journal).toMatchObject({phase: 'signed', transferring: true});
     expect(journal.moved).toBeUndefined();
     expect(await run({action: 'status'})).toMatchObject({transferring: true, moved: false});
     await expect(run({action: 'discard'})).rejects.toThrow('has started');
-    expect(state.store.has('succession:' + identity.id)).toBe(true);
+    expect(state.store.has('succession:' + identity!.id)).toBe(true);
     expect(await successionHeldSlots()).toEqual([1]);
     // An answer lost on the way is the same: the retry learns from the host that the names serve the successor.
     state.transfer.mockRejectedValueOnce({type: 'hostingProblem', code: 'identity-succeeded'});
@@ -169,9 +169,9 @@ describe('identity succession', () => {
   it('clears the marker on any refusal that says nothing moved, and keeps it while the outcome is unknown', async() => {
     const {identity} = await create();
     await legacy();
-    const journal = () => state.store.get('succession:' + identity.id);
+    const journal = () => state.store.get('succession:' + identity!.id);
     // Only the apex is held: Diem's host answers no transfer there (404, mapped to BlahHostingRejected).
-    state.store.set('hosting:' + identity.id, {domain: 'alice.example.org', held: ['@'], proofs: {}});
+    state.store.set('hosting:' + identity!.id, {domain: 'alice.example.org', held: ['@'], proofs: {}});
     const {run} = session();
     await run({action: 'start'});
     state.transfer.mockRejectedValueOnce({type: 'unexpectedStatus', status: 404});
@@ -180,7 +180,7 @@ describe('identity succession', () => {
     expect(journal()).toMatchObject({transferring: false});
     expect(await successionHoldsSlot(1)).toBe(false);
     // A child name is the one the request goes to; the host's own refusals, mapped too, moved nothing.
-    state.store.set('hosting:' + identity.id, {domain: 'example.org', held: ['@', 'alice'], proofs: {}});
+    state.store.set('hosting:' + identity!.id, {domain: 'example.org', held: ['@', 'alice'], proofs: {}});
     for(const [refusal, mapped] of [[{type: 'hostingProblem', code: 'stale-revision', status: 409}, 'BlahHostingStale'],
       [{type: 'hostingProblem', code: 'invalid-profile', status: 422}, 'BlahHostingRejected'],
       [{type: 'hostingProblem', code: 'name-taken', status: 409}, 'BlahHostingTaken'],
@@ -193,7 +193,7 @@ describe('identity succession', () => {
     // The request may have reached the host: a transport failure, an unreadable answer, a server error.
     for(const failure of [new TypeError('Failed to fetch'), {type: 'invalidResponse'}, {type: 'publishedMismatch'},
       {type: 'hostingProblem', code: 'internal', status: 503}, {type: 'unexpectedStatus', status: 502}]) {
-      state.store.set('succession:' + identity.id, {...journal(), transferring: false});
+      state.store.set('succession:' + identity!.id, {...journal(), transferring: false});
       state.transfer.mockRejectedValueOnce(failure);
       await expect(run({action: 'transfer'})).rejects.toBeDefined();
       expect(journal()).toMatchObject({transferring: true});
@@ -211,7 +211,7 @@ describe('identity succession', () => {
     expect(await run({action: 'transfer'})).toMatchObject({phase: 'signed', publish: ['alice.example.org']});
     expect(await successionHoldsSlot(1)).toBe(true);
     await expect(run({action: 'discard'})).rejects.toThrow('has started');
-    expect(state.store.has('succession:' + identity.id)).toBe(true);
+    expect(state.store.has('succession:' + identity!.id)).toBe(true);
   });
 
   it('finds the host of a name this browser has no record of, as a restore does, when the host says it holds it', async() => {
@@ -227,24 +227,24 @@ describe('identity succession', () => {
     state.plan.mockResolvedValueOnce([{label: 'alice', status: 'taken'}]);
     expect(await run({action: 'transfer'})).toMatchObject({phase: 'signed', publish: ['alice.example.org']});
     expect(state.transfer).not.toHaveBeenCalled();
-    expect(state.store.has('hosting:' + identity.id)).toBe(false);
+    expect(state.store.has('hosting:' + identity!.id)).toBe(false);
     state.plan.mockResolvedValueOnce([{label: 'alice', status: 'held'}]);
-    const {profile} = state.store.get('succession:' + identity.id);
+    const {profile} = state.store.get('succession:' + identity!.id);
     state.transfer.mockResolvedValueOnce({identity: successorID, revision: '1', domains: ['alice.example.org']});
     expect(await run({action: 'transfer'})).toMatchObject({phase: 'transferred', moved: true, publish: []});
     expect(state.transfer).toHaveBeenCalledWith('example.org', profile, record, {via: 'alice'});
-    expect(state.plan).toHaveBeenLastCalledWith('example.org', ['alice'], identity.id);
+    expect(state.plan).toHaveBeenLastCalledWith('example.org', ['alice'], identity!.id);
   });
 
   it('treats an earlier answered transfer as moved when the name serves the successor', async() => {
     const {identity} = await create();
     await legacy();
-    state.store.set('hosting:' + identity.id, {domain: 'example.org', held: ['alice'], proofs: {}});
+    state.store.set('hosting:' + identity!.id, {domain: 'example.org', held: ['alice'], proofs: {}});
     const {run} = session();
     await run({action: 'start'});
     state.transfer.mockRejectedValue({type: 'hostingProblem', code: 'identity-succeeded'});
     await expect(run({action: 'transfer'})).rejects.toMatchObject({type: 'identity-succeeded'});
-    state.published = new Uint8Array(state.store.get('succession:' + identity.id).profile);
+    state.published = new Uint8Array(state.store.get('succession:' + identity!.id).profile);
     expect(await run({action: 'transfer'})).toMatchObject({phase: 'transferred', moved: true});
   });
 
@@ -256,10 +256,10 @@ describe('identity succession', () => {
     const waiting = await run({action: 'transfer'});
     expect(waiting).toMatchObject({phase: 'signed', publish: ['alice.example.org']});
     await expect(run({action: 'commit'})).rejects.toThrow('Publish the new profile first');
-    state.published = new Uint8Array(waiting.profile);
+    state.published = new Uint8Array(waiting.profile!);
     expect(await run({action: 'transfer'})).toMatchObject({phase: 'transferred', publish: []});
     expect(state.transfer).not.toHaveBeenCalled();
-    expect(state.store.get('custody:slot:1').id).toBe(identity.id);
+    expect(state.store.get('custody:slot:1').id).toBe(identity!.id);
   });
 
   it('proves with the successor\'s device and moves custody, binding and metadata in one write', async() => {
@@ -267,7 +267,7 @@ describe('identity succession', () => {
     await legacy();
     const {run, queries} = session();
     await run({action: 'start'});
-    const journal = state.store.get('succession:' + identity.id);
+    const journal = state.store.get('succession:' + identity!.id);
     state.published = new Uint8Array(journal.profile);
     await run({action: 'transfer'});
     const writes = state.transaction.mock.calls.length;
@@ -280,8 +280,8 @@ describe('identity succession', () => {
     expect(Array.from(queries[0].slice(9, 12))).toEqual(record);
     expect(state.transaction.mock.calls.length).toBe(writes + 1);
     const keys = state.transaction.mock.calls[writes][0].map(([key]: [string]) => key);
-    expect(keys).toEqual(expect.arrayContaining(['custody:slot:1', 'slot:1', 'refetch-slot:1', 'succession:' + identity.id,
-      'metadata:' + successorID, 'metadata:' + identity.id, 'domain:' + successorID, 'domain:' + identity.id]));
+    expect(keys).toEqual(expect.arrayContaining(['custody:slot:1', 'slot:1', 'refetch-slot:1', 'succession:' + identity!.id,
+      'metadata:' + successorID, 'metadata:' + identity!.id, 'domain:' + successorID, 'domain:' + identity!.id]));
     const custody = state.store.get('custody:slot:1');
     expect(custody.id).toBe(successorID);
     expect(custody.device.publicKey).toEqual(journal.device.publicKey);
@@ -291,8 +291,8 @@ describe('identity succession', () => {
     expect(state.store.get('slot:1')).toBe('alice-next');
     expect(state.store.get('refetch-slot:1')).toBe(true);
     expect(state.store.get('metadata:' + successorID)).toMatchObject({kind: 'user', namespace: 'alice-next'});
-    expect(state.store.has('metadata:' + identity.id)).toBe(false);
-    expect(state.store.has('succession:' + identity.id)).toBe(false);
+    expect(state.store.has('metadata:' + identity!.id)).toBe(false);
+    expect(state.store.has('succession:' + identity!.id)).toBe(false);
   });
 
   it('sends the password the DC asks for, with a fresh proof each time', async() => {
@@ -300,11 +300,11 @@ describe('identity succession', () => {
     await legacy();
     const {run, refuse, queries} = session();
     await run({action: 'start'});
-    state.published = new Uint8Array(state.store.get('succession:' + identity.id).profile);
+    state.published = new Uint8Array(state.store.get('succession:' + identity!.id).profile);
     await run({action: 'transfer'});
     refuse({type: 'SESSION_PASSWORD_NEEDED', code: 401});
     await expect(run({action: 'commit'})).rejects.toMatchObject({type: 'SESSION_PASSWORD_NEEDED'});
-    expect(state.store.get('succession:' + identity.id)).toMatchObject({phase: 'transferred'});
+    expect(state.store.get('succession:' + identity!.id)).toMatchObject({phase: 'transferred'});
     const password = {_: 'inputCheckPasswordSRP' as const, srp_id: '5', A: new Uint8Array([1]), M1: new Uint8Array([2])};
     expect(await run({action: 'commit', password})).toMatchObject({done: true});
     expect(proofs).toHaveLength(2);
@@ -321,7 +321,7 @@ describe('identity succession', () => {
     expect(invokeApi).toHaveBeenCalledWith('account.getPasswordSettings', {password});
     invokeApi.mockResolvedValueOnce({_: 'account.passwordSettings', flags: 0});
     expect(await run({action: 'checkPassword', password})).toMatchObject({legacy: true});
-    expect(state.store.has('succession:' + identity.id)).toBe(false);
+    expect(state.store.has('succession:' + identity!.id)).toBe(false);
   });
 
   it('follows a DC that re-keyed since signing once, and retries with a fresh proof', async() => {
@@ -329,13 +329,13 @@ describe('identity succession', () => {
     await legacy();
     const {run, refuse, queries} = session();
     await run({action: 'start'});
-    state.published = new Uint8Array(state.store.get('succession:' + identity.id).profile);
+    state.published = new Uint8Array(state.store.get('succession:' + identity!.id).profile);
     await run({action: 'transfer'});
     // The DC did not re-key: the refusal stands and the journal stays.
     refuse({type: 'IDENTITY_HOME_INVALID'});
     state.followDC.mockResolvedValueOnce(undefined);
     await expect(run({action: 'commit'})).rejects.toMatchObject({type: 'IDENTITY_HOME_INVALID'});
-    expect(state.store.get('succession:' + identity.id)).toMatchObject({phase: 'transferred'});
+    expect(state.store.get('succession:' + identity!.id)).toMatchObject({phase: 'transferred'});
     expect(proofs).toHaveLength(1);
     // It did: the slot re-pins, tells its tabs, and the successor proves again on a new challenge.
     const dispatch = vi.spyOn(rootScope, 'dispatchEventOfAccount').mockImplementation(() => {});
@@ -357,14 +357,14 @@ describe('identity succession', () => {
     await legacy();
     const {run, refuse, invokeApi} = session();
     await run({action: 'start'});
-    state.published = new Uint8Array(state.store.get('succession:' + identity.id).profile);
+    state.published = new Uint8Array(state.store.get('succession:' + identity!.id).profile);
     await run({action: 'transfer'});
     invokeApi.mockResolvedValue({_: 'blah.identitySuccession', record: new Uint8Array(record)});
-    state.verifySuccession.mockResolvedValueOnce({predecessor: identity.id, successor: 'ef'.repeat(32)});
+    state.verifySuccession.mockResolvedValueOnce({predecessor: identity!.id, successor: 'ef'.repeat(32)});
     refuse({type: 'IDENTITY_SUCCEEDED'});
     await expect(run({action: 'commit'})).rejects.toMatchObject({type: 'IDENTITY_SUCCEEDED'});
-    expect(state.store.get('custody:slot:1').id).toBe(identity.id);
-    state.verifySuccession.mockResolvedValueOnce({predecessor: identity.id, successor: successorID});
+    expect(state.store.get('custody:slot:1').id).toBe(identity!.id);
+    state.verifySuccession.mockResolvedValueOnce({predecessor: identity!.id, successor: successorID});
     refuse({type: 'IDENTITY_SUCCEEDED'});
     expect(await run({action: 'commit'})).toMatchObject({done: true});
     expect(invokeApi).toHaveBeenLastCalledWith('blah.getIdentitySuccession', {identity: new Uint8Array(32).fill(1)});
@@ -375,20 +375,20 @@ describe('identity succession', () => {
     await create();
     await legacy();
     const {identity: chat} = await create(1, 'channel');
-    await legacy(chat.id, '1000000001');
-    state.store.set('attempt:' + 'ab'.repeat(32) + ':7', chat.id);
+    await legacy(chat!.id, '1000000001');
+    state.store.set('attempt:' + 'ab'.repeat(32) + ':7', chat!.id);
     state.store.set('attempt:' + 'ab'.repeat(32) + ':8', 'ff'.repeat(32));
     const {run} = session();
-    expect((await run({action: 'status'})).chats).toEqual([chat.id]);
+    expect((await run({action: 'status'})).chats).toEqual([chat!.id]);
     state.succession.mockResolvedValueOnce({record: new Uint8Array(record), successor: {id: 'ee'.repeat(32), publicKey: new Uint8Array(32), signer: {}}});
-    await run({action: 'start', id: chat.id});
-    const journal = state.store.get('succession:' + chat.id);
+    await run({action: 'start', id: chat!.id});
+    const journal = state.store.get('succession:' + chat!.id);
     expect(journal).toMatchObject({kind: 'channel', successor: 'ee'.repeat(32)});
     state.published = new Uint8Array(journal.profile);
-    await run({action: 'transfer', id: chat.id});
-    expect(await run({action: 'commit', id: chat.id})).toMatchObject({done: true});
+    await run({action: 'transfer', id: chat!.id});
+    expect(await run({action: 'commit', id: chat!.id})).toMatchObject({done: true});
     expect(proofs[0].extra.query).toBeDefined();
-    expect(state.store.has('custody:chat:' + chat.id)).toBe(false);
+    expect(state.store.has('custody:chat:' + chat!.id)).toBe(false);
     expect(state.store.get('custody:chat:' + 'ee'.repeat(32))).toMatchObject({id: 'ee'.repeat(32)});
     expect(state.store.get('metadata:' + 'ee'.repeat(32))).toMatchObject({kind: 'channel', home: 'ab'.repeat(32) + ':1'});
     expect(state.store.get('custody:slot:1').id).not.toBe('ee'.repeat(32));
@@ -406,7 +406,7 @@ describe('identity succession', () => {
     await run({action: 'start'});
     // Signed but not published anywhere: a logout loses nothing the predecessor needs.
     expect(await successionHeldSlots()).toEqual([]);
-    state.published = new Uint8Array(state.store.get('succession:' + identity.id).profile);
+    state.published = new Uint8Array(state.store.get('succession:' + identity!.id).profile);
     await run({action: 'transfer'});
     expect(await successionHoldsSlot(1)).toBe(true);
     expect(await successionHoldsSlot(2)).toBe(false);

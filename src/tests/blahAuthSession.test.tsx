@@ -76,8 +76,8 @@ it('selects the home for the auth-flow slot rather than the account underneath',
 
 it('connects and reloads into the slot being added', async() => {
   await settle();
-  container.querySelector('input').value = 'second.example.org';
-  container.querySelector('form').dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+  container!.querySelector('input')!.value = 'second.example.org';
+  container!.querySelector('form')!.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
   await settle();
   expect(mocks.connect).toHaveBeenCalledWith('second.example.org', 2);
   expect(mocks.reload).toHaveBeenCalledExactlyOnceWith([], expect.any(URL));
@@ -86,9 +86,9 @@ it('connects and reloads into the slot being added', async() => {
 
 it('does not reload when the sign-in starts leaving during DC discovery', async() => {
   await settle();
-  let finish: (value: unknown) => void;
+  let finish!: (value: unknown) => void;
   mocks.connect.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
-  container.querySelector('form').dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+  container!.querySelector('form')!.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
   mocks.leaving = true;
   finish({});
   await settle();
@@ -97,11 +97,11 @@ it('does not reload when the sign-in starts leaving during DC discovery', async(
 
 it('keeps a typed home domain when a delayed saved-domain read finishes', async() => {
   dispose(); container.replaceChildren();
-  let finish: (value: unknown) => void;
+  let finish!: (value: unknown) => void;
   mocks.saved.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
   dispose = render(() => <BlahSignInCard />, container);
   const input = container.querySelector('input');
-  input.value = 'typed.example.org'; input.dispatchEvent(new Event('input', {bubbles: true}));
+  input!.value = 'typed.example.org'; input!.dispatchEvent(new Event('input', {bubbles: true}));
   finish({domain: 'saved.example.org'}); await settle();
-  expect(input.value).toBe('typed.example.org');
+  expect(input!.value).toBe('typed.example.org');
 });

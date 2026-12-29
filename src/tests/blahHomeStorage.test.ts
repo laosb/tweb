@@ -35,7 +35,7 @@ vi.mock('@lib/sessionStorage', () => ({default: {
       void (value === undefined ? storage.delete(key as any) : storage.set({[key]: value} as any));
     });
   },
-  clearsOf: async(): Promise<number> => undefined
+  clearsOf: async(): Promise<number | undefined> => undefined
 }}));
 const first = {domain: 'one.example.org', identity: 'ab'.repeat(32), generation: '1'};
 const second = {domain: 'two.example.org', identity: 'cd'.repeat(32), generation: '1'};

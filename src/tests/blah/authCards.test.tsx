@@ -27,7 +27,7 @@ let dispose: () => void;
 const settle = async() => { for(let i = 0; i < 20; i++) await Promise.resolve(); };
 async function click(text: string) {
   const button = [...document.querySelectorAll('button')].find((button) => button.textContent.startsWith(text));
-  expect(button).toBeDefined(); button.click(); await settle();
+  expect(button).toBeDefined(); button!.click(); await settle();
 }
 beforeEach(async() => {
   vi.clearAllMocks();
@@ -50,14 +50,14 @@ describe('Blah auth cards', () => {
     expect(mock.action.mock.calls.map(([request]) => request.action)).toEqual(['inspect', 'generateWords']);
     await click('display'); expect(mock.action).toHaveBeenCalledTimes(2);
     await click('verify');
-    expect(mock.action.mock.lastCall[0]).toEqual({action: 'create', domain: 'alice.example.org', hosted: undefined,
+    expect(mock.action.mock.lastCall![0]).toEqual({action: 'create', domain: 'alice.example.org', hosted: undefined,
       phrase: Array(24).fill('abandon').join(' ')});
-    await click('publish'); expect(mock.login.mock.lastCall[1]).toBe('alice.example.org');
+    await click('publish'); expect(mock.login.mock.lastCall![1]).toBe('alice.example.org');
   });
   it('restores from address and words without a local password', async() => {
     await click('BlahSignInWords'); await click('address'); await click('enter');
-    expect(mock.action.mock.lastCall[0]).toMatchObject({action: 'restore', domain: 'alice.example.org'});
-    expect(mock.action.mock.lastCall[0]).not.toHaveProperty('password');
+    expect(mock.action.mock.lastCall![0]).toMatchObject({action: 'restore', domain: 'alice.example.org'});
+    expect(mock.action.mock.lastCall![0]).not.toHaveProperty('password');
   });
   it('continues saved custody after publication failure and confirms discard before returning to entry', async() => {
     let saved = false;

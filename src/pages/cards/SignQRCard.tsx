@@ -49,7 +49,7 @@ export default function SignQRCard(_props: {spec: Spec}) {
   const [error, setError] = createSignal<HTMLElement | string>();
   const [linkURL, setLinkURL] = createSignal('');
   const [copied, setCopied] = createSignal(false);
-  let wake: () => void;
+  let wake: (() => void) | undefined;
   const onLoginToken = (slot: number) => { if(slot === accountNumber) wake?.(); };
   rootScope.addEventListener('blah_login_token', onLoginToken);
 
@@ -168,7 +168,7 @@ export default function SignQRCard(_props: {spec: Spec}) {
     try {
       if(blah) {
         const result = await managers.appAccountManager.blahDeviceLink(started ? {action: 'poll', attempt} :
-          {action: 'begin', attempt, label: 'Blah Web', exceptIds: (await AccountController.getUserIds()).map((id) => id.toUserId())});
+          {action: 'begin', attempt, label: 'Blah Web', exceptIds: (await AccountController.getUserIds()).filter((id): id is PeerId => id !== undefined).map((id) => id.toUserId())});
         started = true;
         if(await applyLinkedResult(result)) return true;
         if(result.loginToken?._ !== 'auth.loginToken') throw new Error('DEVICE_LINK_INVALID');

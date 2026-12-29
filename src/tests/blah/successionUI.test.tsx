@@ -86,12 +86,12 @@ it('walks the popup from confirmation through the DC\'s password check to a relo
   render(() => <SuccessionFlow cutoff={cutoff} />, document.body);
   await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionExplain'));
   expect(document.body.textContent).toContain('1 / 3');
-  document.querySelector('button').click();
+  document!.querySelector('button')!.click();
   await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionDone'));
   expect(managers.appAccountManager.blahSuccession.mock.calls.map(([request]) => request.action))
   .toEqual(['status', 'start', 'transfer', 'commit', 'commit']);
   expect(managers.appAccountManager.blahSuccession).toHaveBeenLastCalledWith({action: 'commit', password: {_: 'inputCheckPasswordSRP'}, id: undefined});
-  document.querySelector('button').click();
+  document!.querySelector('button')!.click();
   expect(reload).toHaveBeenCalledOnce();
 });
 
@@ -103,7 +103,7 @@ it('shows the own domain to publish at, and the host\'s refusal with the journal
   render(() => <SuccessionFlow cutoff={cutoff} id="chat" />, document.body);
   await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionPublishOwn alice.example.org'));
   expect(document.body.textContent).toContain('2 / 3');
-  [...document.querySelectorAll('button')].find((button) => button.textContent === 'BlahCheckPublication').click();
+  [...document.querySelectorAll('button')].find((button) => button.textContent === 'BlahCheckPublication')!.click();
   await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionHostUnsupported'));
   expect(managers.appAccountManager.blahSuccession).toHaveBeenCalledWith({action: 'transfer', id: 'chat'});
 });
@@ -118,13 +118,13 @@ it('checks a set password before anything moves, and stops there when it is canc
   password.mockReset().mockRejectedValueOnce(undefined);
   render(() => <SuccessionFlow cutoff={cutoff} />, document.body);
   await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionExplain'));
-  document.querySelector('button').click();
+  document!.querySelector('button')!.click();
   await vi.waitFor(() => expect(password).toHaveBeenCalledOnce());
-  await vi.waitFor(() => expect(document.querySelector('button').disabled).toBe(false));
+  await vi.waitFor(() => expect(document!.querySelector('button')!.disabled).toBe(false));
   expect(managers.appAccountManager.blahSuccession.mock.calls.map(([request]) => request.action)).toEqual(['status', 'status']);
   // Entered: checked by the DC first, then the update runs, and the DC's own check asks once more.
   password.mockImplementation(async({callback}: any) => callback({_: 'inputCheckPasswordSRP'}));
-  document.querySelector('button').click();
+  document!.querySelector('button')!.click();
   await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionDone'));
   expect(managers.appAccountManager.blahSuccession.mock.calls.map(([request]) => request.action).slice(2))
   .toEqual(['checkPassword', 'start', 'transfer', 'commit']);
@@ -138,7 +138,7 @@ it('reloads the account when the finished popup is closed instead of confirmed',
   const dispose = render(() => <SuccessionFlow cutoff={cutoff} />, document.body);
   await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionConfirming'));
   managers.appAccountManager.blahSuccession.mockResolvedValue(status({legacy: false, done: true}));
-  document.querySelector('button').click();
+  document!.querySelector('button')!.click();
   await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionDone'));
   dispose();
   expect(reload).toHaveBeenCalledOnce();
@@ -149,7 +149,7 @@ it('offers to cancel the update while no host was asked to move the names', asyn
     action === 'discard' ? status() : status({phase: 'signed', publish: []}));
   render(() => <SuccessionFlow cutoff={cutoff} />, document.body);
   await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionMovingNames'));
-  [...document.querySelectorAll('button')].find((button) => button.textContent === 'Cancel').click();
+  [...document.querySelectorAll('button')].find((button) => button.textContent === 'Cancel')!.click();
   await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionExplain'));
   expect(managers.appAccountManager.blahSuccession).toHaveBeenLastCalledWith({action: 'discard', id: undefined});
   document.body.replaceChildren();
@@ -165,9 +165,9 @@ it('reloads once a commit still in flight when the popup was closed is accepted'
   managers.passwordManager.getState.mockResolvedValue({pFlags: {}});
   const dispose = render(() => <SuccessionFlow cutoff={cutoff} />, document.body);
   await vi.waitFor(() => expect(document.body.textContent).toContain('BlahSuccessionConfirming'));
-  let accept: (value: SuccessionStatus) => void;
+  let accept!: (value: SuccessionStatus) => void;
   managers.appAccountManager.blahSuccession.mockReturnValueOnce(new Promise((resolve) => accept = resolve));
-  document.querySelector('button').click();
+  document!.querySelector('button')!.click();
   await vi.waitFor(() => expect(accept).toBeDefined());
   dispose();
   expect(reload).not.toHaveBeenCalled();

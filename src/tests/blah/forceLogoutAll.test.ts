@@ -26,7 +26,7 @@ it('forgot-passcode force logout deletes every account slot but preserves chat c
     expect(state.store.has('slot:' + slot)).toBe(false);
     expect(state.store.has('enrollment:' + slot)).toBe(false);
   }
-  expect(state.store.has('custody:chat:' + chat.identity.id)).toBe(true);
+  expect(state.store.has('custody:chat:' + chat.identity!.id)).toBe(true);
   expect(state.store.get('home:1')).toBe('public-home');
   expect(clear).toHaveBeenCalledWith('logging_out', {});
 });

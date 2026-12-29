@@ -38,7 +38,10 @@ export default function SuccessionSection(props: SuccessionSectionProps): JSX.El
     .then((result) => { if(!disposed) setStatus(result); }).catch(() => {});
   }
   createEffect(on(() => [props.identity.id, props.identity.holder, props.identity.legacy], load));
-  const offer = () => status() && successionOffer(status());
+  const offer = () => {
+    const current = status();
+    return current && successionOffer(current);
+  };
   const open = () => showSuccessionPopup({id: id(), cutoff: props.identity.cutoff, onDone: () => { props.onIdentity(props.identity); load(); }});
   const words = () => enterRecoveryWords(props.action, () => {
     void props.action({action: 'inspect'}).then((result) => { if(!disposed && result.identity) props.onIdentity(result.identity); });

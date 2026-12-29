@@ -80,16 +80,16 @@ export function HostedNameChooser(props: Props) {
 
   async function claim() {
     if(busy() || props.disabled || !claimable() || closed) return;
-    if(props.addressOnly) { props.onAddress(domain(), name()); return; }
+    if(props.addressOnly) { props.onAddress!(domain(), name()); return; }
     setBusy(true); props.onBusy?.(true); setMessage(undefined); setAttempts(undefined);
     controller = new AbortController();
     const signal = controller.signal;
-    let poll: ReturnType<typeof setInterval>;
+    let poll: ReturnType<typeof setInterval> | undefined;
     let polling = false;
     try {
       let current = identity();
       if(!current) {
-        current = await props.prepare(domain(), name());
+        current = await props.prepare!(domain(), name());
         setIdentity(current);
         props.onIdentity(current); // Custody survives cancellation or a lost availability race.
       }
@@ -103,7 +103,7 @@ export function HostedNameChooser(props: Props) {
         } catch{ cancel(); } finally { polling = false; }
       }, 500);
       // The pre-create plan uses a placeholder ID. Always get the identity-bound puzzle now.
-      const {hostingPlan: latest} = await props.action({action: 'hostingPlan', id, hosted: {domain: domain(), label: name()}});
+      const latest = (await props.action({action: 'hostingPlan', id, hosted: {domain: domain(), label: name()}})).hostingPlan!;
       if(signal.aborted || closed) return;
       if(latest.status === 'taken') throw {type: 'BlahHostingTaken'};
       if(latest.status === 'invalid') throw {type: 'BlahHostingInvalid'};
@@ -113,7 +113,7 @@ export function HostedNameChooser(props: Props) {
       setPublishing(true); setAttempts(undefined);
       const result = await props.action({action: 'hostingClaim', id, hosted: {domain: domain(), label: name(), proofs}});
       if(closed) return;
-      setIdentity(result.identity); props.onIdentity(result.identity);
+      setIdentity(result.identity); props.onIdentity(result.identity!);
       setMessage(i18n('BlahHostingPublished'));
       props.onComplete?.();
     } catch(error) {
@@ -121,8 +121,8 @@ export function HostedNameChooser(props: Props) {
       // A refused PUT can follow a durable signed revision. Show that saved state on return.
       if(identity() && !closed) {
         try {
-          const result = await props.action({action: 'inspect', id: identity().id});
-          if(!closed) { setIdentity(result.identity); props.onIdentity(result.identity); }
+          const result = await props.action({action: 'inspect', id: identity()!.id});
+          if(!closed) { setIdentity(result.identity); props.onIdentity(result.identity!); }
         } catch{}
       }
     } finally {
@@ -136,15 +136,15 @@ export function HostedNameChooser(props: Props) {
       <IdentityInput label="BlahHostingHost" value={host()} onInput={setHost} disabled={!!identity()?.hostedNames} ref={(input) => input.dir = 'ltr'} />
       <IdentityInput label="BlahHostingLabel" value={label()} onInput={setLabel} ref={(input) => input.dir = 'ltr'} />
       <p dir="ltr"><bdi>{name() && domain() ? hostedDomain(domain(), name()) : ''}</bdi></p>
-      <p role="status">{checking() ? i18n('BlahHostingCheck') : plan() ? i18n(plan().status === 'taken' ? 'BlahHostingTaken' :
-        plan().status === 'invalid' ? 'BlahHostingInvalid' : plan().status === 'held' ? 'BlahHostingHeld' : 'BlahHostingAvailable') : ''}</p>
-      <Show when={plan()?.requiredBits > 0}>
-        <p class={styles.footnote}>{i18n('BlahHostingEffort', [Math.pow(2, plan().requiredBits).toLocaleString()])}</p>
+      <p role="status">{checking() ? i18n('BlahHostingCheck') : plan() ? i18n(plan()!.status === 'taken' ? 'BlahHostingTaken' :
+        plan()!.status === 'invalid' ? 'BlahHostingInvalid' : plan()!.status === 'held' ? 'BlahHostingHeld' : 'BlahHostingAvailable') : ''}</p>
+      <Show when={(plan()?.requiredBits ?? 0) > 0}>
+        <p class={styles.footnote}>{i18n('BlahHostingEffort', [Math.pow(2, plan()!.requiredBits!).toLocaleString()])}</p>
       </Show>
       <Button primaryFilled text={props.addressOnly ? 'Continue' : 'BlahHostingClaim'} disabled={busy() || props.disabled || !claimable()} onClick={claim} />
     </fieldset>
     <Show when={busy()}>
-      <p role="status">{attempts() === undefined ? i18n('PleaseWait') : i18n('BlahHostingProgress', [attempts().toLocaleString()])}</p>
+      <p role="status">{attempts() === undefined ? i18n('PleaseWait') : i18n('BlahHostingProgress', [attempts()!.toLocaleString()])}</p>
       <Show when={!publishing()}><Button text="Cancel" onClick={() => { cancel(); setMessage(i18n('BlahHostingCancelled')); }} /></Show>
     </Show>
     {/* Details already offer the retry; only creation needs pointing there. */}

@@ -36,7 +36,7 @@ export function parseDeviceLink(link: string) {
   const token = url.searchParams.get('token');
   if(url.searchParams.getAll('token').length !== 1 || url.searchParams.getAll('blah').length !== 1 ||
     !/^[A-Za-z0-9_-]{43}$/.test(token || '') || !/^[A-Za-z0-9_-]+$/.test(parameter)) throw {type: 'DEVICE_LINK_INVALID'};
-  return {token: decode(token), parameter};
+  return {token: decode(token!), parameter};
 }
 
 function cancel(key: string) {
@@ -54,7 +54,8 @@ function cancel(key: string) {
 export function deviceLinkAction(slot: number, api: ApiManager, request: DeviceLinkRequest, serverTimeOffset = 0): Promise<DeviceLinkResult> {
   const key = `${slot}:${request.attempt}`;
   if(request.action === 'cancel') { cancel(key); return Promise.resolve({}); }
-  if(operations.has(key)) return operations.get(key);
+  const running = operations.get(key);
+  if(running) return running;
   if(request.action === 'begin' || request.action === 'inspect') {
     cancel(key);
     attempts.set(key, {slot, cancelled: false, timer: setTimeout(() => cancel(key), 10 * 60_000)});
@@ -72,10 +73,11 @@ export function deviceLinkAction(slot: number, api: ApiManager, request: DeviceL
   return operation;
 }
 
-async function run(slot: number, api: ApiManager, request: DeviceLinkRequest, key: string, serverTimeOffset: number, attempt: Attempt): Promise<DeviceLinkResult> {
+async function run(slot: number, api: ApiManager, request: DeviceLinkRequest, key: string, serverTimeOffset: number, current: Attempt | undefined): Promise<DeviceLinkResult> {
   await ensureBlahConfig(slot);
   if(!getBlahConfig(slot)?.home) throw {type: 'DEVICE_LINK_INVALID'};
-  const alive = () => !!attempt && attempts.get(key) === attempt && !attempt.cancelled;
+  const attempt = current!; // none is `check`'s to refuse, before anything reads it
+  const alive = () => !!current && attempts.get(key) === current && !current.cancelled;
   const check = () => { if(!alive()) throw {type: 'BLAH_LINK_CANCELLED'}; };
   check();
   const client = await diemClient();
@@ -112,7 +114,7 @@ async function run(slot: number, api: ApiManager, request: DeviceLinkRequest, ke
       check();
       if(result.response) {
         try {
-          const opened = await client.deviceLink.open(next.session, new Uint8Array(result.response), bytesFromHex(getBlahConfig(slot).home.identity));
+          const opened = await client.deviceLink.open(next.session, new Uint8Array(result.response), bytesFromHex(getBlahConfig(slot)!.home!.identity));
           if(!alive()) { opened.seed?.fill(0); opened.metadata?.fill(0); check(); }
           next.opened = opened;
           await installLinkedIdentity(slot, opened, alive);
@@ -175,7 +177,7 @@ async function run(slot: number, api: ApiManager, request: DeviceLinkRequest, ke
         check();
       }
       await withIdentity(slot, async(secret, info, save) => {
-        if(info.id !== approval.id || !bytesCmp(info.profile, approval.profile)) throw {type: 'BLAH_LINK_PROFILE_CHANGED'};
+        if(info.id !== approval.id || !bytesCmp(info.profile, approval.profile!)) throw {type: 'BLAH_LINK_PROFILE_CHANGED'};
         check();
         await save(info, false);
         approval.response = await respondToLinkedDevice(slot, {code: approval.parameter, request: approval.request, domain: secret.domain,

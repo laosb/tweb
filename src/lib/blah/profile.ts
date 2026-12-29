@@ -4,7 +4,7 @@ export const maximumProfileBytes = 262_144;
 export const maximumEncodedProfileLength = Math.ceil(maximumProfileBytes / 3) * 4;
 
 /** GETs public CBOR without credentials, redirects or caching; undefined on 404. */
-async function fetchCBOR(url: string): Promise<Uint8Array> {
+async function fetchCBOR(url: string): Promise<Uint8Array | undefined> {
   const response = await fetch(url, {
     credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer',
     headers: {Accept: 'application/cbor'}, signal: AbortSignal.timeout(15_000)
@@ -37,7 +37,7 @@ async function fetchCBOR(url: string): Promise<Uint8Array> {
   }
 }
 
-export function fetchProfile(domain: string): Promise<Uint8Array> {
+export function fetchProfile(domain: string): Promise<Uint8Array | undefined> {
   return fetchCBOR(`https://${domain}/.well-known/blah/profile.cbor`);
 }
 

@@ -14,7 +14,7 @@ const verified: ProfileInfo = {
 const identity = {identityId: verified.id, domains: verified.domains, lapsed: false, kind: 'user'};
 beforeEach(() => {
   mocks.verify.mockReset().mockResolvedValue(verified);
-  mocks.home.mockReset().mockReturnValue({identity: verified.home.dc});
+  mocks.home.mockReset().mockReturnValue({identity: verified.home!.dc});
 });
 
 const missing: PeerResourceProfile = {status: 'missing', homeDomain: 'dc.example.org'};
@@ -71,7 +71,7 @@ it('does not turn failed requests into cached omissions', async() => {
 });
 
 it('keeps in-flight results isolated across account switches', async() => {
-  let finish: (value: PeerResourceProfile[]) => void;
+  let finish!: (value: PeerResourceProfile[]) => void;
   const load = vi.fn().mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
   .mockResolvedValue([undefined]);
   const get = createResourceProfileLookup(load);

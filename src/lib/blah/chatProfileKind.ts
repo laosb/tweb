@@ -24,7 +24,7 @@ export function isChatProfileKind(kind: string): kind is ChatProfileKind {
 /** The kind a new identity proposes for this target: `communities.create` takes only `community`. */
 export function changeProfileKind(change: {action: string, chatId?: ChatId}): ChatProfileKind {
   if(change.action === 'createCommunity') return 'community';
-  return change.action === 'edit' ? chatProfileKind(change.chatId) : 'channel';
+  return change.action === 'edit' ? chatProfileKind(change.chatId!) : 'channel';
 }
 
 /** Only a creator binds an identity; a monoforum wears its broadcast's. */

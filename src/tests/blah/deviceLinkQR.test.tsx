@@ -8,7 +8,7 @@ vi.mock('@lib/accounts/accountController', () => ({default: {getUserIds: async()
 vi.mock('@lib/rootScope', () => ({default: {
   addEventListener: (name: string, listener: (...args: any[]) => void) => {
     if(!mock.listeners.has(name)) mock.listeners.set(name, new Set());
-    mock.listeners.get(name).add(listener);
+    mock.listeners.get(name)!.add(listener);
   },
   removeEventListener: (name: string, listener: (...args: any[]) => void) => mock.listeners.get(name)?.delete(listener)
 }}));
@@ -98,7 +98,7 @@ describe('Blah SignQRCard lifecycle', () => {
     mock.link.mockRejectedValueOnce(new Error('wrongHome'));
     await vi.advanceTimersByTimeAsync(3000);
     await vi.dynamicImportSettled();
-    expect(host.querySelector('[role=alert]').textContent).toBe('BlahLinkFailed');
+    expect(host!.querySelector('[role=alert]')!.textContent).toBe('BlahLinkFailed');
     await vi.advanceTimersByTimeAsync(30000);
     expect(mock.link).toHaveBeenCalledTimes(2);
     expect(mock.toIm).not.toHaveBeenCalled();
@@ -124,11 +124,11 @@ describe('Blah SignQRCard lifecycle', () => {
   it('cancel and unmount release the worker attempt, polling timer and subscriptions', async() => {
     await mount();
     const attempt = mock.link.mock.calls[0][0].attempt;
-    button('BlahUseIdentity').click();
+    button('BlahUseIdentity')!.click();
     expect(mock.navigate).toHaveBeenCalledExactlyOnceWith({name: 'signIn'});
-    dispose(); dispose = undefined;
+    dispose!(); dispose = undefined;
     await settle();
-    expect(mock.link.mock.lastCall[0]).toEqual({action: 'cancel', attempt});
+    expect(mock.link.mock.lastCall![0]).toEqual({action: 'cancel', attempt});
     expect([...mock.listeners.values()].every(listeners => listeners.size === 0)).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
     await vi.advanceTimersByTimeAsync(30000);

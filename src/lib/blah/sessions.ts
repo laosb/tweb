@@ -19,7 +19,7 @@ declare module '@layer' {
 export async function resetIdentitySessions(slot: number, api: ApiManager, hash?: string | number) {
   if(await stored('slot:' + slot) === 'managed-account') return;
   const {identity} = await identityAction(slot, {action: 'inspect'});
-  if(!identity.holder) throw new Error('Enter the recovery words on this device first.');
+  if(!identity!.holder) throw new Error('Enter the recovery words on this device first.');
   const {sessions} = await api.invokeApi('blah.getSessionDevices');
   const devices = sessions.filter((entry) => hash === undefined ? String(entry.hash) !== '0' : String(entry.hash) === String(hash)).map((entry) => entry.device);
   if(devices.length) await removeSessionDevices(slot, devices);

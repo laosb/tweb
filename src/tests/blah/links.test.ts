@@ -166,7 +166,7 @@ describe('a Blah build', () => {
 
   test('resolves a domain username in the path', async() => {
     const {default: addAnchorListener} = await import('@helpers/addAnchorListener');
-    let received: string[];
+    let received!: string[];
     addAnchorListener({name: 'im', callback: ({pathnameParams}) => received = pathnameParams});
     const anchor = document.createElement('a');
     anchor.href = 'https://web.example.org/alice.example.com';

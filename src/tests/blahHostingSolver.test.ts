@@ -9,13 +9,13 @@ const puzzle = {label: 'alice', input: [...new TextEncoder().encode('diem-profil
 function factory(workers: ProofWorker[]) {
   return () => {
     let timer: ReturnType<typeof setTimeout>;
-    const worker: ProofWorker = {onmessage: undefined, onerror: undefined,
+    const worker: ProofWorker = {onmessage: undefined!, onerror: undefined!,
       terminate: vi.fn(() => clearTimeout(timer)),
       postMessage: ({puzzle, start, stride}) => {
         const search = proofSearch(puzzle, start, stride);
         const batch = () => {
           const result = search(128);
-          worker.onmessage.call(undefined, {data: result} as MessageEvent);
+          worker.onmessage!.call(undefined!, {data: result} as MessageEvent);
           if(!result.nonce) timer = setTimeout(batch, 0);
         };
         timer = setTimeout(batch, 0);

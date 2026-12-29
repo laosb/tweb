@@ -15,7 +15,7 @@ import I18n, {i18n, type LangPackKey} from '@lib/langPack';
 import styles from '@lib/blah/identity.module.scss';
 
 function Card(props: {title: LangPackKey, children: JSX.Element}) {
-  let panel: HTMLDivElement;
+  let panel!: HTMLDivElement;
   onMount(() => {
     // Word components transfer focus themselves, including within popups.
     if(Modes.a11y && !panel.querySelector('ol, input[list]')) {
@@ -37,7 +37,7 @@ export function BlahAddressCard(props: {creating: boolean, action: IdentityActio
   const controller = new AbortController();
   onCleanup(() => controller.abort());
   onMount(() => { if(props.creating) void props.action({action: 'hostingCapability'}).then((result) => {
-    if(!controller.signal.aborted) setHostingAvailable(result.hostingAvailable);
+    if(!controller.signal.aborted) setHostingAvailable(!!result.hostingAvailable);
   }).catch(() => {}); });
   function submit() {
     try { props.onAddress(profileDomain(domain())); }
@@ -85,7 +85,7 @@ export function BlahPublicationCard(props: {identity: IdentityView, action: Iden
     setBusy(true); setError('');
     try {
       const {publication} = await props.action({action: 'publication'});
-      if(publication.pending) throw new Error(I18n.format('BlahProfileNeedsPublication', true));
+      if(publication!.pending) throw new Error(I18n.format('BlahProfileNeedsPublication', true));
       if(!controller.signal.aborted) await props.onReady();
     } catch(error) { if(!controller.signal.aborted) setError(identityErrorText(error, props.identity.cutoff) || (error as Error).message); }
     finally { setBusy(false); }
@@ -95,7 +95,7 @@ export function BlahPublicationCard(props: {identity: IdentityView, action: Iden
       <p>{i18n('BlahProfileHosting', [<code dir="ltr">{`https://${props.identity.domain}/.well-known/blah/profile.cbor`}</code> as HTMLElement])}</p>
       <Button text="BlahExportProfile" onClick={async() => {
         const {identity} = await props.action({action: 'inspect'});
-        if(!controller.signal.aborted) exportProfile('profile.cbor', new Uint8Array(identity.profile));
+        if(!controller.signal.aborted) exportProfile('profile.cbor', new Uint8Array(identity!.profile));
       }} />
       <Button primaryFilled text="BlahSignIn" disabled={busy()} onClick={check} />
     </>}>

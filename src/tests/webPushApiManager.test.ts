@@ -66,7 +66,7 @@ describe('Blah Web Push subscriptions', () => {
     expect(pushManager.getSubscription).toHaveBeenCalledTimes(2);
     expect(pushManager.subscribe).not.toHaveBeenCalled();
     expect(manager.isAvailable).toBe(true);
-    manager.setUpServiceWorkerChannel();
+    manager.start();
     await vi.advanceTimersByTimeAsync(0);
     expect(addEventListener).toHaveBeenCalledWith('pushClick', expect.any(Function));
     expect(invokeVoid).toHaveBeenCalledWith('pushPing', expect.objectContaining({localNotifications: true}));
@@ -104,7 +104,7 @@ describe('Blah Web Push subscriptions', () => {
 
   it('waits for old subscription removal before subscribing with the build key', async() => {
     const old = subscription([1, 2]);
-    let finish: (value: boolean) => void;
+    let finish!: (value: boolean) => void;
     old.unsubscribe.mockReturnValue(new Promise<boolean>((resolve) => finish = resolve));
     pushManager.getSubscription.mockResolvedValue(old);
 

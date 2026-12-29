@@ -9,7 +9,7 @@ async function grant(seed = true) {
   await numberIdentity(1, '42');
   const current = await identityAction(1, {action: 'inspect'});
   const device = await (await diemClient()).deviceKeys.generate();
-  const {identity} = await certifyLinkedDevice(1, current.identity.id, device.publicKey);
+  const {identity} = await certifyLinkedDevice(1, current.identity!.id, device.publicKey);
   const secret = await openCustody(1);
   return {profile: new Uint8Array(identity.profile), domain: identity.domain, device,
     seed: seed ? secret.seed : undefined};
@@ -21,7 +21,7 @@ describe('QR opaque custody installation', () => {
     await installLinkedIdentity(2, opened, () => true);
     expect(state.transaction).toHaveBeenCalledOnce();
     expect(state.store.get('slot:2')).toBe('alice-at-home');
-    expect((await identityAction(2, {action: 'inspect'})).identity.holder).toBe(transfer);
+    expect((await identityAction(2, {action: 'inspect'})).identity!.holder).toBe(transfer);
     expect(state.store.get('custody:slot:2').device.privateKey.extractable).toBe(false);
     if(!transfer) {
       await expect(linkedAccountIdentity(2)).rejects.toMatchObject({type: 'BLAH_LINK_APPROVAL_REQUIRED'});

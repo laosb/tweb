@@ -1283,7 +1283,9 @@ export default class ChatContextMenu {
         for(const [peerId, mids] of this.chat.selection.selectedMids) {
           const storageKey: MessagesStorageKey = `${peerId}_${this.chat.type === ChatType.Scheduled ? 'scheduled' : 'history'}`;
           for(const mid of mids) {
-            const message = asCopyableMessage(await this.managers.appMessagesManager.getMessageFromStorage(storageKey, mid)) as Message.message;
+            const stored = await this.managers.appMessagesManager.getMessageFromStorage(storageKey, mid);
+            if(!stored) continue;
+            const message = asCopyableMessage(stored) as Message.message;
             if(!!(message.message || message.rich_message)) {
               return true;
             }

@@ -37,14 +37,14 @@ function mention(text: string) {
 
 test('an ordinary Telegram build links a mention to t.me', () => {
   const link = mention('@durov');
-  expect(link.getAttribute('href')).toBe('https://t.me/durov');
-  expect(link.getAttribute('onclick')).toBe('im(this)');
+  expect(link!.getAttribute('href')).toBe('https://t.me/durov');
+  expect(link!.getAttribute('onclick')).toBe('im(this)');
 });
 
 test('a Blah build links a mention to the DC\'s origin, and opens it itself', () => {
   mocks.blah = {discovery: true};
   links.setMeUrlPrefix(1, 'https://web.example.org/');
   const link = mention('@alice.example.com');
-  expect(link.getAttribute('href')).toBe('https://web.example.org/alice.example.com');
-  expect(link.getAttribute('onclick')).toBe('im(this)');
+  expect(link!.getAttribute('href')).toBe('https://web.example.org/alice.example.com');
+  expect(link!.getAttribute('onclick')).toBe('im(this)');
 });

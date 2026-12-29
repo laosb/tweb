@@ -42,14 +42,17 @@ export default function createSuccessionSuggestion(): PendingSuggestionControlle
   const [closed, setClosed] = createSignal(false);
   const refresh = (): void => void rootScope.managers.appAccountManager.blahSuccession({action: 'status'}).then(setStatus).catch(() => {});
   if(blah) refresh();
-  const banner = createMemo(() => status() && successionBanner(status()));
+  const banner = createMemo(() => {
+    const current = status();
+    return current && successionBanner(current);
+  });
   function SuccessionSuggestion() {
     const emoji = '🔑';
-    return <SimpleSuggestion emoji={emoji} danger={!banner().closable}
+    return <SimpleSuggestion emoji={emoji} danger={!banner()!.closable}
       title={i18n('BlahSuccessionTitle')}
-      subtitle={i18n(banner().key, banner().args)}
-      onClick={() => void act(banner(), status().cutoff, refresh)}
-      onClose={banner().closable ? () => setClosed(true) : undefined} />;
+      subtitle={i18n(banner()!.key, banner()!.args)}
+      onClick={() => void act(banner()!, status()!.cutoff, refresh)}
+      onClose={banner()!.closable ? () => setClosed(true) : undefined} />;
   }
   return {available: () => !!banner() && !closed(), component: SuccessionSuggestion};
 }

@@ -14,7 +14,7 @@ export type PeerResourceProfile = {
   profile: ResourceProfile
 } | {
   status: 'missing',
-  homeDomain: string
+  homeDomain: string | undefined
 };
 
 declare module '@layer' {

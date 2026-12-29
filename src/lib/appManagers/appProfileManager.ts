@@ -56,8 +56,8 @@ const defaultGetChannelParticipantsOptions: Required<Pick<GetChannelParticipants
 type ShareThemeSaves = {confirmed: ShareTheme | undefined, confirmedId: number, latest: number, pending: number, rolledBack: boolean};
 
 export class AppProfileManager extends AppManager {
-  public async getBlahResourceProfiles(peerIds: PeerId[]): Promise<PeerResourceProfile[]> {
-    if(!blah) return peerIds.map((): PeerResourceProfile => undefined);
+  public async getBlahResourceProfiles(peerIds: PeerId[]): Promise<(PeerResourceProfile | undefined)[]> {
+    if(!blah) return peerIds.map((): undefined => undefined);
     const homeDomain = getBlahConfig(this.getAccountNumber())?.home?.domain;
     const results = new Map<PeerId, PeerResourceProfile>();
     const users = peerIds.filter((peer) => peer.isUser());

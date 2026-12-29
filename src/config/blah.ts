@@ -61,7 +61,7 @@ export function ensureBlahConfig(slot = 1): Promise<void> {
 
 export function getBlahDc(dcId: number, slot = 1) {
   const config = getBlahConfig(slot);
-  if(blah?.discovery && (!config?.home || BigInt(config.expiresAt) <= BigInt(Math.floor(Date.now() / 1000)))) {
+  if(blah?.discovery && (!config?.home || BigInt(config.expiresAt!) <= BigInt(Math.floor(Date.now() / 1000)))) {
     throw new Error('Connect to your DC to refresh its public profile.');
   }
   if(config?.home && dcId !== 1) throw new Error('Blah homes use DC1; numeric migration is not a home change');

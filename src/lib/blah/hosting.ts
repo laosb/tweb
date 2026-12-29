@@ -17,7 +17,7 @@ export type HostedNames = {
 };
 
 /** Preserve held routing first; obsolete released-name proofs need not grow metadata forever. */
-export function portableHosting(state: HostedNames, domains: string[] = []): PortableHosting {
+export function portableHosting(state: HostedNames | undefined, domains: string[] = []): PortableHosting | undefined {
   if(!state) return;
   const labels = [...new Set([...state.held, ...hostedLabels(state.domain, domains), ...Object.keys(state.proofs)])].slice(0, 16);
   return {domain: state.domain, held: [...state.held],
@@ -45,7 +45,8 @@ export async function hostingCall<T>(call: () => Promise<T>): Promise<T> {
     const {type, code, retryAfter} = error as {type?: string, code?: string, retryAfter?: number};
     if(type?.startsWith('Blah')) throw error;
     // Identity succession's refusals keep their own codes (identityError.ts): the host's problems and the runtime's checks.
-    if(successionCodes.has(code || type)) throw {type: code || type, retryAfter: retryAfter ?? 0};
+    const problem = code || type || '';
+    if(successionCodes.has(problem)) throw {type: problem, retryAfter: retryAfter ?? 0};
     const keys: Record<string, string> = {
       'name-taken': 'BlahHostingTaken', nameTaken: 'BlahHostingTaken',
       'rate-limited': 'BlahHostingRateLimited', 'too-many-claims': 'BlahHostingTooMany',
@@ -59,7 +60,7 @@ export async function hostingCall<T>(call: () => Promise<T>): Promise<T> {
       publishedMismatch: 'BlahHostingRejected', invalidResponse: 'BlahHostingRejected',
       unexpectedStatus: 'BlahHostingRejected', tooLarge: 'BlahHostingRejected'
     };
-    throw {type: keys[code || type] || (type === 'hostingProblem' ? 'BlahHostingRejected' : 'BlahHostingUnreachable'), retryAfter: retryAfter ?? 0};
+    throw {type: keys[problem] || (type === 'hostingProblem' ? 'BlahHostingRejected' : 'BlahHostingUnreachable'), retryAfter: retryAfter ?? 0};
   }
 }
 
@@ -73,7 +74,7 @@ const successionCodes = new Set(['invalid-succession', 'succession-closed', 'ide
  * left for the caller to remove when the DC accepts the succession. A failure that says nothing moved (a refusal
  * by the host, or the runtime's before sending) carries `nothingMoved` (`transferOutcomeUnknown`).
  */
-export async function transferHosted(id: string, successorId: string, profile: number[], record: number[]): Promise<HostedNames> {
+export async function transferHosted(id: string, successorId: string, profile: number[], record: number[]): Promise<HostedNames | undefined> {
   const state = await stored<HostedNames>('hosting:' + id);
   if(!state?.held.length) return;
   let unknown = false;
@@ -92,7 +93,7 @@ export async function transferHosted(id: string, successorId: string, profile: n
       return moved;
     });
   } catch(error) {
-    throw unknown ? error : Object.assign(error, {nothingMoved: true});
+    throw unknown ? error : Object.assign(error as object, {nothingMoved: true});
   }
 }
 
@@ -107,9 +108,9 @@ const clientErrors = new Set(['invalidLabel', 'nameTaken', 'unsolvable', 'invali
  */
 export function transferOutcomeUnknown(error: unknown) {
   const {type, code, status} = (error ?? {}) as {type?: string, code?: string, status?: number};
-  if(status >= 500) return true;
+  if((status ?? 0) >= 500) return true;
   if(type === 'hostingProblem') return code === 'identity-succeeded';
-  return !clientErrors.has(type);
+  return !clientErrors.has(type!);
 }
 
 /**
@@ -123,7 +124,7 @@ export async function probeHostedNames(domains: string[], id?: string): Promise<
   let domain: string;
   try { domain = profileDomain(domains[0]); } catch{ return; }
   if(!api) return;
-  let found: HostedNames;
+  let found: HostedNames | undefined;
   try {
     const policy = await api.policy(domain);
     if(policy.domain === domain && policy.apex === true) found = {domain, held: ['@'], proofs: {}};
@@ -153,8 +154,9 @@ export async function planHostedName(domain: string, label: string, id: string):
 
 /** Caller serializes custody. Public metadata advances only after an acknowledged PUT. */
 export async function publishHosted(id: string, profile: number[], domains: string[]): Promise<boolean> {
-  let state = await stored<HostedNames>('hosting:' + id);
-  if(!state) return false;
+  const saved = await stored<HostedNames>('hosting:' + id);
+  if(!saved) return false;
+  let state = saved;
   const desired = hostedLabels(state.domain, domains);
   if(!desired.length && !state.held.length && !state.pending) return false;
   await hostingCall(async() => {
@@ -164,9 +166,10 @@ export async function publishHosted(id: string, profile: number[], domains: stri
       await stored('hosting:' + id, state);
     }
     async function send() {
+      const pending = state.pending!;
       try {
-        const proofs = Object.fromEntries(Object.entries(state.proofs).filter(([label]) => state.pending.labels.includes(label) && !state.held.includes(label)));
-        const result = await api.publish(state.domain, state.pending.profile, {via: state.pending.via, proofs});
+        const proofs = Object.fromEntries(Object.entries(state.proofs).filter(([label]) => pending.labels.includes(label) && !state.held.includes(label)));
+        const result = await api.publish(state.domain, pending.profile, {via: pending.via, proofs});
         await acknowledged(hostedLabels(state.domain, result.domains));
       } catch(error) {
         // A completed final release has no held route for its idempotent retry.
@@ -176,13 +179,13 @@ export async function publishHosted(id: string, profile: number[], domains: stri
           state = {...state, held: state.held.filter((label) => !problem.labels?.some((entry) => entry.label === label))};
         }
         if(problem.type === 'hostingProblem' && problem.code === 'host-not-listed' &&
-          !state.pending.labels.length && state.held.length) {
+          !pending.labels.length && state.held.length) {
           const names = await api.plan(state.domain, state.held, id);
           if(names.every((name) => name.status !== 'held')) { await acknowledged([]); return; }
         }
         // A definite refusal permits a corrected revision. Transport failures retain exact bytes.
         if(['hostingProblem', 'invalidProof', 'invalidLabel', 'noHostedName', 'hostNotListed', 'domainMismatch',
-          'unsolvable', 'unsupportedAlgorithm'].includes((error as {type?: string}).type)) {
+          'unsolvable', 'unsupportedAlgorithm'].includes((error as {type?: string}).type!)) {
           state = {...state, pending: undefined};
           await stored('hosting:' + id, state);
         }

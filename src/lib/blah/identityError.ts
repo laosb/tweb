@@ -24,7 +24,7 @@ const dated = new Set<LangPackKey>(['BlahIdentityRetired', 'BlahSuccessionClosed
 /** The text key for an identity error, else undefined. Reads `type`, a host problem's `code`, then `message`. */
 export function identityErrorKey(cause: unknown): LangPackKey | undefined {
   const error = cause as IdentityError;
-  const key = (code: string) => Object.prototype.hasOwnProperty.call(keys, code ?? '') ? keys[code] : undefined;
+  const key = (code = '') => Object.prototype.hasOwnProperty.call(keys, code) ? keys[code] : undefined;
   return error ? key(error.type) || (error.type === 'hostingProblem' ? key(error.code) : undefined) || key(error.message) : undefined;
 }
 

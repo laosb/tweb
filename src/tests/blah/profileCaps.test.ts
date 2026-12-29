@@ -32,7 +32,7 @@ describe('profile size caps', () => {
     const fetch = vi.fn(async(_url: string, _init: RequestInit) => new Response(largeProfile(maximumProfileBytes), {headers: {'Content-Type': 'application/cbor'}}));
     vi.stubGlobal('fetch', fetch);
     try {
-      expect((await fetchProfile('alice.example.org')).length).toBe(maximumProfileBytes);
+      expect((await fetchProfile('alice.example.org'))!.length).toBe(maximumProfileBytes);
       fetch.mockResolvedValueOnce(new Response(largeProfile(maximumProfileBytes + 1), {headers: {'Content-Type': 'application/cbor'}}));
       await expect(fetchProfile('alice.example.org')).rejects.toThrow('Profile is too large.');
     } finally { vi.unstubAllGlobals(); }

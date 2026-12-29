@@ -38,7 +38,7 @@ export function resolveBlahApplication(): Promise<void> {
   return pending ??= (async() => {
     try {
       const pair = await Promise.race([
-        fetchApplicationPair(application.domain),
+        fetchApplicationPair(application!.domain!),
         new Promise<undefined>((resolve) => setTimeout(resolve, resolveTimeout))
       ]);
       if(pair) {

@@ -21,8 +21,8 @@ for(const rtl of [false, true]) {
     const continueButton = dialog.getByRole('button', {name: 'Continue', exact: true});
     await expect(continueButton).toBeDisabled();
     for(const input of await dialog.locator('input[list]').all()) {
-      const label = await input.evaluate((element: HTMLInputElement) => element.labels?.[0]?.textContent || element.closest('.input-field').textContent);
-      await input.fill(words[Number(label.match(/\d+/)[0]) - 1]);
+      const label = await input.evaluate((element: HTMLInputElement) => element.labels?.[0]?.textContent || element!.closest('.input-field')!.textContent);
+      await input.fill(words[Number(label!.match(/\d+/)![0]) - 1]);
     }
     await continueButton.click();
     await expect(dialog.getByRole('button', {name: 'Export public profile', exact: true})).toBeVisible();

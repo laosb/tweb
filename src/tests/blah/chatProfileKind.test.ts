@@ -39,6 +39,6 @@ describe('chat identity kind by id band', () => {
     expect(canBindChatIdentity({_: 'community', id: COMMUNITY_BAND_START, pFlags: {creator: true}} as Chat)).toBe(true);
     expect(canBindChatIdentity({_: 'community', id: COMMUNITY_BAND_START, pFlags: {}} as Chat)).toBe(false);
     expect(canBindChatIdentity({_: 'chat', id: 8, pFlags: {creator: true}} as Chat)).toBe(false);
-    expect(canBindChatIdentity(undefined)).toBe(false);
+    expect(canBindChatIdentity(undefined!)).toBe(false);
   });
 });

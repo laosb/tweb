@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
-const mock = vi.hoisted(() => ({toast: vi.fn(), close: undefined as (() => void)}));
+const mock = vi.hoisted(() => ({toast: vi.fn(), close: undefined as (() => void) | undefined}));
 vi.mock('@components/toast', () => ({toastNew: mock.toast}));
 vi.mock('@components/buttonTsx', () => ({default: (): undefined => undefined}));
 vi.mock('@lib/blah/IdentityInput', () => ({default: (): undefined => undefined}));

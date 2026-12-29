@@ -25,8 +25,8 @@ it('brands the page title, metadata and every favicon without rewriting app code
     'assets/blah/logo.svg',
     'assets/blah/icon-512.png'
   ]);
-  expect(document.querySelector('[property="og:image"]').getAttribute('content')).toBe('assets/blah/icon-512.png');
-  expect(document.querySelector('script').outerHTML).toBe(parseHtml(html).querySelector('script').outerHTML);
+  expect(document!.querySelector('[property="og:image"]')!.getAttribute('content')).toBe('assets/blah/icon-512.png');
+  expect(document!.querySelector('script')!.outerHTML).toBe(parseHtml(html)!.querySelector('script')!.outerHTML);
   expect(brandBlahHtml(branded)).toBe(branded);
 });
 
@@ -119,7 +119,7 @@ it.each(['src/lang.ts', 'src/langSign.ts'])('transforms only values in %s withou
   expect(Object.keys(brandedValues)).toEqual(Object.keys(originalValues));
   for(const [key, value] of Object.entries(originalValues)) {
     expect(brandedValues[key]).toEqual(typeof(value) === 'string' ? brandBlahText(value) :
-      Object.fromEntries(Object.entries(value).map(([form, text]) => [form, brandBlahText(text)])));
+      Object.fromEntries(Object.entries(value!).map(([form, text]) => [form, brandBlahText(text)])));
   }
   expect(brandedValues[filename === 'src/lang.ts' ? 'AppName' : 'Login.Title'])
   .toBe(filename === 'src/lang.ts' ? 'Blah' : 'Sign in to Blah');

@@ -4,8 +4,8 @@ import type {DiemClient, CryptoBackend} from '@blahdiem/diem';
 declare const __BLAH_DIEM_RUNTIME_URL__: string;
 export const diemRuntimeURL = __BLAH_DIEM_RUNTIME_URL__;
 
-let ready: Promise<DiemClient>;
-let loaded: DiemClient;
+let ready: Promise<DiemClient> | undefined;
+let loaded: DiemClient | undefined;
 export function diemClient(): Promise<DiemClient> {
   return ready ??= (async() => {
     const {createDiem}: typeof import('@blahdiem/diem') = await import(/* @vite-ignore */ diemRuntimeURL);

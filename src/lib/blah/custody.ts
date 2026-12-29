@@ -29,8 +29,8 @@ export async function openCustody(slot: number, id?: string): Promise<IdentitySe
   const record = await stored<Custody>(custodyKey(slot, id));
   if(!record) throw new Error('BLAH_IDENTITY_REQUIRED');
   const {wrappingKey, encryptedSeed, iv, ...secret} = record;
-  const seed = encryptedSeed ? new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: new Uint8Array(iv),
-    additionalData: new TextEncoder().encode(secret.id)}, wrappingKey, new Uint8Array(encryptedSeed))) : undefined;
+  const seed = encryptedSeed ? new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: new Uint8Array(iv!),
+    additionalData: new TextEncoder().encode(secret.id)}, wrappingKey!, new Uint8Array(encryptedSeed))) : undefined;
   return {...secret, seed};
 }
 

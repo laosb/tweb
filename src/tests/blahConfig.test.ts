@@ -25,7 +25,7 @@ describe('Blah release configuration', () => {
     expect(config.dcs[0].url).toBe('wss://dc255.example.org/apiws');
     const jwk = publicKey.export({format: 'jwk'});
     expect(config.dcs[0].rsaKey).toEqual({
-      modulus: Buffer.from(jwk.n, 'base64url').toString('hex'),
+      modulus: Buffer.from(jwk.n!, 'base64url').toString('hex'),
       exponent: '010001'
     });
   });

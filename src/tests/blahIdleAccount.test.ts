@@ -43,7 +43,7 @@ it('initializes draft TTL from cached config and later events without fetching o
     getState: async() => ({appConfig: {message_typing_draft_ttl: 7}})
   }});
   await (ApiManagerMethods.prototype as any).after.call(api);
-  await listeners.get('managers_ready')();
+  await listeners.get('managers_ready')!();
   expect(manager.streamedMessageDraftTtl).toBe(7_000);
   rootScope.dispatchEvent('app_config', {message_typing_draft_ttl: 9});
   expect(manager.streamedMessageDraftTtl).toBe(9_000);

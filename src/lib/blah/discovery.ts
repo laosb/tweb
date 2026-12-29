@@ -52,7 +52,7 @@ export async function transportKey(pem: string): Promise<BlahConfig['dcs'][numbe
   if((key.algorithm as RsaKeyAlgorithm).modulusLength !== 2048) throw new Error('The DC needs a 2048-bit RSA transport key.');
   const jwk = await crypto.subtle.exportKey('jwk', key);
   const hex = (value: string) => Array.from(decode(value), (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return {modulus: hex(jwk.n), exponent: hex(jwk.e)};
+  return {modulus: hex(jwk.n!), exponent: hex(jwk.e!)};
 }
 
 function endpointURL(endpoints: DCEndpointInfo[]) {
@@ -147,11 +147,11 @@ export async function refreshDC(slot = 1): Promise<BlahConfig | undefined> {
  * Returns the new configuration only when its pin differs from `pinned`, the caller's: another tab may have
  * saved the re-keyed profile already, which this context has not installed yet. The caller installs it.
  */
-export async function followDC(slot: number, pinned: string): Promise<BlahConfig | undefined> {
+export async function followDC(slot: number, pinned: string | undefined): Promise<BlahConfig | undefined> {
   const saved = await savedDC(slot);
   if(!saved) return;
   const config = await acceptDC(saved.domain, await fetchDCProfile(saved.domain), slot);
-  return config.home.identity !== pinned ? config : undefined;
+  return config.home!.identity !== pinned ? config : undefined;
 }
 
 async function acceptDC(domain: string, profile: Uint8Array, slot: number): Promise<BlahConfig> {
@@ -161,14 +161,14 @@ async function acceptDC(domain: string, profile: Uint8Array, slot: number): Prom
   await bindHomeStorage(config.home, slot);
   await exclusively(async() => {
     const previous = await stored<SavedDC>(storageKey(slot));
-    if(previous && savedAuthority(previous) !== config.home.authority) throw new Error(boundElsewhere);
+    if(previous && savedAuthority(previous) !== config.home!.authority) throw new Error(boundElsewhere);
     try {
       checkDCUpdate(previous, domain, version);
     } catch(error) {
       if(!await unreadableSavedDC(previous)) throw error;
       checkDCUpdate(previous, domain, version, true);
     }
-    await stored<SavedDC>(storageKey(slot), {domain, profile: encode(profile), version, authority: config.home.authority});
+    await stored<SavedDC>(storageKey(slot), {domain, profile: encode(profile), version, authority: config.home!.authority});
   });
   return config;
 }

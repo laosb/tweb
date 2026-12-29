@@ -52,7 +52,7 @@ export class RSAKeysManager {
       return Promise.resolve();
     }
 
-    if(blah) this.publisKeysHex = getBlahConfig(this.accountNumber).dcs.map((dc) => dc.rsaKey);
+    if(blah) this.publisKeysHex = getBlahConfig(this.accountNumber)!.dcs.map((dc) => dc.rsaKey);
     return this.preparePromise = Promise.all(this.publisKeysHex.map((keyParsed) => {
       const RSAPublicKey = new TLSerialization();
       RSAPublicKey.storeBytes(bytesFromHex(keyParsed.modulus), 'n');

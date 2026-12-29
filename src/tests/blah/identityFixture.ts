@@ -1,7 +1,7 @@
 import {webcrypto} from 'node:crypto';
 import {afterEach, beforeEach, vi} from 'vitest';
 
-const state = vi.hoisted(() => ({store: new Map<string, any>(), published: undefined as Uint8Array,
+const state = vi.hoisted(() => ({store: new Map<string, any>(), published: undefined as Uint8Array | undefined,
   serial: 0, transaction: vi.fn(), operation: vi.fn(), publish: vi.fn(), policy: vi.fn(), plan: vi.fn(),
   succession: vi.fn(), verifySuccession: vi.fn(), transfer: vi.fn(), followDC: vi.fn(), setConfig: vi.fn()}));
 vi.mock('@config/blah', () => ({default: {home: {}}, ensureBlahConfig: async() => {},
@@ -69,7 +69,7 @@ export async function deviceID(bytes: Uint8Array) {
 }
 export async function operate(operation: string, secret: IdentitySecret, extra: any = {}, _slot = 1, kind = 'user') {
   let info = secret.profile && operation !== 'create' ? readProfile(decode(secret.profile)) :
-    {id: secret.seed[0].toString(16).padStart(2, '0').repeat(32), domains: [secret.domain], namespace: 'alice-at-home',
+    {id: secret.seed![0].toString(16).padStart(2, '0').repeat(32), domains: [secret.domain], namespace: 'alice-at-home',
       account: '', notBefore: Date.now() / 1000, expiresAt: Date.now() / 1000 + 180 * 86400, devices: [], revision: 0, kind};
   const currentID = await deviceID(secret.device.publicKey);
   if(['create', 'enroll', 'addDevice'].includes(operation)) {

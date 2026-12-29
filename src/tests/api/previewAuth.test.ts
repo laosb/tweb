@@ -296,7 +296,7 @@ describeOrSkip('preview auth', () => {
       for(const dcId of DC_IDS) {
         const key = account2Final?.[`dc${dcId}_auth_key`];
         const salt = account2Final?.[`dc${dcId}_server_salt`];
-        if(key && salt) previewSeed.authKeys[dcId] = {key, salt};
+        if(key && salt) previewSeed.authKeys[dcId as keyof typeof previewSeed.authKeys] = {key, salt};
       }
 
       const outPath = process.env.PREVIEW_SEED_OUT || './tmp/seed-preview.json';

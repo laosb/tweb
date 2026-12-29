@@ -3,7 +3,7 @@ import decode from '@helpers/string/base64ToBytes';
 
 export {encode, decode};
 const databaseName = 'blah-device-custody-v1';
-let database: Promise<IDBDatabase>;
+let database: Promise<IDBDatabase> | undefined;
 let epoch: number;
 
 function open() {

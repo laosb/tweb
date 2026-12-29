@@ -96,7 +96,7 @@ describe('N device-link state machine', () => {
     mock.begin.mockClear();
     const reloaded = harness();
     const result = await begin(reloaded);
-    expect(result.loginToken._).toBe('auth.loginTokenSuccess');
+    expect(result.loginToken!._).toBe('auth.loginTokenSuccess');
     expect(mock.begin).not.toHaveBeenCalled();
     expect(mock.install).toHaveBeenCalledOnce();
     expect(reloaded.invokeApi.mock.calls[0][2]).not.toHaveProperty('blahDeviceLink');
@@ -184,7 +184,7 @@ describe('N device-link state machine', () => {
   it('cancel clears private buffers and timers, and drops a response arriving late', async() => {
     const h = harness();
     await begin(h);
-    let finish: (result: unknown) => void;
+    let finish!: (result: unknown) => void;
     h.invokeApi.mockReturnValueOnce(new Promise(resolve => finish = resolve));
     const polling = h.run({action: 'poll'});
     const rejected = expect(polling).rejects.toMatchObject({type: 'BLAH_LINK_CANCELLED'});
@@ -212,7 +212,7 @@ describe('N device-link state machine', () => {
     const h = harness();
     await begin(h);
     h.invokeApi.mockResolvedValueOnce({response: responseBytes});
-    let finish: (value: unknown) => void;
+    let finish!: (value: unknown) => void;
     mock.open.mockReturnValueOnce(new Promise(resolve => finish = resolve));
     const polling = h.run({action: 'poll'});
     const rejected = expect(polling).rejects.toMatchObject({type: 'BLAH_LINK_CANCELLED'});
@@ -341,7 +341,7 @@ describe('O device-link approval', () => {
     h.invokeApi.mockResolvedValue({_: 'authorization'});
     await h.run({action: 'accept'});
     expect(mock.respond.mock.calls.map(([, input]) => !!input.seed)).toEqual([true, false]);
-    expect(h.invokeApi.mock.lastCall[2]).toMatchObject({blahDeviceLink: replacement});
+    expect(h.invokeApi.mock.lastCall![2]).toMatchObject({blahDeviceLink: replacement});
   });
 
   it.each(['LOGIN_TOKEN_EXPIRED', 'LOGIN_TOKEN_INVALID'])('does not retry terminal %s', async(type) => {

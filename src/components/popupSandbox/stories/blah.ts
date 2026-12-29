@@ -16,25 +16,25 @@ function fixtureAction(initial = identityFixture()): IdentityActions {
   return async(request) => {
     if(request.action === 'attempt') return {};
     if(request.action === 'generateWords' || request.action === 'words') return {words};
-    if(request.action === 'domains') identity = {...identity, domains: request.domains};
+    if(request.action === 'domains') identity = {...identity, domains: request.domains!};
     if(request.action === 'enterWords') identity = {...identity, holder: true};
     if(request.action === 'removeWords') identity = {...identity, holder: false};
     if(request.action === 'home') {
-      const {slot} = identity.hosting;
+      const {slot} = identity.hosting!;
       const current = request.domain === slot.domain;
       identity = {...identity, account: '', hosting: {dc: current ? slot.dc : '3c'.repeat(32), domain: request.domain,
-        epoch: String(Number(identity.hosting.epoch) + 1), current, repointPending: false, slot}};
+        epoch: String(Number(identity.hosting!.epoch) + 1), current, repointPending: false, slot}};
     }
     if(request.action === 'publication') return {publication: {profile: [], pending: true}};
     if(request.action === 'hostingPlan') {
-      const {label} = request.hosted;
+      const {label} = request.hosted!;
       if(label === 'offline') throw {type: 'BlahHostingUnreachable'};
       return {hostingPlan: {label, status: label === 'taken' ? 'taken' : 'needsProof', requiredBits: 0, puzzle: null}};
     }
     if(request.action === 'hostingClaim') {
-      const {domain, label, proofs} = request.hosted;
+      const {domain, label, proofs} = request.hosted!;
       identity = {...identity, domain: label + '.' + domain, domains: [label + '.' + domain], publicationPending: false,
-        hostedNames: {domain, held: [label], proofs}};
+        hostedNames: {domain, held: [label], proofs: proofs || {}}};
     }
     if(request.action === 'hostingCapability') return {hostingAvailable: true};
     if(request.action === 'hostingStatus') return {available: true};

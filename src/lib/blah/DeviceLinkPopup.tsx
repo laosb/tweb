@@ -26,7 +26,7 @@ export default function showDeviceLinkPopup(props: Props) {
   const manager = props.managers.appAccountManager;
   const custodyManager = bindManagersToAccount(props.managers, getManagersSession(props.managers).accountNumber).appAccountManager;
   let closed = false;
-  let stream: MediaStream;
+  let stream: MediaStream | undefined;
   let cameraGeneration = 0;
   let scanTimer: ReturnType<typeof setTimeout>;
   function stopCamera() {
@@ -46,8 +46,8 @@ export default function showDeviceLinkPopup(props: Props) {
     const [scanning, setScanning] = createSignal(false);
     const [cameraAvailable, setCameraAvailable] = createSignal(false);
     let input: HTMLInputElement;
-    let video: HTMLVideoElement;
-    let actionButton: HTMLElement;
+    let video!: HTMLVideoElement;
+    let actionButton!: HTMLElement;
     const Detector = (globalThis as typeof globalThis & {BarcodeDetector?: DetectorClass}).BarcodeDetector;
     onMount(async() => {
       focusWhenSettled(input, () => !closed);
@@ -77,7 +77,7 @@ export default function showDeviceLinkPopup(props: Props) {
       setMessage('');
       setScanning(true);
       try {
-        const detector = new Detector({formats: ['qr_code']});
+        const detector = new Detector!({formats: ['qr_code']});
         const camera = await getStream({video: {facingMode: {ideal: 'environment'}}, audio: false});
         if(closed || generation !== cameraGeneration || phase() !== 'scan' || !scanning()) { camera.getTracks().forEach((track) => track.stop()); return; }
         stream = camera;
@@ -135,7 +135,7 @@ export default function showDeviceLinkPopup(props: Props) {
         </form>
       </Show>
       <Show when={phase() === 'confirm'}>
-        <p dir="auto">{i18n('BlahLinkConfirm', [<b dir="auto">{info().label}</b> as HTMLElement])}</p>
+        <p dir="auto">{i18n('BlahLinkConfirm', [<b dir="auto">{info()!.label}</b> as HTMLElement])}</p>
         <Row>
           <Row.CheckboxField><CheckboxField checked={transfer()} disabled={busy()} onChange={setTransfer} /></Row.CheckboxField>
           <Row.Title>{i18n('BlahLinkTransfer')}</Row.Title>
@@ -143,8 +143,8 @@ export default function showDeviceLinkPopup(props: Props) {
         <Button ref={actionButton} primaryFilled text="BlahLinkApprove" disabled={busy()} onClick={() => run(prepare)} />
       </Show>
       <Show when={phase() === 'publish'}>
-        <p dir="auto">{i18n('BlahLinkPublish', [<bdi dir="ltr">{`https://${info().identity.domain}/.well-known/blah/profile.cbor`}</bdi> as HTMLElement])}</p>
-        <Button text="BlahExportProfile" onClick={() => exportProfile('profile.cbor', new Uint8Array(info().identity.profile))} />
+        <p dir="auto">{i18n('BlahLinkPublish', [<bdi dir="ltr">{`https://${info()!.identity!.domain}/.well-known/blah/profile.cbor`}</bdi> as HTMLElement])}</p>
+        <Button text="BlahExportProfile" onClick={() => exportProfile('profile.cbor', new Uint8Array(info()!.identity!.profile))} />
         <Button ref={actionButton} primaryFilled text="Continue" disabled={busy()} onClick={() => run(accept)} />
       </Show>
       <p role="status">{busy() ? i18n('PleaseWait') : message()}</p>

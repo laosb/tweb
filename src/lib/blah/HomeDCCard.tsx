@@ -23,7 +23,7 @@ export default function HomeDCCard() {
   let cancelled = false;
   let edited = false;
   const isGone = () => cancelled || isLeaving();
-  let form: HTMLFormElement;
+  let form!: HTMLFormElement;
   const field = new InputField({
     label: 'BlahDCDomain', plainText: true, name: 'dc-domain', required: true,
     autocomplete: 'url',

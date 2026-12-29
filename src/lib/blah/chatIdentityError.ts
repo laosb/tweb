@@ -19,7 +19,7 @@ export function chatIdentityError(cause: unknown, claiming = false) {
       keys[code] = 'BlahChatClaimJoinFirst';
     }
   }
-  if(/^FLOOD_WAIT_\d+$/.test(code)) return I18n.format('BlahChatFloodWait', true, [code.slice(11)]);
-  const key = keys[code];
+  if(code && /^FLOOD_WAIT_\d+$/.test(code)) return I18n.format('BlahChatFloodWait', true, [code.slice(11)]);
+  const key = code ? keys[code] : undefined;
   return key ? I18n.format(key, true) : identityErrorText(error) || code || I18n.format('Error.AnError', true);
 }

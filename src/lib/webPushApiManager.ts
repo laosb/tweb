@@ -77,14 +77,14 @@ export class WebPushApiManager extends EventListenerBase<{
     this.localNotificationsAvailable = false;
   }
 
-  private async getValidSubscription(pushManager: PushManager) {
+  private async getValidSubscription(pushManager: PushManager): Promise<PushSubscription | null> {
     const subscription = await pushManager.getSubscription();
     if(Blah && subscription) {
       const key = subscription.options.applicationServerKey;
       if(!App.pushServerKey || !key || !bytesCmp(new Uint8Array(key), base64ToBytes(App.pushServerKey))) {
         // Never register a token belonging to an earlier build's VAPID key.
         await subscription.unsubscribe();
-        return;
+        return null;
       }
     }
 
@@ -114,10 +114,10 @@ export class WebPushApiManager extends EventListenerBase<{
 
     this.log('subscribing');
     return navigator.serviceWorker.ready.then((reg) => {
-      const existing = Blah ? this.getValidSubscription(reg.pushManager) : Promise.resolve(undefined);
+      const existing = Blah ? this.getValidSubscription(reg.pushManager) : Promise.resolve(null);
       return existing.then((subscription) => {
         if(Blah && !App.pushServerKey) {
-          return;
+          return null;
         }
 
         return subscription || reg.pushManager.subscribe({

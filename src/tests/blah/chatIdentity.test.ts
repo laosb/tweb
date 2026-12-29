@@ -25,7 +25,7 @@ import {chatIdentityAction, ChatIdentityChange} from '@lib/blah/chatIdentity';
 import {forgetLocalChatIds} from '@lib/blah/chatLocalId';
 
 const chat = {_: 'channel', id: 25, title: 'News', pFlags: {creator: true}};
-const updates = {_: 'updates', chats: [chat], users: [], updates: []} as Updates.updates;
+const updates = {_: 'updates', chats: [chat], users: [], updates: []} as unknown as Updates.updates;
 const community = {_: 'community', id: 1_002_147_483_650, title: 'Hub', pFlags: {creator: true}};
 function managers() {
   return {
@@ -136,7 +136,7 @@ it.each(['title', 'about', 'photo', 'toggle'] as const)('wraps the first %s edit
 it('accepts CHAT_NOT_MODIFIED only after confirming the same channel identity', async() => {
   const manager = managers();
   manager.apiManager.invokeApi.mockRejectedValueOnce({type: 'CHAT_NOT_MODIFIED'}).mockResolvedValueOnce([{id: '25', profile: [1]}] as any);
-  expect((await bind(manager, {action: 'edit', chatId: 25, title: 'News'})).result.chatId).toBe(25);
+  expect((await bind(manager, {action: 'edit', chatId: 25, title: 'News'})).result!.chatId).toBe(25);
   expect(mock.verify).toHaveBeenCalled();
 });
 
@@ -162,7 +162,7 @@ it('resumes after numbering failure without creating a second chat', async() => 
   mock.diem.mockRejectedValueOnce(new Error('Could not save'));
   await expect(bind(manager, change)).rejects.toThrow('Could not save');
   expect(mock.store.get('metadata:resource')).toMatchObject({chatId: 25, title: 'News'});
-  expect((await bind(manager, change)).result.chatId).toBe(25);
+  expect((await bind(manager, change)).result!.chatId).toBe(25);
   expect(manager.apiManager.invokeApi).toHaveBeenCalledOnce();
 });
 
@@ -216,7 +216,7 @@ it('binds an existing community by a no-op edit only after confirming its commun
   mock.store.set('metadata:resource', {kind: 'channel', profileKind: 'community'});
   manager.apiManager.invokeApi.mockRejectedValueOnce({type: 'CHAT_NOT_MODIFIED'}).mockResolvedValueOnce([{id: String(community.id), profile: [1]}] as any);
   mock.verify.mockResolvedValue({kind: 'community', id: 'resource', home: {dc: 'home'}});
-  expect((await bind(manager, {action: 'edit', chatId: community.id, title: 'Hub'})).result.chatId).toBe(community.id);
+  expect((await bind(manager, {action: 'edit', chatId: community.id, title: 'Hub'})).result!.chatId).toBe(community.id);
   expect(manager.apiManager.invokeApi).toHaveBeenNthCalledWith(1, 'channels.editTitle', expect.anything(), expect.objectContaining({blahResourceIdentity: 'resource'}));
   // A `channel` profile at a community-band id is not this binding.
   manager.apiManager.invokeApi.mockRejectedValueOnce({type: 'CHAT_NOT_MODIFIED'}).mockResolvedValueOnce([{id: String(community.id), profile: [1]}] as any);

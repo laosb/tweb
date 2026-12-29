@@ -5,7 +5,7 @@ import Row from '@components/rowTsx';
 import Section from '@components/section';
 import confirmationPopup from '@components/confirmationPopup';
 import PopupElement, {createPopup, usePopupContext} from '@components/popups/indexTsx';
-import type {JSX} from 'solid-js';
+import type {JSX, Signal} from 'solid-js';
 import {showHostedNameChooser} from '@lib/blah/HostedNameChooser';
 import {hostingMessage} from '@lib/blah/hostingMessage';
 import {i18n} from '@lib/langPack';
@@ -28,13 +28,14 @@ export type DetailsProps = {
   summary: IdentitySummary,
   identity?: IdentityView,
   action: IdentityActions,
-  onIdentity: (identity: IdentityView) => void
+  onIdentity: (identity?: IdentityView) => void
 };
 export type DetailsTabPayload = DetailsProps & {session: ReturnType<typeof detailsSession>};
 
 export function IdentityDetails(props: DetailsTabPayload) {
   const managers = bindManagersToSession(rootScope.managers);
-  const [identity, setIdentity] = createSignal(props.identity);
+  // none before the first `inspect` of a list entry; all that reads its fields stands under `identity()` in the view
+  const [identity, setIdentity] = createSignal(props.identity) as Signal<IdentityView>;
   const [pending, setPending] = createSignal(0);
   const busy = () => pending() > 0;
   const [message, setMessage] = createSignal<JSX.Element>('');
@@ -61,7 +62,7 @@ export function IdentityDetails(props: DetailsTabPayload) {
       const {publication} = await props.session.action({action: 'publication'});
       if(props.session.isClosed() || check !== publicationCheck) return;
       // A renewal may have completed while the host was being read.
-      if(publication?.profile.length === identity()?.profile.length &&
+      if(publication && publication.profile.length === identity()?.profile.length &&
         publication.profile.every((byte, index) => byte === identity().profile[index])) {
         setPublicationPending(publication.pending);
       }
@@ -116,7 +117,7 @@ export function IdentityDetails(props: DetailsTabPayload) {
         try {
           // Publication can fail after a new revision has already been saved.
           const result = await props.session.action({action: 'inspect'});
-          if(!props.session.isClosed()) { accept(result.identity); void checkPublication(); }
+          if(!props.session.isClosed()) { accept(result.identity!); void checkPublication(); }
         } catch{}
       }
       if(!props.session.isClosed()) {
@@ -136,21 +137,21 @@ export function IdentityDetails(props: DetailsTabPayload) {
     if(await run({action: 'domains', domains: [...identity().domains, domain]})) setNewDomain('');
   }
 
-  const homeLabel = () => identity().hosting.domain || identity().hosting.dc;
+  const homeLabel = () => identity().hosting!.domain || identity().hosting!.dc;
 
   /** Any DC by domain; the viewing account's DC comes first when the identity lives elsewhere. */
   function ChangeHomeForm() {
     const popup = usePopupContext();
     const [domain, setDomain] = createSignal('');
     const [submitting, setSubmitting] = createSignal(false);
-    const slot = identity().hosting.slot;
+    const slot = identity().hosting!.slot;
     const choose = async(target: string) => {
       target = target.trim().toLowerCase();
       if(submitting() || !target || props.session.isClosed()) return;
       try {
         await confirmationPopup({
           titleLangKey: 'BlahChangeHomeDC',
-          descriptionLangKey: identity().hosting.account ? 'BlahChangeHomeWarning' : 'BlahChangeHomeUnallocated',
+          descriptionLangKey: identity().hosting!.account ? 'BlahChangeHomeWarning' : 'BlahChangeHomeUnallocated',
           descriptionLangArgs: [homeLabel(), target],
           button: {langKey: 'BlahChangeHomeConfirm', isDanger: true}
         });
@@ -160,7 +161,7 @@ export function IdentityDetails(props: DetailsTabPayload) {
       setSubmitting(false);
     };
     return <form class={styles.panel} onSubmit={(event) => { event.preventDefault(); void choose(domain()); }}>
-      <Show when={!identity().hosting.current}>
+      <Show when={!identity().hosting!.current}>
         <Row clickable={() => void choose(slot.domain)} disabled={submitting()}>
           <Row.Icon icon="data" /><Row.Title>{slot.domain}</Row.Title><Row.Subtitle>{i18n('BlahThisAccountDC')}</Row.Subtitle>
         </Row>
@@ -195,12 +196,12 @@ export function IdentityDetails(props: DetailsTabPayload) {
         <Row><Row.Icon icon="time_filled" /><Row.Title>{new Date(identity().expiresAt * 1000).toLocaleString()}</Row.Title><Row.Subtitle>{i18n('BlahProfileExpires')}</Row.Subtitle></Row>
       </Section>
       <Show when={identity().hosting}>
-        <Section name="BlahHomeDC" caption={identity().hosting.repointPending ? 'BlahHomeRepointPending' : identity().hosting.current ? 'BlahHomeDCHelp' : 'BlahHostedElsewhere'}
-          captionArgs={[identity().hosting.slot.domain]}>
+        <Section name="BlahHomeDC" caption={identity().hosting!.repointPending ? 'BlahHomeRepointPending' : identity().hosting!.current ? 'BlahHomeDCHelp' : 'BlahHostedElsewhere'}
+          captionArgs={[identity().hosting!.slot.domain]}>
           <Row><Row.Icon icon="data" />
-            <Row.Title>{identity().hosting.domain || <code class={styles.identifier} title={identity().hosting.dc}>{identity().hosting.dc}</code>}</Row.Title>
-            <Row.Subtitle>{i18n(identity().hosting.current ? 'BlahThisAccountDC' : 'BlahOtherDC')}</Row.Subtitle></Row>
-          <Row><Row.Icon icon="user" /><Row.Title>{identity().hosting.account || i18n('BlahUserIDNotAllocated')}</Row.Title>
+            <Row.Title>{identity().hosting!.domain || <code class={styles.identifier} title={identity().hosting!.dc}>{identity().hosting!.dc}</code>}</Row.Title>
+            <Row.Subtitle>{i18n(identity().hosting!.current ? 'BlahThisAccountDC' : 'BlahOtherDC')}</Row.Subtitle></Row>
+          <Row><Row.Icon icon="user" /><Row.Title>{identity().hosting!.account || i18n('BlahUserIDNotAllocated')}</Row.Title>
             <Row.Subtitle>{i18n('BlahUserID')}</Row.Subtitle></Row>
           <Show when={identity().holder}><Row clickable={changeHome} disabled={busy()}><Row.Icon icon="replace" /><Row.Title>{i18n('BlahChangeHomeDC')}</Row.Title></Row></Show>
         </Section>
@@ -270,7 +271,7 @@ export function IdentityDetails(props: DetailsTabPayload) {
 }
 
 export default function showIdentityDetails(props: DetailsProps) {
-  const session = detailsSession(props.action, props.summary.id, () => props.onIdentity(undefined));
+  const session = detailsSession(props.action, props.summary.id, () => props.onIdentity());
   function Content() {
     return <IdentityDetails {...props} session={session} />;
   }

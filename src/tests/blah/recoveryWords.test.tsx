@@ -28,7 +28,7 @@ describe('recovery word controls', () => {
   });
   it('rejects biased bytes and duplicates before selecting sorted positions', () => {
     const bytes = [255, 240, 23, 23, 0, 46];
-    vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => { new Uint8Array(array.buffer, array.byteOffset, array.byteLength)[0] = bytes.shift(); return array; });
+    vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => { new Uint8Array(array.buffer, array.byteOffset, array.byteLength)[0] = bytes.shift()!; return array; });
     expect(verificationPositions()).toEqual([0, 22, 23]);
     expect(bytes).toHaveLength(0);
   });
@@ -36,9 +36,9 @@ describe('recovery word controls', () => {
     vi.useFakeTimers(); const done = vi.fn();
     dispose = render(() => <WordsDisplay words={Array(24).fill('abandon')} onDone={done} />, document.body);
     expect(document.querySelectorAll('ol[dir=ltr] li')).toHaveLength(24);
-    const button = document.querySelector('button'); expect(button.disabled).toBe(true);
-    await vi.advanceTimersByTimeAsync(3000); expect(button.disabled).toBe(false);
-    button.click(); expect(done).toHaveBeenCalledOnce();
+    const button = document.querySelector('button'); expect(button!.disabled).toBe(true);
+    await vi.advanceTimersByTimeAsync(3000); expect(button!.disabled).toBe(false);
+    button!.click(); expect(done).toHaveBeenCalledOnce();
   });
   it('fills every field from a whole-phrase paste without losing positions', () => {
     const changed = vi.fn();
@@ -46,7 +46,7 @@ describe('recovery word controls', () => {
     const words = Array(23).fill('abandon').concat('art');
     const event = new Event('paste', {bubbles: true, cancelable: true});
     Object.defineProperty(event, 'clipboardData', {value: {getData: () => words.join(' ').toUpperCase()}});
-    document.querySelector('input').dispatchEvent(event);
+    document!.querySelector('input')!.dispatchEvent(event);
     expect([...document.querySelectorAll('input')].map((input) => input.value)).toEqual(words);
     expect(document.querySelectorAll('datalist option')).toHaveLength(2048);
     expect(changed).toHaveBeenLastCalledWith(words.join(' '));
@@ -56,11 +56,11 @@ describe('recovery word controls', () => {
     dispose = render(() => <WordsVerify words={wordList.slice(0, 24)} onVerified={verified} />, document.body);
     const inputs = [...document.querySelectorAll('input')];
     expect(inputs).toHaveLength(3);
-    const button = document.querySelector('button'); expect(button.disabled).toBe(true);
+    const button = document.querySelector('button'); expect(button!.disabled).toBe(true);
     for(const input of inputs) {
-      const index = Number(input.getAttribute('aria-label').match(/\d+/)[0]) - 1;
+      const index = Number(input!.getAttribute('aria-label')!.match(/\d+/)![0]) - 1;
       input.value = wordList[index]; input.dispatchEvent(new Event('input', {bubbles: true}));
     }
-    expect(button.disabled).toBe(false); button.click(); expect(verified).toHaveBeenCalledOnce();
+    expect(button!.disabled).toBe(false); button!.click(); expect(verified).toHaveBeenCalledOnce();
   });
 });

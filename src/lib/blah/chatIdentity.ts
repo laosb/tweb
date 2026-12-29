@@ -32,8 +32,8 @@ const pending = new Map<string, Promise<ChatIdentityResponse>>();
 /** The migrated basic chat is only a compatibility shell; custody belongs to its supergroup. */
 export function createdIdentityChat(updates: Updates) {
   if(updates._ !== 'updates' && updates._ !== 'updatesCombined') throw new Error('The server returned no chat.');
-  const migrated = updates.chats.find((chat) => chat._ === 'chat' && chat.migrated_to);
-  const id = migrated?._ === 'chat' && migrated.migrated_to._ === 'inputChannel' ? migrated.migrated_to.channel_id : undefined;
+  const migratedTo = updates.chats.map((chat) => chat._ === 'chat' ? chat.migrated_to : undefined).find(Boolean);
+  const id = migratedTo?._ === 'inputChannel' ? migratedTo.channel_id : undefined;
   const channel = updates.chats.find((chat) => chat._ === 'channel' && (!id || chat.id === id));
   if(!channel || channel._ !== 'channel') throw new Error('The server returned no channel identity target.');
   return channel;
@@ -115,7 +115,7 @@ async function bindChat(slot: number, managers: Managers, id: string, change: Ch
           appChatsManager.onChatUpdated(chatId, updates);
         } else if(change.about !== undefined) {
           await apiManager.invokeApi('messages.editChatAbout', {peer: appPeersManager.getInputPeerById(chatId.toPeerId(true)), about: change.about}, options);
-          appProfileManager.modifyCachedFullChat(chatId, (full) => { full.about = change.about; });
+          appProfileManager.modifyCachedFullChat(chatId, (full) => { full.about = change.about!; });
         } else {
           const updates = await apiManager.invokeApi('channels.editPhoto', {channel, photo: {_: 'inputChatUploadedPhoto', file: change.photo}}, options);
           appChatsManager.onChatUpdated(chatId, updates);
@@ -126,7 +126,7 @@ async function bindChat(slot: number, managers: Managers, id: string, change: Ch
         const profiles = await apiManager.invokeApi('blah.getChannelProfile', {id: [channel]}, {ignoreErrors: true});
         const profile = profiles.find((entry) => String(entry.id) === String(chatId));
         const verified = profile && await (await diemClient()).verifyProfile(profile.profile, Math.floor(Date.now() / 1000), {verify: verifySignature});
-        const home = getBlahConfig(slot).home;
+        const home = getBlahConfig(slot)!.home!;
         // A home naming the DC's former ID (before it re-points) is this DC's too.
         if(verified?.kind !== profileKind || verified.id !== id || !verified.home ||
           (verified.home.dc !== home.identity && verified.home.dc !== home.predecessor) ||
@@ -152,5 +152,5 @@ async function bindChat(slot: number, managers: Managers, id: string, change: Ch
     await stored('metadata:' + id, attachment);
   }
   const response = await identityAction(slot, {action: 'inspect', id});
-  return {...response, result: attachment.result || {chatId: attachment.chatId, missingInvitees: []}};
+  return {...response, result: attachment.result || {chatId: attachment.chatId!, missingInvitees: []}};
 }

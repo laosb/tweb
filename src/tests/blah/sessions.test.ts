@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import type {ApiManager} from '@appManagers/apiManager';
-const mock = vi.hoisted(() => ({identity: vi.fn(), remove: vi.fn(), binding: undefined as string}));
+const mock = vi.hoisted(() => ({identity: vi.fn(), remove: vi.fn(), binding: undefined as string | undefined}));
 vi.mock('@lib/blah/identity', () => ({identityAction: mock.identity, removeSessionDevices: mock.remove}));
 vi.mock('@lib/blah/vault', () => ({stored: async() => mock.binding}));
 import {resetIdentitySessions, retrySessionReset} from '@lib/blah/sessions';

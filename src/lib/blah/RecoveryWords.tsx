@@ -39,7 +39,7 @@ export function WordsDisplay(props: {words: string[], onDone: () => void}) {
     const timer = setTimeout(() => setReady(true), 3000);
     onCleanup(() => clearTimeout(timer));
   });
-  let description: HTMLParagraphElement;
+  let description!: HTMLParagraphElement;
   return <div class={styles.panel}>
     <p ref={description} tabIndex={-1}>{i18n('BlahRecoveryWordsWrite')}</p>
     <WordGrid words={props.words} />
@@ -104,7 +104,7 @@ export async function showRecoveryWords(action: IdentityActions, managers: AppMa
   const result = await action({action: 'words', id});
   function Content() {
     const popup = usePopupContext();
-    return <WordsDisplay words={result.words} onDone={() => popup.hide()} />;
+    return <WordsDisplay words={result.words!} onDone={() => popup.hide()} />;
   }
   createPopup(() => <PopupElement managers={managers} class={styles.setupPopup} closable>
     <PopupElement.Header><PopupElement.CloseButton /><PopupElement.Title title="BlahRecoveryWords" /></PopupElement.Header>

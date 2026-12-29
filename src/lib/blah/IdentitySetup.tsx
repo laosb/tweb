@@ -22,7 +22,7 @@ export default function showIdentitySetup(props: {action: IdentityActions, onIde
       if(busy()) return;
       setBusy(true); setError('');
       try {
-        const {identity} = await props.action({action: 'restore', kind: 'channel', domain: domain(), phrase: phrase()});
+        const identity = (await props.action({action: 'restore', kind: 'channel', domain: domain(), phrase: phrase()})).identity!;
         if(identity.kind !== 'channel') throw new Error('Enter a chat identity domain.');
         if(!closed) { props.onIdentity(identity); popup.hide(); }
       } catch(error) { if(!closed) setError((error as Error).message); }

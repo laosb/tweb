@@ -13,7 +13,7 @@ vi.mock('@lib/sessionStorage', () => ({
         else storage.set(key, structuredClone(value));
       });
     }),
-    clearsOf: async(): Promise<number> => undefined
+    clearsOf: async(): Promise<number | undefined> => undefined
   }
 }));
 vi.mock('@lib/passcode/deferredIsUsingPasscode', () => ({

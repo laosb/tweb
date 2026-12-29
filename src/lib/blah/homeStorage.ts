@@ -54,7 +54,7 @@ function visitCache(name: string, clear = false, includeSession = false) {
 /** Runs before state loading, including caches from older database layouts. */
 export async function clearAccountCaches(slot: number) {
   for(const {name} of await indexedDB.databases()) {
-    if(!isClientDatabase(name) || /-common(?:_test)?$/.test(name)) continue;
+    if(!name || !isClientDatabase(name) || /-common(?:_test)?$/.test(name)) continue;
     const account = accountDatabaseSlot(name);
     if(account ? +account !== slot : slot !== 1) continue;
     await visitCache(name, true);
@@ -67,7 +67,7 @@ async function hasUnboundCache(slot: number) {
     sessionKeys.test(key) && /userId|auth_key|^"[a-f0-9]{512}"$/.test(localStorage.getItem(key) || ''));
   const hasHome = (await Promise.all([1, 2, 3, 4].map((id) => stored('home:' + id)))).some(Boolean);
   for(const {name} of await indexedDB.databases()) {
-    if(!isClientDatabase(name)) continue;
+    if(!name || !isClientDatabase(name)) continue;
     const account = accountDatabaseSlot(name);
     if(account ? +account !== slot : slot !== 1 || hasHome) continue;
     populated ||= await visitCache(name, false, !hasHome);

@@ -2,7 +2,7 @@ import {render} from 'solid-js/web';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 const mock = vi.hoisted(() => ({link: vi.fn(), identity: vi.fn(), toast: vi.fn(), mount: undefined as any,
-  close: undefined as (() => void), hide: vi.fn(), linked: vi.fn()}));
+  close: undefined as (() => void) | undefined, hide: vi.fn(), linked: vi.fn()}));
 vi.mock('@lib/langPack', () => ({default: {format: (key: string) => key},
   i18n: (key: string, args: (string | Node)[] = []) => {
     const fragment = document.createDocumentFragment();
@@ -44,9 +44,9 @@ function button(text: string) {
 }
 async function inspect() {
   const input = host.querySelector<HTMLInputElement>('[aria-label=BlahLinkPaste]');
-  input.value = 'tg://login?token=token&blah=secret';
-  input.dispatchEvent(new Event('input', {bubbles: true}));
-  button('Continue').click();
+  input!.value = 'tg://login?token=token&blah=secret';
+  input!.dispatchEvent(new Event('input', {bubbles: true}));
+  button('Continue')!.click();
   await settle();
 }
 function mount() {
@@ -58,7 +58,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   host = document.createElement('div'); document.body.append(host);
   mock.mount = (factory: () => any) => dispose = render(factory, host);
-  mock.hide.mockImplementation(() => mock.close());
+  mock.hide.mockImplementation(() => mock.close!());
   mock.link.mockImplementation(async(request) => request.action === 'inspect' ?
     {id: 'alice', domain: 'alice.example.org', label: 'New browser'} : {});
 });
@@ -74,8 +74,8 @@ describe('holder QR approval UI', () => {
   it('keeps paste available and defaults seed transfer to off', async() => {
     mount(); await inspect();
     expect(host.textContent).toContain('New browser');
-    expect(host.querySelector<HTMLInputElement>('input[type=checkbox]').checked).toBe(false);
-    button('BlahLinkApprove').click(); await settle();
+    expect(host!.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(false);
+    button('BlahLinkApprove')!.click(); await settle();
     expect(mock.link.mock.calls.map(([request]) => request.action)).toEqual(['inspect', 'prepare', 'accept', 'cancel']);
     expect(mock.link.mock.calls[1][0]).toMatchObject({transferIdentity: false});
     expect(mock.identity).not.toHaveBeenCalled();
@@ -83,18 +83,18 @@ describe('holder QR approval UI', () => {
   });
   it('transfers the seed only after explicit selection', async() => {
     mount(); await inspect();
-    host.querySelector<HTMLInputElement>('input[type=checkbox]').click();
-    button('BlahLinkApprove').click(); await settle();
+    host!.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    button('BlahLinkApprove')!.click(); await settle();
     expect(mock.link.mock.calls[1][0]).toMatchObject({transferIdentity: true});
   });
   it('offers publication before accepting a manually hosted revision', async() => {
     mock.link.mockImplementation(async(request) => request.action === 'inspect' ?
       {label: 'New browser', id: 'alice'} : request.action === 'prepare' ?
         {manualPublication: true, identity: {domain: 'alice.example.org', profile: [1]}} : {});
-    mount(); await inspect(); button('BlahLinkApprove').click(); await settle();
+    mount(); await inspect(); button('BlahLinkApprove')!.click(); await settle();
     expect(mock.link.mock.calls.map(([request]) => request.action)).toEqual(['inspect', 'prepare']);
     expect(button('BlahExportProfile')).toBeDefined();
-    button('Continue').click(); await settle();
+    button('Continue')!.click(); await settle();
     expect(mock.linked).toHaveBeenCalledOnce();
   });
   it('shows a non-holder error without requesting a custody password', async() => {

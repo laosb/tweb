@@ -16,7 +16,7 @@ export async function signWith(signer: CryptoKey | SoftwareSigner, message: Uint
   return lowS(curve, new Uint8Array(await crypto.subtle.sign({name, hash: curve.hash}, signer, data)));
 }
 
-const fromHex = (text: string) => Uint8Array.from(text.match(/../g), (pair) => parseInt(pair, 16));
+const fromHex = (text: string) => Uint8Array.from(text.match(/../g)!, (pair) => parseInt(pair, 16));
 type Curve = {size: number, hash: string, n: Uint8Array, half: Uint8Array};
 const curves: Record<string, Curve> = {
   'P-256': {size: 32, hash: 'SHA-256',

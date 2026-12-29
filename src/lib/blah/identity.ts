@@ -67,9 +67,9 @@ async function knownDCDomain(dc: string) {
   return stored<string>('dc-domain:' + dc);
 }
 
-async function hosting({home}: ProfileInfo, slot: number): Promise<IdentityHosting> {
+async function hosting({home}: ProfileInfo, slot: number): Promise<IdentityHosting | undefined> {
   if(!home) return;
-  const current = getBlahConfig(slot).home;
+  const current = getBlahConfig(slot)!.home!;
   const repointPending = !!current.predecessor && home.dc === current.predecessor;
   const here = home.dc === current.identity || repointPending;
   return {dc: home.dc, domain: here ? current.domain : await knownDCDomain(home.dc),
@@ -124,7 +124,7 @@ export async function useIdentity<T>(slot: number, action: IdentityOperation<T>,
     };
     let info: CurrentInfo = await diem('inspect', secret, {}, slot, kind);
     if(id && info.id !== id) throw new Error('Identity custody mismatch.');
-    const {predecessor} = getBlahConfig(slot).home;
+    const {predecessor} = getBlahConfig(slot)!.home!;
     if(!info.namespace && predecessor) info = await followHome(slot, secret, info, kind, save, id);
     if(signer && !info.namespace && predecessor) {
       // Not re-pointed yet: until the cutoff `prove` answers for a home naming the DC's former ID, under that namespace.
@@ -164,12 +164,12 @@ export async function useIdentity<T>(slot: number, action: IdentityOperation<T>,
  * the vault lock. Returns `info` unchanged when the home is not the DC's predecessor or the slot binding differs.
  */
 async function followHome(slot: number, secret: IdentitySecret, info: CurrentInfo, kind: DiemKind, save: Save, id?: string) {
-  const {home} = getBlahConfig(slot);
+  const home = getBlahConfig(slot)!.home!;
   const client = await diemClient();
   const verified = await client.verifyProfile(new Uint8Array(info.profile), Math.floor(Date.now() / 1000), {verify: verifySignature});
   if(verified.home?.dc !== home.predecessor) return info;
   // The namespace this custody had at the former ID must be the one this slot or chat was bound to.
-  const before = await diem('inspect', secret, {dc: bytesFromHex(home.predecessor)}, slot, kind);
+  const before = await diem('inspect', secret, {dc: bytesFromHex(home.predecessor!)}, slot, kind);
   const metadata = await stored<IdentityMetadata>('metadata:' + info.id);
   const binding = id ? metadata?.namespace : await stored<string>('slot:' + slot);
   if(binding && binding !== before.namespace) return info;
@@ -254,8 +254,8 @@ export async function followingDC<T>(slot: number, call: () => Promise<T>): Prom
     return await call();
   } catch(error) {
     const {type, code, message} = (error ?? {}) as {type?: string, code?: string, message?: string};
-    if(![type, code, message].some((value) => dcIDErrors.has(value))) throw error;
-    const config = await followDC(slot, getBlahConfig(slot)?.home.identity).catch((): undefined => undefined);
+    if(![type, code, message].some((value) => !!value && dcIDErrors.has(value))) throw error;
+    const config = await followDC(slot, getBlahConfig(slot)?.home?.identity).catch((): undefined => undefined);
     if(!config) throw error;
     setBlahConfig(slot, config);
     rootScope.dispatchEventOfAccount(slot as ActiveAccountNumber, 'blah_home_followed', slot);
@@ -320,12 +320,12 @@ export async function chatIdentityForId(slot: number, chatId: ChatId, resolve: R
 }
 
 /** The namespace authority of a home: its DC's first identity ID, which stays when the DC re-keys. */
-function homeAuthority(home: BlahConfig['home']) {
+function homeAuthority(home: NonNullable<BlahConfig['home']>) {
   return home.authority ?? home.identity;
 }
 
 export function identityHome(slot: number) {
-  const home = getBlahConfig(slot).home;
+  const home = getBlahConfig(slot)!.home!;
   return `${homeAuthority(home)}:${home.generation}`;
 }
 
@@ -338,7 +338,7 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
   if(request.action === 'hostingStatus') return {available: !!await stored(custodyKey(slot, request.kind === 'channel' ? request.id : undefined))};
   await ensureBlahConfig(slot);
   if(!getBlahConfig(slot)?.home) throw new Error('This build needs a decentralized Blah bootstrap.');
-  await bindHomeStorage(getBlahConfig(slot).home, slot);
+  await bindHomeStorage(getBlahConfig(slot)!.home!, slot);
   if(request.action === 'discardEnrollment') {
     return exclusively(async() => {
       const enrollment = await stored<{id: string}>('enrollment:' + slot);
@@ -349,7 +349,7 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
   }
   if(request.action === 'attempt') {
     return exclusively(async() => {
-      const id = await stored<string>(chatAttemptKey(slot, request.attempt));
+      const id = await stored<string>(chatAttemptKey(slot, request.attempt!));
       if(!id) return {};
       return useIdentity(slot, async(secret, info) => ({identity: await view(secret, info, 'channel', slot)}), false, id);
     });
@@ -373,7 +373,7 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
     return exclusively(() => useIdentity(slot, action, maintain, kind === 'channel' ? request.id : undefined));
   };
   if(request.action === 'hostingPlan') {
-    return {hostingPlan: await planHostedName(request.hosted.domain, request.hosted.label, request.id || '0'.repeat(64))};
+    return {hostingPlan: await planHostedName(request.hosted!.domain, request.hosted!.label, request.id || '0'.repeat(64))};
   }
   if(request.action === 'publication') {
     // Check public hosting outside the custody transaction.
@@ -385,12 +385,12 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
     const profile = request.action === 'restore' && await fetchProfile(domain);
     if(request.action === 'restore' && !profile) throw new Error('No profile is published at this domain.');
     const runtime = await diemClient();
-    const verified: ProfileInfo = profile ? await runtime.verifyProfile(profile, Math.floor(Date.now() / 1000), {verify: verifySignature}) : undefined;
+    const verified: ProfileInfo | undefined = profile ? await runtime.verifyProfile(profile, Math.floor(Date.now() / 1000), {verify: verifySignature}) : undefined;
     const restoredHosting = verified ? await probeHostedNames(verified.domains) : undefined;
     return exclusively(async() => {
       const client = runtime;
       const seed = await client.seeds.restore(request.phrase || '');
-      let secret: IdentitySecret;
+      let secret: IdentitySecret | undefined;
       try {
         if(verified && (isChatProfileKind(verified.kind) ? 'channel' : 'user') !== kind) throw new Error('The profile has a different identity kind.');
         // A restored chat identity keeps its signed kind; a new one proposes the target's.
@@ -413,11 +413,11 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
           await hostingAPI();
           if(domain !== hostedDomain(profileDomain(request.hosted.domain), request.hosted.label)) throw {type: 'BlahHostingInvalid'};
         }
-        secret = {domain, profile: verified ? encode(profile) : '', seed, identity,
+        secret = {domain, profile: profile ? encode(profile) : '', seed, identity,
           device: await client.deviceKeys.generate(), renewal: renewalPolicy(request.renewal), publicationPending: true};
         const info = await diem(verified ? 'enroll' : 'create', secret, {}, slot, profileKind);
         secret.profile = encode(new Uint8Array(info.profile));
-        const claim: HostedNames = request.hosted ? {domain: profileDomain(request.hosted.domain), held: [], proofs: {}, unclaimed: request.hosted.label} : restoredHosting;
+        const claim: HostedNames | undefined = request.hosted ? {domain: profileDomain(request.hosted.domain), held: [], proofs: {}, unclaimed: request.hosted.label} : restoredHosting;
         secret.hosting = portableHosting(claim, info.domains);
         await storeEntries([[custodyKey(slot, kind === 'channel' ? info.id : undefined), await sealCustody(secret, info.id)],
           ['domain:' + info.id, domain], ['metadata:' + info.id, {kind, namespace: info.namespace, home: identityHome(slot),
@@ -474,17 +474,18 @@ export async function identityAction(slot: number, request: IdentityRequest): Pr
       return {identity: await view(secret, info, kind, slot)};
     } else if(request.action === 'hostingClaim') {
       await hostingAPI();
-      const domain = profileDomain(request.hosted.domain);
+      const hosted = request.hosted!;
+      const domain = profileDomain(hosted.domain);
       const state = await stored<HostedNames>('hosting:' + current.id);
       if(state && state.domain !== domain) throw {type: 'BlahHostingDomainMismatch'};
-      const name = profileDomain(hostedDomain(domain, request.hosted.label));
+      const name = profileDomain(hostedDomain(domain, hosted.label));
       const abandoned = state?.unclaimed && !state.held.includes(state.unclaimed) ? hostedDomain(domain, state.unclaimed) : undefined;
       const domains = current.domains.filter((name) => name !== abandoned);
       domains.push(name);
       const unique = [...new Set(domains)];
       if(unique.join() !== current.domains.join()) info = await diem('domains', secret, {domains: unique}, slot, diemKind);
       secret.domain = info.domains[0];
-      entries = [['hosting:' + current.id, {domain, held: (state?.held || []).filter((label) => label !== request.hosted.label || !request.hosted.proofs?.[label]), unclaimed: request.hosted.label, proofs: {...state?.proofs, ...request.hosted.proofs}}]];
+      entries = [['hosting:' + current.id, {domain, held: (state?.held || []).filter((label) => label !== hosted.label || !hosted.proofs?.[label]), unclaimed: hosted.label, proofs: {...state?.proofs, ...hosted.proofs}}]];
     } else if(request.action === 'renewal') {
       secret.renewal = renewalPolicy(request.renewal);
       await save(info, !!secret.publicationPending);
@@ -510,7 +511,7 @@ async function changeHome(slot: number, request: IdentityRequest, kind: Identity
   if(kind !== 'user') throw new Error('Only a user identity can change its home DC.');
   // Fetch and verify the destination outside the custody lock, as DC discovery does.
   const domain = dcDomain(request.domain || '');
-  const {home} = (await profileConfig(domain, await fetchDCProfile(domain))).config;
+  const home = (await profileConfig(domain, await fetchDCProfile(domain))).config.home!;
   return exclusively(() => useIdentity(slot, async(secret, current, save) => {
     if(request.id && current.id !== request.id) throw new Error('Identity custody mismatch.');
     // The move would end the account the unfinished succession still needs (and sign this slot out).
@@ -676,7 +677,7 @@ export async function pruneSessionDevices(slot: number, snapshot: () => Promise<
 
 function chatAttemptKey(slot: number, attempt: string) {
   if(!attempt) throw new Error('Select a chat setup attempt.');
-  return `attempt:${homeAuthority(getBlahConfig(slot).home)}:${attempt}`;
+  return `attempt:${homeAuthority(getBlahConfig(slot)!.home!)}:${attempt}`;
 }
 
 export function completeEnrollment(slot: number) {

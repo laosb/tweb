@@ -77,6 +77,7 @@ export default function showChatIdentitySetup(props: Props): Promise<ChatIdentit
       let exportButton: HTMLElement;
       let primaryButton: HTMLElement;
       const identity = () => state()?.identity;
+      const shownIdentity = () => identity()!; // what stands under `identity()` in the view, or follows it
       const bound = () => !!state()?.result;
       const domain = () => identity()?.domain || props.domain;
       const title: LangPackKey = props.change.action === 'edit' ? 'Save' :
@@ -100,41 +101,41 @@ export default function showChatIdentitySetup(props: Props): Promise<ChatIdentit
         }
       };
       const generate = () => run(async() => {
-        const result = await props.action({action: 'prepare', domain: props.domain, phrase: words().join(' '), attempt: props.attempt,
+        const result = await props.action({action: 'prepare', domain: props.domain!, phrase: words()!.join(' '), attempt: props.attempt,
           profileKind: changeProfileKind(props.change)});
         accept(result);
         if(!closed) setWords(undefined);
       });
       const bind = () => run(async() => {
-        const result = await props.action({action: 'bind', id: identity().id, change: props.change});
+        const result = await props.action({action: 'bind', id: shownIdentity().id, change: props.change});
         accept(result);
       });
       const recheck = () => run(async() => {
         let publication;
-        try { ({publication} = await props.identityAction({action: 'publication', id: identity().id})); }
+        try { ({publication} = await props.identityAction({action: 'publication', id: shownIdentity().id})); }
         catch{ throw new Error('BLAH_PUBLICATION_CHECK_FAILED'); }
-        if(publication.pending) throw new Error('BLAH_PROFILE_NOT_PUBLISHED');
+        if(publication!.pending) throw new Error('BLAH_PROFILE_NOT_PUBLISHED');
         if(!closed) popup.hide();
       });
       return <div class={styles.panel}>
-        <Show when={wordsStep() === 'display' && words()}><WordsDisplay words={words()} onDone={() => setWordsStep('verify')} /></Show>
-        <Show when={wordsStep() === 'verify'}><WordsVerify words={words()} onVerified={() => {
+        <Show when={wordsStep() === 'display' && words()}><WordsDisplay words={words()!} onDone={() => setWordsStep('verify')} /></Show>
+        <Show when={wordsStep() === 'verify'}><WordsVerify words={words()!} onVerified={() => {
           setWordsStep('done'); if(!props.hosted) generate();
         }} /></Show>
         <Show when={wordsStep() === 'done'}>
         <Show when={identity()} fallback={<Show when={!props.hosted}>
-          <p>{i18n('BlahChatIdentityIntro', [domain()])}</p>
+          <p>{i18n('BlahChatIdentityIntro', [domain()!])}</p>
           <Button primaryFilled text="BlahCreateIdentity" disabled={busy()} onClick={generate} />
         </Show>}>
           <Show when={bound()}><p>{i18n('BlahChatPublishNumbered')}</p></Show>
           <fieldset disabled={busy()}>
-            <Button ref={(element) => exportButton = element} primaryTransparent text="BlahExportProfile" onClick={() => exportProfile('profile.cbor', new Uint8Array(identity().profile))} />
-            <Show when={!identity().hostedNames} fallback={
-              <p role="status">{i18n(identity().publicationPending ? 'BlahHostingPending' : 'BlahHostingPublished')}</p>
+            <Button ref={(element) => exportButton = element} primaryTransparent text="BlahExportProfile" onClick={() => exportProfile('profile.cbor', new Uint8Array(shownIdentity().profile))} />
+            <Show when={!shownIdentity().hostedNames} fallback={
+              <p role="status">{i18n(shownIdentity().publicationPending ? 'BlahHostingPending' : 'BlahHostingPublished')}</p>
             }><p class={styles.footnote}>{i18n('BlahChatProfileHosting', [<code dir="ltr">{`https://${domain()}/.well-known/blah/profile.cbor`}</code> as HTMLElement])}</p></Show>
-            <Show when={identity().hostedNames && identity().publicationPending}>
+            <Show when={shownIdentity().hostedNames && shownIdentity().publicationPending}>
               <Button primaryTransparent text="BlahHostingRetry" onClick={() => run(async() => {
-                const result = await props.identityAction({action: 'retryPublication', id: identity().id});
+                const result = await props.identityAction({action: 'retryPublication', id: shownIdentity().id});
                 accept({...current, identity: result.identity});
               })} />
             </Show>
@@ -149,11 +150,11 @@ export default function showChatIdentitySetup(props: Props): Promise<ChatIdentit
               return ['hostingPlan', 'hostingStatus'].includes(request.action) ? operation : track(operation);
             }}
             prepare={(host, label) => track((async() => {
-              const result = await props.action({action: 'prepare', domain: label + '.' + host, phrase: words().join(' '),
+              const result = await props.action({action: 'prepare', domain: label + '.' + host, phrase: words()!.join(' '),
                 attempt: props.attempt, hosted: {domain: host, label}, profileKind: changeProfileKind(props.change)});
               accept(result);
               if(!closed) setWords(undefined);
-              return result.identity;
+              return result.identity!;
             })())}
             onIdentity={(value) => accept({...current, identity: value})} onComplete={() => {
               setClaimed(true);

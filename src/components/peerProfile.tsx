@@ -2265,7 +2265,7 @@ PeerProfile.LinkedCommunity = () => {
 };
 
 PeerProfile.BlahIdentity = () => {
-  const context = useContext(PeerProfileContext);
+  const context = usePeerProfileContext();
   const {i18n, I18n, toast} = useHotReloadGuard();
   const resourcePeerId = createMemo(() => {
     const peer = context.peer as User | Chat;
@@ -2284,15 +2284,17 @@ PeerProfile.BlahIdentity = () => {
   const result = () => profile()?.peerId === resourcePeerId() ? profile()?.result : undefined;
   const home = () => {
     const value = result();
-    return (context.peer as User | Chat)?._ === 'channel' && value?.status === 'missing' && value.homeDomain;
+    return (context.peer as User | Chat)?._ === 'channel' && value?.status === 'missing' ? value.homeDomain : undefined;
   };
   const domain = () => {
     const value = result();
     return !getPeerActiveUsernames(context.peer as User | Chat).length &&
-      value?.status === 'present' && value.identity.domains[0];
+      value?.status === 'present' ? value.identity.domains[0] : undefined;
   };
   const onCopy = () => {
-    copyTextToClipboard(domain());
+    const name = domain();
+    if(!name) return;
+    copyTextToClipboard(name);
     toast(I18n.format('TextCopied', true));
   };
   return (
@@ -2307,7 +2309,7 @@ PeerProfile.BlahIdentity = () => {
       <Show when={home()}>
         <Row>
           <Row.Icon icon="info_filled" />
-          <Row.Title class="pre-wrap">{i18n('BlahHomeOnly', [home()])}</Row.Title>
+          <Row.Title class="pre-wrap">{i18n('BlahHomeOnly', [home()!])}</Row.Title>
         </Row>
       </Show>
     </>

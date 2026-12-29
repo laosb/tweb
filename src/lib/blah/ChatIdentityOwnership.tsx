@@ -36,7 +36,7 @@ export default function ChatIdentityOwnership(props: {identity: IdentityView, on
       }
       const member = !!chatId && await managers.appChatsManager.isInChat(chatId);
       if(!disposed && current === check) {
-        setState(chat && 'pFlags' in chat && 'creator' in chat.pFlags && chat.pFlags.creator ? 'creator' : member ? 'member' : 'join');
+        setState(chat && 'pFlags' in chat && chat.pFlags && 'creator' in chat.pFlags && chat.pFlags.creator ? 'creator' : member ? 'member' : 'join');
       }
     })().catch(() => { if(!disposed && current === check) setState('join'); });
   });
