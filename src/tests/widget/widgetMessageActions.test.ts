@@ -105,7 +105,7 @@ it('skips pin rendering before date grouping and unread observers, and removes b
     return {bubble, message};
   });
   expect(await bubbles.renderMessage({message, bubble})).toEqual({bubble, message});
-  expect(bubble.querySelector('.forwarded').textContent).toBe('Forwarded from');
+  expect(bubble.querySelector('.forwarded')!.textContent).toBe('Forwarded from');
   expect(bubble.querySelector('.forward')).toBeNull();
 });
 
@@ -137,7 +137,7 @@ it('reads a live hidden tail only at the bottom, after focus, while still in the
     getMiddleware: () => () => current,
     onScrolledAllDown: vi.fn()
   });
-  let current = true, focused: () => void;
+  let current = true, focused!: () => void;
   original.focus.mockImplementation(() => new Promise<void>(resolve => focused = resolve));
   await bubbles._renderNewMessage(pin(4));
   expect(bubbles.onScrolledAllDown).not.toHaveBeenCalled();
@@ -177,7 +177,7 @@ it('removes the date reminder forwarding action while keeping copy date', () => 
   }
   contextMenuController.openBtnMenu(menu);
   expect(menu.children).toHaveLength(1);
-  expect((I18n.weakMap.get(menu.firstElementChild.firstElementChild as HTMLElement) as I18n.IntlElement).key).toBe('FormattedDate.CopyDate');
+  expect((I18n.weakMap.get(menu.firstElementChild!.firstElementChild as HTMLElement) as I18n.IntlElement).key).toBe('FormattedDate.CopyDate');
 });
 
 it.each(['renderMessage', 'getHistory1', 'isHistoryNeverDrawn'])('fails closed if %s disappears upstream', key => {
@@ -191,11 +191,14 @@ it.each(['renderMessage', 'getHistory1', 'isHistoryNeverDrawn'])('fails closed i
   }
 });
 
-it('uses a kept fallback for excluded service previews and supported screenshot events', async() => {
-  for(const type of ['messageActionStarGift', 'messageActionPhoneCall', 'messageActionScreenshotTaken']) {
+it('uses a kept fallback for excluded service previews and the ordinary text for screenshot events', async() => {
+  for(const type of ['messageActionStarGift', 'messageActionPhoneCall']) {
     const message = {_: 'messageService', action: {_: type}} as any;
     expect(await wrapAction({message, plain: true})).toBe('UnsupportedMessageTitle');
     expect((await wrapAction({message})).textContent).toBe('UnsupportedMessageTitle');
   }
   expect(original.action).not.toHaveBeenCalled();
+  const screenshot = {message: {_: 'messageService', action: {_: 'messageActionScreenshotTaken'}} as any, plain: true as const};
+  await wrapAction(screenshot);
+  expect(original.action).toHaveBeenCalledWith(screenshot);
 });

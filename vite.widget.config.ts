@@ -67,6 +67,7 @@ const WIDGET_REPLACED: Record<string, string> = {
   'src/components/chat/aiSendSparkles.ts': omitted('aiSendEffects.ts'),
   'src/components/chat/botCommands.ts': omitted('botCommands.ts'),
   'src/components/chat/commandsHelper.ts': omitted('commandsHelper.ts'),
+  'src/components/chat/feedActions.ts': omitted('feedActions.ts'),
   'src/components/chat/emojiHelper.ts': omitted('autocompleteHelper.ts'),
   'src/components/chat/inlineHelper.ts': omitted('autocompleteHelper.ts'),
   'src/components/chat/mentionsHelper.ts': omitted('mentionsHelper.ts'),
@@ -136,6 +137,8 @@ const WIDGET_REPLACED: Record<string, string> = {
   'src/components/peerProfileAvatars.ts': omitted('profileAvatars.ts'),
   'src/components/popups/addBotToChat.ts': omitted('profilePopup.ts'),
   'src/components/popups/deleteMegagroupMessages.tsx': omitted('adminPopup.ts'),
+  'src/components/popups/deleteMegagroupMessagesActions.ts': omitted('adminPopup.ts'),
+  'src/components/popups/deleteMegagroupMessagesShared.ts': omitted('adminPopup.ts'),
   'src/components/popups/joinChatInvite.tsx': omitted('profilePopup.ts'),
   'src/components/popups/myQrCode.tsx': omitted('profilePopup.ts'),
   'src/components/popups/peerProfile.tsx': omitted('profilePopup.ts'),
@@ -153,7 +156,9 @@ const WIDGET_REPLACED: Record<string, string> = {
   'src/components/stories/store.tsx': omitted('stories.ts'),
   'src/lib/appDialogsManager.ts': omitted('dialogs.ts'),
   // Payments and gifts.
+  'src/components/popups/limit.ts': omitted('limit.ts'),
   'src/components/chat/paidMessagesInterceptor.ts': omitted('paidMessagesInterceptor.ts'),
+  'src/components/chat/pendingUndoableMessage.ts': omitted('paidMessagesInterceptor.ts'),
   'src/components/chat/priceChangedInterceptor/index.ts': omitted('priceChangedInterceptor.ts'),
   'src/components/chat/undoablePaidTooltip.tsx': omitted('undoablePaidTooltip.ts'),
   'src/components/popups/giftLink.tsx': omitted('giftPopup.ts'),
@@ -163,14 +168,19 @@ const WIDGET_REPLACED: Record<string, string> = {
   // Account logout keeps a settling no-op custody contract.
   'src/lib/wallet/vault.ts': omitted('walletVault.ts'),
   // Syntax and language detection.
-  'src/codeLanguageDetector.ts': omitted('codeLanguageDetector.ts'),
-  'src/lib/tinyld/detect.ts': omitted('languageDetector.ts'),
-  'src/vendor/prism.ts': omitted('prism.ts')
+  'src/codeHighlighter.ts': omitted('codeHighlighter.ts'),
+  'src/lib/tinyld/detect.ts': omitted('languageDetector.ts')
+};
+// What the page does without and the workers do not.
+const WIDGET_PAGE_REPLACED: Record<string, string> = {
+  'src/lib/mtproto/tl_utils.ts': omitted('tlSize.ts')
 };
 // Entry points of features a support chat has no use for: stories, calls, mini apps and the
 // in-app browser, payments, Stars, Premium, boosts and the AI editor. Each builds with every
 // export a function that does nothing, which leaves the rest of the feature out.
 const WIDGET_INERT = [
+  // Authentication and credentials.
+  'src/components/popups/confirmPhone.ts',
   // AI editor.
   'src/components/richMessageInput/ai.tsx',
   'src/components/richMessageInput/aiButton.tsx',
@@ -189,6 +199,8 @@ const WIDGET_INERT = [
   'src/components/popups/createPoll/stickersDropdown.ts',
   'src/components/popups/stickers.tsx',
   'src/components/sidebarLeft/emojiStatusPicker.tsx',
+  // Media.
+  'src/lib/mediaPlayer/subtitlesButton.ts', // recognized on the device, by a speech model the DC does not serve
   // Message actions and received content.
   'src/components/chat/bubbleParts/dice.ts',
   'src/components/chat/bubbleParts/updateChatThreadSeparators.ts',
@@ -248,6 +260,7 @@ const WIDGET_UNREACHABLE = [
   /^src\/components\/call\/(?!index\.|conferenceJoinPopup\.)/,
   /^src\/components\/groupCall\//,
   /\/hls\.js\//, // Blah sends no alternative qualities
+  /^src\/components\/a11yRestart\./, // behind #turn-on-a11y, which the widget's page leaves out
   // Diagnostics and in-page workers.
   /^src\/lib\/debug\//,
   /^src\/lib\/bootSnapshot\/writer\.ts$/, // the widget's page reads no boot snapshot, so it never starts a writer
@@ -260,7 +273,8 @@ const WIDGET_UNREACHABLE = [
   /^src\/components\/popups\/(createPoll|aiEditorPopup|translate)\//,
   // Navigation, settings and profiles.
   /^src\/components\/(communities|forumTab|addToFolderDropdownMenu|passcodeLock|iconLibrary)\//,
-  /^src\/components\/popups\/(ageVerification|musicSearch|richButton|agentConnect)\./,
+  /^src\/components\/popups\/(ageVerification|inviteToBot|musicSearch|richButton|agentConnect)\./,
+  /^src\/components\/popups\/urlAuth\./, // a login for a website, which the widget never grants
   /^src\/components\/popups\/(channelsTooMuch|emailSetup|passkey|deleteDialog|mute)\./,
   /^src\/components\/sidebarLeft\/tabs\/(?!background\.)/, // settings and the hidden chat list
   /^src\/components\/sidebarRight\/tabs\/(?!sharedMedia(?:Tab)?\.|boosts\.)/, // the profile column is hidden
@@ -285,7 +299,6 @@ const WIDGET_DEFERRED: Record<string, string | null> = {
   'src/components/popups/checklist.tsx': null,
   'src/components/popups/createLink.tsx': null,
   'src/components/popups/deleteMessages.ts': null,
-  'src/components/popups/limit.ts': null,
   'src/components/popups/reactedList.tsx': null,
   'src/components/popups/richMessageLocation.tsx': null
 };
@@ -385,6 +398,7 @@ function widgetOmittedModules(requireTargets = true): import('vite').Plugin {
         if(names.join(',') !== 'onRtmpFetch,onRtmpLeftCall') this.error('widget SW RTMP contract changed');
       }
       if(WIDGET_REPLACED[path]) return readFileSync(WIDGET_REPLACED[path], 'utf8');
+      if(requireTargets && WIDGET_PAGE_REPLACED[path]) return readFileSync(WIDGET_PAGE_REPLACED[path], 'utf8');
       if(WIDGET_INERT.includes(path)) {
         const names = exportNames(this.parse(readFileSync(id, 'utf8'), {lang: path.endsWith('x') ? 'tsx' : 'ts'}));
         return 'const inert = function() {};\nexport {' + names.map((name: string) => 'inert as ' + name).join(', ') + '};';
@@ -411,7 +425,7 @@ function widgetOmittedModules(requireTargets = true): import('vite').Plugin {
         for(const path of paths) workerModulePaths.add(path);
         return;
       }
-      const missing = [...Object.keys(WIDGET_REPLACED), ...WIDGET_INERT, ...WIDGET_TRANSFORMED, ...Object.keys(WIDGET_DEFERRED)].filter((path) => !ids.has(resolve(__dirname, path)) && !workerModulePaths.has(path));
+      const missing = [...Object.keys(WIDGET_REPLACED), ...Object.keys(WIDGET_PAGE_REPLACED), ...WIDGET_INERT, ...WIDGET_TRANSFORMED, ...Object.keys(WIDGET_DEFERRED)].filter((path) => !ids.has(resolve(__dirname, path)) && !workerModulePaths.has(path));
       if(missing.length) this.error('no longer in the build: ' + missing.join(', '));
       const eager = [...omittedLazily].filter((id) => ids.has(id)).map((id) => relative(__dirname, id));
       if(eager.length) this.error('omitted lazily but also imported eagerly: ' + eager.join(', '));
@@ -487,9 +501,12 @@ export default mergeConfig({...upstream, plugins: upstreamPagePlugins, test: {..
         const client = readFileSync(resolve(__dirname, 'index.html'), 'utf8');
         const body = /<body class="([^"]*)">([\s\S]*)<\/body>/.exec(client);
         if(!body) throw new Error('index.html changed shape: no <body class> to embed in the widget');
+        // It restarts the page with the client's keyboard layer, which the widget does not support (docs/widget.md).
+        const markup = body[2].replace(/<button [^>]*id="turn-on-a11y"[^>]*><\/button>\s*/, '');
+        if(markup === body[2]) throw new Error('index.html changed: no #turn-on-a11y to leave out of the widget');
         return html
         .replace('<body>', `<body class="${body[1]}">`)
-        .replace('<!-- blah-widget-client -->', body[2].replace('src="src/', 'src="../src/'));
+        .replace('<!-- blah-widget-client -->', markup.replace('src="src/', 'src="../src/'));
       }
     }
   }, {

@@ -58,7 +58,7 @@ export function restoreWidgetMethods(code: string, methods: {method: string}[]) 
   return {code: result, count, kept: kept.length, total: methods.length};
 }
 
-// The page build parses the schema but tree-shakes it out; the worker build
+// The page build has no use for the schema; the worker build
 // restores it. The page pipeline (requireRestore) checks that one chunk did.
 let restored = 0;
 export default function widgetMethods(requireRestore = true): Plugin {
@@ -81,6 +81,7 @@ export default function widgetMethods(requireRestore = true): Plugin {
     // After minification, so that branches the build removes as dead do not keep methods alive.
     renderChunk: {order: 'post', handler(code, chunk) {
       if(!code.includes(METHODS_PLACEHOLDER)) return;
+      if(requireRestore) this.error('WIDGET_SCHEMA_IN_PAGE: the TL schema belongs to the workers, not to ' + chunk.fileName);
       if(!methods) this.error('WIDGET_METHODS_TARGET_CHANGED: placeholder without schema');
       const result = restoreWidgetMethods(code, methods);
       if(result.count !== 1) this.error('WIDGET_METHODS_TARGET_CHANGED: placeholder occurs ' + result.count + ' times');

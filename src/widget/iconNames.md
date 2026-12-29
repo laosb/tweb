@@ -53,3 +53,4 @@ build time before its icon is resolved. No Wallet glyph is added to the font.
 `cloud` is kept for a word, not a glyph: a received voice message's transcription
 route (`'device' | 'cloud' | 'premium'`) is a string literal in the voice row and
 round-video bubble. Dictation's language menu, the only `cloud` icon, is left out.
+So is `upload`, the key of a download made without a type (`appDownloadManager.ts`).

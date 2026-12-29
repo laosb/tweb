@@ -25,7 +25,8 @@ export function loadMediaViewer() {
  * (widgetDeferred.test.ts checks every call site), opened once the upstream module arrives.
  */
 export default class AppMediaViewer {
-  public fromNews: boolean;
+  public fromNews: Viewer['fromNews'];
+  public onOpenChat: Viewer['onOpenChat'];
   private args: ConstructorParameters<typeof Upstream>;
   private searchContext: Parameters<Viewer['setSearchContext']>;
 
@@ -42,6 +43,7 @@ export default class AppMediaViewer {
     return loadMediaViewer().then(({default: Viewer}) => {
       const viewer = new Viewer(...this.args);
       viewer.fromNews = this.fromNews;
+      viewer.onOpenChat = this.onOpenChat;
       if(this.searchContext) viewer.setSearchContext(...this.searchContext);
       return viewer.openMedia(...args);
     });
@@ -49,7 +51,7 @@ export default class AppMediaViewer {
 
   // Synchronous: bubbles filter their viewer targets with it before opening.
   public static isMediaCompatibleForDocumentViewer(media: MyPhoto | MyDocument) {
-    return (media._ === 'photo' || MEDIA_MIME_TYPES_SUPPORTED.has(media.mime_type) && media.size <= MAX_FILE_SAVE_SIZE);
+    return (media._ === 'photo' || !!media.mime_type && MEDIA_MIME_TYPES_SUPPORTED.has(media.mime_type) && media.size !== undefined && media.size <= MAX_FILE_SAVE_SIZE);
   }
 }
 

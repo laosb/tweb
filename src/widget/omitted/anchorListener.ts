@@ -2,7 +2,7 @@ import addAnchorListener, {setLinkHandler} from '@helpers/addAnchorListener?widg
 import {allowsWidgetAnchor, isWidgetExternalUrl} from '@/widget/linkPolicy';
 import cancelEvent from '@helpers/dom/cancelEvent';
 import setBlankToAnchor from '@lib/richTextProcessor/setBlankToAnchor';
-export {UNSAFE_ANCHOR_LINK_TYPES, listenForMaskedAnchorAuxClicks, setLinkHandler} from '@helpers/addAnchorListener?widget-original';
+export {MASKED_LINK_OPENED_EVENT, UNSAFE_ANCHOR_LINK_TYPES, getAnchorCallbackName, getHandlingAnchor, isMaskedAnchor, isMaskedLink, listenForMaskedAnchorAuxClicks, setLinkHandler} from '@helpers/addAnchorListener?widget-original';
 
 const addWidgetAnchorListener: typeof addAnchorListener = (options) => {
   addAnchorListener(options);
