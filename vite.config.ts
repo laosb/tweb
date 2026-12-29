@@ -253,11 +253,16 @@ import(${JSON.stringify(id.slice(prefix.length))}).then(() => {
 const APP_TOP_LEVEL = /[\\/]src[\\/]pages[\\/]appTopLevel\.ts$/;
 // standalone GPU warmup chunk imported directly by Electron's /gpu-warm.html helper without booting the app
 const WARM_GPU = /[\\/]src[\\/]lib[\\/]warmGpuShaders\.ts$/;
+// The page's entry (src/bootstrap.ts) imports the app itself, src/index.ts, once the Blah DC profiles are read: the entry and what reads
+// the profiles go into a chunk of their own, which the boot chunk may import and which never imports it - it would start the app early.
+const APP_ENTRY = /[\\/]src[\\/]index\.ts$/;
+const DC_DISCOVERY = /[\\/]src[\\/]lib[\\/]blah[\\/]discovery\.ts$/;
 // the sandboxes of a preview's bundle reach most of the app through their stories: they load its chunk rather than keep it apart
 const DEBUG_TOOLS = /[\\/]src[\\/](components[\\/](popupSandbox|bubbleSandbox|widgetSandbox)|lib[\\/]widgetSandbox[\\/]debug)[\\/.]/;
 // of source as it is transformed, ~600 KB minified
 const APP_CHUNK_SIZE = 1.3 * 1024 * 1024;
 function bootChunkPlugin(): Plugin {
+  let entryModules: Set<string> | undefined;
   let bootModules: Set<string> | undefined;
   let appModules: Map<string, string> | undefined;
   return {
@@ -269,6 +274,7 @@ function bootChunkPlugin(): Plugin {
           output: {
             codeSplitting: {
               groups: [
+                {name: 'bootstrap', test: (id) => entryModules?.has(id) ?? false, includeDependenciesRecursively: false, priority: 40},
                 // Keep boot limited to index.html's static closure so the emitted warmGpuShaders entry never enters initial page load.
                 {name: 'boot', test: (id) => bootModules?.has(id) ?? false, includeDependenciesRecursively: false, priority: 30},
                 // the set is complete as it is: a module's imports outside it are in another chunk on purpose
@@ -287,6 +293,7 @@ function bootChunkPlugin(): Plugin {
       });
     },
     buildEnd() {
+      entryModules = undefined;
       bootModules = undefined;
       appModules = undefined;
       const ids = [...this.getModuleIds()];
@@ -297,7 +304,8 @@ function bootChunkPlugin(): Plugin {
         (id: string) => !!info(id) && !stop?.has(id)
       );
 
-      const initial = staticClosure(ids.filter((id) => info(id)?.isEntry && !WARM_GPU.test(id)));
+      entryModules = staticClosure(ids.filter((id) => (info(id)?.isEntry && !WARM_GPU.test(id)) || DC_DISCOVERY.test(id)));
+      const initial = new Set([...entryModules, ...staticClosure(ids.filter((id) => APP_ENTRY.test(id)))]);
       bootModules = initial;
       const warmGpu = ids.find((id) => WARM_GPU.test(id));
 
