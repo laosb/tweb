@@ -159,7 +159,7 @@ declare global {
   type LocalFileError = ApiFileManagerError | ReferenceError | StorageError;
   type LocalErrorType = LocalFileError | NetworkerError | FiltersError | LottieError |
     'UNKNOWN' | 'NO_DOC' | 'MIDDLEWARE' | 'PORT_DISCONNECTED' | 'NO_AUTO_DOWNLOAD' | 'CHAT_PRIVATE' | 'NO_WASM' |
-    'CANCELED' | 'TIMEOUT' | 'TAB_ALREADY_OPEN' | 'MEDIA_SESSION_REFUSED';
+    'CANCELED' | 'TIMEOUT' | 'TAB_ALREADY_OPEN';
 
   type ServerErrorType =
     | 'FILE_REFERENCE_EXPIRED'

@@ -378,7 +378,6 @@ export class ApiManager extends ApiManagerMethods {
   }
 
   private mediaHost: MediaHost = {
-    askMain: () => this.invokeApiSingleProcess({method: 'updates.getState', options: {noErrorBox: true}}),
     reconnect: () => this.iterateNetworkers(({networker, dcId, connectionType}) => {
       if(!isAtMedia(networker, this.getAccountNumber())) return;
       this.tempAuthKeys[`${dcId}-media`]?.invalidateCurrent();

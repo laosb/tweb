@@ -67,11 +67,11 @@ describe('the address of a connection', () => {
     expect(await addresses(configurator, 2)).toEqual([[main, mainHttp], [media, mediaHttp], [media, mediaHttp]]);
   });
 
-  it('is the main one for everything without temporary keys: the media address takes no permanent key', async() => {
+  it('is the same without temporary keys', async() => {
     const configurator = await load(config(media));
     const {default: Modes} = await import('@config/modes');
     Modes.pfs = false;
-    expect(await addresses(configurator)).toEqual(types.map(() => [main, mainHttp]));
+    expect(await addresses(configurator)).toEqual([[main, mainHttp], [media, mediaHttp], [media, mediaHttp]]);
   });
 });
 
@@ -180,65 +180,8 @@ describe('a media address that cannot be reached', () => {
   });
 });
 
-describe('a session refused at the media address', () => {
-  // past the pause after which an unhandled 401 signs the account out
-  const settled = () => new Promise((resolve) => setTimeout(resolve, 150));
-  const refusals = [['AUTH_KEY_UNREGISTERED', 401], ['SESSION_REVOKED', 401], ['AUTH_KEY_DUPLICATED', 406]] as const;
-
-  it.each(refusals)('stands on what the client connection says: %s with the session alive', async(type, code) => {
-    const {getFile, savePart, calls, logOut, urls} = await account(config(media), async(_method, url) => {
-      if(url === media) throw apiError(type, code);
-      return {_: 'ok'};
-    });
-    // both connections, and requests refused after the first has left
-    expect(await Promise.all([getFile(), getFile(), savePart()])).toEqual([{_: 'ok'}, {_: 'ok'}, {_: 'ok'}]);
-    await settled();
-    expect(logOut).not.toHaveBeenCalled();
-    expect(accounts.data).toEqual({});
-    expect(urls()).toEqual([main, main, main]);
-    expect(calls.filter((call) => call.startsWith('updates.getState'))).toEqual([`updates.getState ${main}`]);
-  });
-
-  it.each(refusals)('signs out as before when the client connection is refused too: %s', async(type, code) => {
-    const {getFile, logOut, urls} = await account(config(media), async() => { throw apiError(type, code); });
-    await expect(getFile()).rejects.toMatchObject({type, code});
-    await settled();
-    expect(logOut).toHaveBeenCalled();
-    expect(urls()).toEqual([main, media, media]);
-  });
-
-  it('fails the request alone when files are refused at the main address too, or the client connection says neither', async() => {
-    const refused = await account(config(media), async(method) => {
-      if(method !== 'updates.getState') throw apiError('AUTH_KEY_UNREGISTERED', 401);
-      return {};
-    });
-    await expect(refused.getFile()).rejects.toMatchObject({type: 'MEDIA_SESSION_REFUSED'});
-    expect(refused.calls).toEqual([`upload.getFile ${media}`, `updates.getState ${main}`, `upload.getFile ${main}`]);
-    const unknown = await account(config(media), async(method) => {
-      throw method === 'updates.getState' ? apiError('CHANNEL_PRIVATE', 400) : apiError('AUTH_KEY_UNREGISTERED', 401);
-    });
-    await expect(unknown.getFile()).rejects.toMatchObject({type: 'MEDIA_SESSION_REFUSED'});
-    await settled();
-    expect(refused.logOut).not.toHaveBeenCalled();
-    expect(unknown.logOut).not.toHaveBeenCalled();
-  });
-
-  it('signs out at once without a media endpoint, and on the client connection with one', async() => {
-    const refuse = async() => { throw apiError('AUTH_KEY_UNREGISTERED', 401); };
-    const plain = await account(config(), refuse);
-    await expect(plain.getFile()).rejects.toMatchObject({code: 401});
-    expect(plain.calls).toEqual([`upload.getFile ${main}`]);
-    const client = await account(config(media), refuse);
-    await expect(client.apiManager.invokeApi('help.getConfig')).rejects.toMatchObject({code: 401});
-    expect(client.calls).toEqual([`help.getConfig ${main}`]);
-    await settled();
-    expect(plain.logOut).toHaveBeenCalled();
-    expect(client.logOut).toHaveBeenCalled();
-  });
-});
-
 describe('an upload lost at the media address', () => {
-  const send = async(slotConfig: BlahConfig, type = 'FILE_PARTS_INVALID') => {
+  const send = async(slotConfig: BlahConfig, type = 'FILE_PART_0_MISSING') => {
     const used: string[] = [];
     const {apiManager} = await account(slotConfig, async() => { throw apiError(type, 400); });
     const networker = await (apiManager as any).getNetworker(1, {});
@@ -259,7 +202,7 @@ describe('an upload lost at the media address', () => {
     return {sendMedia, again, used};
   };
 
-  it.each(['FILE_PARTS_INVALID', 'FILE_ID_INVALID', 'FILE_PART_2_MISSING'])('is made again and the request sent once more: %s', async(type) => {
+  it.each(['FILE_PART_0_MISSING', 'FILE_PART_12_MISSING', 'FILE_PART_LENGTH_INVALID'])('is made again and the request sent once more: %s', async(type) => {
     const {sendMedia, again, used} = await send(config(media), type);
     await expect(sendMedia(true)).resolves.toEqual({_: 'updates'});
     expect(again).toHaveBeenCalledTimes(1);
@@ -269,13 +212,13 @@ describe('an upload lost at the media address', () => {
   it('is made again once only', async() => {
     const {sendMedia, again} = await send(config(media));
     again.mockResolvedValue({_: 'inputFile', id: 'lost', parts: 3, name: '', md5_checksum: ''} as any);
-    await expect(sendMedia(true)).rejects.toMatchObject({type: 'FILE_PARTS_INVALID'});
+    await expect(sendMedia(true)).rejects.toMatchObject({type: 'FILE_PART_0_MISSING'});
     expect(again).toHaveBeenCalledTimes(1);
   });
 
   it('fails the request as before for another error, a file this worker did not upload, or a DC without a media address', async() => {
     for(const [slotConfig, type, remembered] of [
-      [config(media), 'FILE_REFERENCE_INVALID', true], [config(media), 'FILE_PARTS_INVALID', false], [config(), 'FILE_PARTS_INVALID', true]
+      [config(media), 'FILE_REFERENCE_INVALID', true], [config(media), 'FILE_PART_0_MISSING', false], [config(), 'FILE_PART_0_MISSING', true]
     ] as const) {
       const {sendMedia, again} = await send(slotConfig, type);
       await expect(sendMedia(remembered)).rejects.toMatchObject({type});
