@@ -60,7 +60,14 @@ const OMITTED_GRAPHS = [
   /^src\/vendor\/rnnoise\//,
   // Call audio recovery: libopus with DRED, its worker and weights.
   /^src\/lib\/calls\/(opusDred\/|helpers\/preloadCallAssets\.)/,
-  /^src\/vendor\/opus-dred\//
+  /^src\/vendor\/opus-dred\//,
+  // Reading pasted text as Markdown.
+  /^src\/components\/(chat\/inputEditor\/markdownPaste|richMessageInput\/richPaste)\./,
+  // Playback speed, and videos that play inside a message.
+  /^src\/(lib\/mediaPlayer\/(playbackRateButton|speedDragHandler)|components\/playbackRateButton)\./,
+  /^src\/(components\/wrappers|config)\/inlineVideo\./,
+  /^src\/components\/chat\/(loadingSkeleton|hoverReactionsMenu)\./,
+  /^src\/lib\/accounts\/switchAccount\./
 ];
 
 export function assertWidgetCleanupModules(paths: string[], replaced: string[]) {

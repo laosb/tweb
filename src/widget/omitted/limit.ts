@@ -10,7 +10,7 @@ const showWidgetLimitPopup: typeof showLimitPopup = async(type) => {
   if(type !== 'uploadFileParts') return;
   const parts = await rootScope.managers.apiManager.getLimit(type);
   showPeerPopup('popup-limit', {
-    titleLangKey: 'LimitReached',
+    titleLangKey: 'AttachDocument',
     descriptionLangKey: 'LimitReachedFileSizePremium',
     descriptionLangArgs: [formatBytes(parts * PART_SIZE, 1)],
     buttons: [{langKey: 'OK', isCancel: true}]

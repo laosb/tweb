@@ -25,7 +25,7 @@ const outDir = resolve(__dirname, 'dist/widget');
 // Runtime files the client fetches by path, as scripts/prepare-cloudflare-assets.mjs
 // selects them, minus the changelogs, store pages and manifests a widget never shows.
 const isRuntimePublic = (name: string, directory: boolean) => (directory || keepAsset(name)) &&
-  !/\.(?:xml|webmanifest|html)$|^changelogs$/.test(name);
+  !/\.(?:xml|webmanifest|html|map)$|^changelogs$|^bigIntConversion-/.test(name);
 // Public files only for what the widget leaves out: emoji images (it renders emoji natively),
 // webfonts (it uses the system's), wallpapers, calls, voice recording, Stars, payments, settings,
 // sign-in, notifications, QR codes, the PDF viewer and the installable app's icons.
@@ -70,6 +70,7 @@ const WIDGET_REPLACED: Record<string, string> = {
   'src/components/chat/feedActions.ts': omitted('feedActions.ts'),
   'src/components/chat/emojiHelper.ts': omitted('autocompleteHelper.ts'),
   'src/components/chat/inlineHelper.ts': omitted('autocompleteHelper.ts'),
+  'src/components/chat/inputEditor/markdownPaste.ts': omitted('markdownPaste.ts'),
   'src/components/chat/mentionsHelper.ts': omitted('mentionsHelper.ts'),
   'src/components/chat/sendAs.ts': omitted('sendAs.ts'),
   'src/components/chat/sendContextMenu.ts': omitted('sendMenu.ts'),
@@ -128,6 +129,7 @@ const WIDGET_REPLACED: Record<string, string> = {
   'src/components/autonomousDialogList/monoforumThreads.ts': omitted('monoforumList.ts'),
   'src/components/chat/bubbles/chatBackground.tsx': omitted('chatBackground.ts'),
   'src/components/chat/bubbles/unknownUser.tsx': omitted('unknownUser.ts'),
+  'src/components/chat/loadingSkeleton.ts': omitted('loadingSkeleton.ts'),
   'src/components/chat/themeChooser.tsx': omitted('themeChooser.ts'),
   'src/components/chat/topbar.ts': omitted('topbar.ts'),
   'src/components/dialogsPinnedReorder.ts': omitted('dialogsPinnedReorder.ts'),
@@ -154,6 +156,7 @@ const WIDGET_REPLACED: Record<string, string> = {
   'src/components/solidJsTabs/index.ts': omitted('tabRegistry.ts'),
   'src/components/solidJsTabs/tabs.ts': omitted('tabs.ts'),
   'src/components/stories/store.tsx': omitted('stories.ts'),
+  'src/lib/accounts/switchAccount.ts': omitted('switchAccount.ts'),
   'src/lib/appDialogsManager.ts': omitted('dialogs.ts'),
   // Payments and gifts.
   'src/components/popups/limit.ts': omitted('limit.ts'),
@@ -170,10 +173,6 @@ const WIDGET_REPLACED: Record<string, string> = {
   // Syntax and language detection.
   'src/codeHighlighter.ts': omitted('codeHighlighter.ts'),
   'src/lib/tinyld/detect.ts': omitted('languageDetector.ts')
-};
-// What the page does without and the workers do not.
-const WIDGET_PAGE_REPLACED: Record<string, string> = {
-  'src/lib/mtproto/tl_utils.ts': omitted('tlSize.ts')
 };
 // Entry points of features a support chat has no use for: stories, calls, mini apps and the
 // in-app browser, payments, Stars, Premium, boosts and the AI editor. Each builds with every
@@ -200,11 +199,15 @@ const WIDGET_INERT = [
   'src/components/popups/stickers.tsx',
   'src/components/sidebarLeft/emojiStatusPicker.tsx',
   // Media.
+  'src/components/wrappers/inlineVideo.ts', // a video opens in the viewer
+  'src/config/inlineVideo.ts',
   'src/lib/mediaPlayer/subtitlesButton.ts', // recognized on the device, by a speech model the DC does not serve
   // Message actions and received content.
   'src/components/chat/bubbleParts/dice.ts',
   'src/components/chat/bubbleParts/updateChatThreadSeparators.ts',
+  'src/components/chat/hoverReactionsMenu.ts', // the message menu has the same reactions
   'src/components/quizHint.ts',
+  'src/components/richMessageInput/richPaste.tsx', // pasted text stays text
   // Navigation, settings and profiles.
   'src/components/businessHours.tsx',
   'src/components/mediaViewer/profilePhotoActions.ts',
@@ -398,7 +401,6 @@ function widgetOmittedModules(requireTargets = true): import('vite').Plugin {
         if(names.join(',') !== 'onRtmpFetch,onRtmpLeftCall') this.error('widget SW RTMP contract changed');
       }
       if(WIDGET_REPLACED[path]) return readFileSync(WIDGET_REPLACED[path], 'utf8');
-      if(requireTargets && WIDGET_PAGE_REPLACED[path]) return readFileSync(WIDGET_PAGE_REPLACED[path], 'utf8');
       if(WIDGET_INERT.includes(path)) {
         const names = exportNames(this.parse(readFileSync(id, 'utf8'), {lang: path.endsWith('x') ? 'tsx' : 'ts'}));
         return 'const inert = function() {};\nexport {' + names.map((name: string) => 'inert as ' + name).join(', ') + '};';
@@ -425,7 +427,7 @@ function widgetOmittedModules(requireTargets = true): import('vite').Plugin {
         for(const path of paths) workerModulePaths.add(path);
         return;
       }
-      const missing = [...Object.keys(WIDGET_REPLACED), ...Object.keys(WIDGET_PAGE_REPLACED), ...WIDGET_INERT, ...WIDGET_TRANSFORMED, ...Object.keys(WIDGET_DEFERRED)].filter((path) => !ids.has(resolve(__dirname, path)) && !workerModulePaths.has(path));
+      const missing = [...Object.keys(WIDGET_REPLACED), ...WIDGET_INERT, ...WIDGET_TRANSFORMED, ...Object.keys(WIDGET_DEFERRED)].filter((path) => !ids.has(resolve(__dirname, path)) && !workerModulePaths.has(path));
       if(missing.length) this.error('no longer in the build: ' + missing.join(', '));
       const eager = [...omittedLazily].filter((id) => ids.has(id)).map((id) => relative(__dirname, id));
       if(eager.length) this.error('omitted lazily but also imported eagerly: ' + eager.join(', '));

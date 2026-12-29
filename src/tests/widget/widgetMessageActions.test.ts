@@ -191,14 +191,11 @@ it.each(['renderMessage', 'getHistory1', 'isHistoryNeverDrawn'])('fails closed i
   }
 });
 
-it('uses a kept fallback for excluded service previews and the ordinary text for screenshot events', async() => {
-  for(const type of ['messageActionStarGift', 'messageActionPhoneCall']) {
+it('uses a kept fallback for excluded service previews and screenshot events', async() => {
+  for(const type of ['messageActionStarGift', 'messageActionPhoneCall', 'messageActionScreenshotTaken']) {
     const message = {_: 'messageService', action: {_: type}} as any;
     expect(await wrapAction({message, plain: true})).toBe('UnsupportedMessageTitle');
     expect((await wrapAction({message})).textContent).toBe('UnsupportedMessageTitle');
   }
   expect(original.action).not.toHaveBeenCalled();
-  const screenshot = {message: {_: 'messageService', action: {_: 'messageActionScreenshotTaken'}} as any, plain: true as const};
-  await wrapAction(screenshot);
-  expect(original.action).toHaveBeenCalledWith(screenshot);
 });

@@ -38,18 +38,17 @@ id, so only outgoing calls need the table; constructors are never pruned. The ru
 derived from the code, not listed, and the build fails if final code names a reviewed
 omission. A call to a pruned method throws `No method … found` in the serializer.
 Manager code that stays in the worker keeps its methods, so the saving is bounded.
-The page itself holds no schema: the one page module that weighs a message with it uses a
-[smaller estimate](../src/widget/omitted/tlSize.ts), and the build fails if a page script
-contains the schema.
+The page itself holds no schema: the build fails if a page script contains it.
 
 Received photos, documents (including audio and stickers), checklists, rich messages
 and service text remain. Stickers and custom emoji render and play, with Copy but
-no pack popups, attribution or pack menu items. Code blocks have no syntax
-highlighting; polls show only their question. Gifts, giveaways, games, call history,
+no pack popups, attribution or pack menu items. Code blocks have a Copy button, with no
+syntax highlighting or line-wrap switch; polls show only their question. Gifts, giveaways, games, call history,
 stories, invoices, contact/location cards and web-page previews show an
 unsupported-message fallback. A PDF downloads like any other file, without the in-app
 viewer, and a received voice or round message is transcribed only by the server
-(on-device speech models stay out). Videos have no subtitles menu. The chat always keeps its bubbles: News,
+(on-device speech models stay out). A video opens in the viewer, with play, seek, volume and
+full screen, but no speed control, Picture-in-Picture or subtitles menu. The chat always keeps its bubbles: News,
 Bubble Mode's bubble-free layout and AI agent chats are left out. Pin service messages and their date separators are
 hidden; forwarded messages keep their attribution, and imported ones their mark. Outgoing messages show sending,
 sent or failed, never read (double checks), and menus omit read dates and seen-by
@@ -62,8 +61,10 @@ rich maps. Other internal, `tg://` and Telegram-host links do nothing before any
 lookup or request, bot invitations and website sign-ins included. Chat lists,
 profiles, shared-media browsing and account settings are unavailable.
 
-Nothing offers Premium: a file over the size limit is refused with the account's own limit,
-and pasted Markdown that only a rich message could hold stays as text.
+Text pasted into the composer goes in as it was copied: Markdown in it is not turned into
+formatting. Sending reads the usual marks (`**bold**`, `[text](address)`), typed or pasted.
+Formatting copied from a page or document stays. A file over the account's size limit is refused
+with that limit; nothing offers Premium. A chat that is loading shows a spinner.
 
 History fills the frame without a chat header, pinned bar or floating audio player.
 Support replies show an avatar beside each group and a sender name where the client
@@ -329,7 +330,9 @@ Build guards reject changed replacement targets, eager omitted screens and
 unwanted assets; the [cleanup guard](../scripts/widget-cleanup-guards.ts) also
 rejects the send-button menu and schedule picker in the graph and their labels in
 the output, and call audio's noise suppression and Opus DRED recovery (their workers
-and weights) in the graph. The unreferenced installable-app touch icon is omitted too; release
+and weights) in the graph, as it does the Markdown paste reader, playback speed, videos
+played inside a message, the loading skeleton and the reaction strip of the quick-reaction
+button. The unreferenced installable-app touch icon is omitted too; release
 HTML and manifests may not name it. Screens a customer opens only by an
 action — the media viewer, the attachment preview and a few popups — build into one
 `deferred` script, fetched at the first interaction after the chat appears; small

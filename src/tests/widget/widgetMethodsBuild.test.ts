@@ -1,9 +1,7 @@
 import {readFileSync} from 'node:fs';
 import widgetMethods, {assertNoOmittedMethodCalls, deferWidgetMethods, METHODS_PLACEHOLDER, restoreWidgetMethods, usedMethods} from '../../../scripts/widget-methods';
 import {pruneWidgetSchema} from '../../../scripts/widget-schema';
-import {TLSerialization} from '@lib/mtproto/tl_utils?widget-original';
-import {TLSerialization as PageSize} from '@/widget/omitted/tlSize';
-import type {PageBlock} from '@layer';
+import {TLSerialization} from '@lib/mtproto/tl_utils';
 
 const source = pruneWidgetSchema(readFileSync('src/lib/mtproto/schema.ts', 'utf8')).toString();
 const read = (text: string) => JSON.parse(text.slice(text.indexOf('export default ') + 15, text.indexOf(' as {')));
@@ -59,21 +57,4 @@ it('fails the build when a page chunk holds the schema', () => {
   const context = {error: (message: string) => { throw new Error(message); }};
   expect(() => handler.call(context, `x = "${METHODS_PLACEHOLDER}"`, {fileName: 'client.js'})).toThrow('WIDGET_SCHEMA_IN_PAGE');
   expect(handler.call(context, 'x = 1', {fileName: 'client.js'})).toBeUndefined();
-});
-
-it('never weighs a pasted message below what the worker serializes', () => {
-  const text = (value: string) => ({_: 'textPlain', text: value} as const);
-  const samples: PageBlock[][] = [
-    [{_: 'pageBlockParagraph', text: text('')}],
-    [{_: 'pageBlockParagraph', text: {_: 'textConcat', texts: [text('a'), {_: 'textBold', text: text('жирный')}]}}, {_: 'pageBlockDivider'}],
-    [{_: 'pageBlockPreformatted', text: text('let a = "b";\n'.repeat(50)), language: 'ts'}],
-    [{_: 'pageBlockHeading1', text: text('😀')}]
-  ];
-  const size = (serializer: Pick<PageSize, 'storeObject' | 'getOffset'>, blocks: PageBlock[]) => {
-    serializer.storeObject(blocks, 'Vector<PageBlock>', 'rich_message.blocks');
-    return serializer.getOffset();
-  };
-  for(const blocks of samples) {
-    expect(size(new PageSize(), blocks)).toBeGreaterThanOrEqual(size(new TLSerialization(), blocks));
-  }
 });
