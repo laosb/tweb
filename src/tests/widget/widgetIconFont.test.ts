@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
-import {widgetIconCodes, widgetIconValueGuard} from '../../scripts/widget-icon-font';
-import {readTrueType, subsetWidgetFont, fontChecksum} from '../../scripts/widget-font-subset.mjs';
+import {widgetIconCodes, widgetIconValueGuard} from '../../../scripts/widget-icon-font';
+import {readTrueType, subsetWidgetFont, fontChecksum} from '../../../scripts/widget-font-subset.mjs';
 import names from '@/widget/iconNames.json';
 
 const source = readFileSync('src/icons.ts', 'utf8');

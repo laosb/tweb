@@ -38,7 +38,7 @@ it('settles website authorization as the default URL flow without authorizing a 
 });
 
 it('fails worker verification on missing methods and undefined results while recognizing exact baseline fixture errors', async() => {
-  const {assertWorkerConsole} = await import('../../tests/widget/managerContracts.mjs');
+  const {assertWorkerConsole} = await import('../../../tests/widget/managerContracts.mjs');
   const ready = {level: 'ready', text: 'index.worker-test.js'};
   const records = (entry: {level: string, text: string}) => new Map([[0, ready], [1, entry]]);
   for(const text of ['manager[method] is not a function', 'RPC method getNewThing not found', 'Cannot read properties of undefined']) {

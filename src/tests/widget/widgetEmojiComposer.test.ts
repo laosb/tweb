@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import '@/tests/mocks/widgetEmoji';
 import '@/tests/mocks/chatInputEditorEngineUi';
 import {mountChatInputEditor} from '@/tests/helpers/chatInputEditor';

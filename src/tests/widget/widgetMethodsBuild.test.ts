@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
-import {assertNoOmittedMethodCalls, deferWidgetMethods, METHODS_PLACEHOLDER, restoreWidgetMethods, usedMethods} from '../../scripts/widget-methods';
-import {pruneWidgetSchema} from '../../scripts/widget-schema';
+import {assertNoOmittedMethodCalls, deferWidgetMethods, METHODS_PLACEHOLDER, restoreWidgetMethods, usedMethods} from '../../../scripts/widget-methods';
+import {pruneWidgetSchema} from '../../../scripts/widget-schema';
 import {TLSerialization} from '@lib/mtproto/tl_utils';
 
 const source = pruneWidgetSchema(readFileSync('src/lib/mtproto/schema.ts', 'utf8')).toString();

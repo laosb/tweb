@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {restrictRenderedLinks} from '@/widget/renderedLinkRestrictions';
 
 let cleanup: () => void;

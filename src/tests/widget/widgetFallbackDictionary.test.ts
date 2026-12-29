@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {inject} from 'vitest';
@@ -6,11 +7,11 @@ import rootScope from '@lib/rootScope';
 import {
   assertWidgetDictionaries, assertWidgetLanguageKeys, pruneWidgetDictionary,
   readWidgetDictionary, widgetFallbackKeys, widgetLanguageSignature, widgetPackKeys
-} from '../../scripts/widget-language';
+} from '../../../scripts/widget-language';
 import manifest from '@/widget/languageKeys.json';
-import exceptions from '../../tests/widget/languageExceptions.json';
-import {pruneWidgetPeerTitle, pruneWidgetWalletMenu} from '../../scripts/widget-branches';
-import widgetLanguage from '../../scripts/widget-language';
+import exceptions from '../../../tests/widget/languageExceptions.json';
+import {pruneWidgetPeerTitle, pruneWidgetWalletMenu} from '../../../scripts/widget-branches';
+import widgetLanguage from '../../../scripts/widget-language';
 
 const sources = ['lang.ts', 'langSign.ts'].map((name) => readFileSync('src/' + name, 'utf8'));
 declare module 'vitest' {

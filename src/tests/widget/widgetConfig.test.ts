@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {readConfig, readToken, readWidgetLanguage, validateConfig, widgetBlahConfig, WIDGET_CONFIG_QUERY_PARAM, type WidgetConfig} from '@/widget/config';
 
 export const config: WidgetConfig = {

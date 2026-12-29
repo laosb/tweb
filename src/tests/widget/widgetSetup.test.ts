@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {readFileSync} from 'node:fs';
 import {widgetRevision} from '@/widget/revision';
 import {readConfig} from '@/widget/config';

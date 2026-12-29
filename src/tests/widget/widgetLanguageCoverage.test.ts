@@ -1,7 +1,7 @@
 import {mkdtemp, mkdir, writeFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {checkLanguageCoverage, readEnglishPack, languageCoveragePlugin} from '../../tests/widget/languageCoverage.mjs';
+import {checkLanguageCoverage, readEnglishPack, languageCoveragePlugin} from '../../../tests/widget/languageCoverage.mjs';
 
 let directory: string;
 beforeEach(async() => {directory = await mkdtemp(join(tmpdir(), 'widget-language-'));});

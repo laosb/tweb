@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {readFileSync} from 'node:fs';
 import {INTERNAL_LINK_TYPE} from '@lib/internalLink';
 import processor from '@lib/internalLinkProcessor';
@@ -10,7 +11,7 @@ import selectRequestPeers from '@/widget/omitted/requestPeer';
 import {getKeyboardButtonHandler, getRichPageButtonHandler, default as wrapButton} from '@/widget/omitted/keyboardButton';
 import widgetWrapUrl from '@/widget/omitted/wrapUrl';
 import addWidgetAnchorListener from '@/widget/omitted/anchorListener';
-import {assertWidgetCleanupModules} from '../../scripts/widget-cleanup-guards';
+import {assertWidgetCleanupModules} from '../../../scripts/widget-cleanup-guards';
 
 const original = vi.hoisted(() => ({open: vi.fn(() => Promise.resolve(true)), op: vi.fn(), button: vi.fn(), url: vi.fn()}));
 vi.mock('@lib/appImManager', () => ({default: {
@@ -19,7 +20,7 @@ vi.mock('@lib/appImManager', () => ({default: {
 vi.mock('@lib/internalLinkProcessor', async() => {
   const {readFileSync} = await import('node:fs');
   const {parseSync} = await import('@babel/core');
-  const {pruneWidgetWallet} = await import('../../scripts/widget-wallet');
+  const {pruneWidgetWallet} = await import('../../../scripts/widget-wallet');
   const path = 'src/lib/internalLinkProcessor.ts';
   const source = pruneWidgetWallet(readFileSync(path, 'utf8'), path, source =>
     parseSync(source, {configFile: false, parserOpts: {plugins: ['typescript', 'estree']}})).toString();

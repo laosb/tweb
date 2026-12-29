@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import type {WidgetConfig} from '@/widget/config';
 import {EARLY_KEY_EXCHANGE_CHANNEL, offerEarlyAuthKey, resetEarlyAuthKey, takeEarlyAuthKey} from '@/widget/earlyAuthKey';

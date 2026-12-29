@@ -2,7 +2,7 @@ import {expect, it, vi} from 'vitest';
 import AppStatisticsManager from '@/widget/managers/statistics';
 import AppBoostsManager from '@/widget/managers/boosts';
 import {parseSync} from '@babel/core';
-import {assertWidgetManagerCalls} from '../../scripts/widget-manager-contracts';
+import {assertWidgetManagerCalls} from '../../../scripts/widget-manager-contracts';
 
 it('keeps statistics and boosts registry slots without work or account state', () => {
   const managerTrap = new Proxy({}, {get(_target, method) { throw new Error('unexpected dependency ' + String(method)); }});
