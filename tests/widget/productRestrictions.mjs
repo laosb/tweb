@@ -102,6 +102,11 @@ export async function checkProductRestrictions({page, frame, driver, customerId,
   const inputBeforeLinks = await textbox.textContent();
   for(const url of links) {
     const anchor = received.locator('a').filter({hasText: url});
+    // The DC keeps no link of Wallet's schemes: the address stays text.
+    if(/^(?:ton|tc):/.test(url)) {
+      await expect(anchor).toHaveCount(0);
+      continue;
+    }
     await expect(anchor).toHaveCount(1);
     // Exercise the received anchor's real click/default action without starting
     // the independent hover-reaction preload as the pointer crosses this bubble.

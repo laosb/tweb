@@ -49,7 +49,7 @@ export function languageCoveragePlugin(strings) {
           const layer = id.endsWith('/src/lib/appManagers/apiManager.ts') ? 'request' :
             id.endsWith('/src/lib/mtproto/networker.ts') ? 'transport' : undefined;
           if(!layer) return;
-          const needle = layer === 'request' ? '// /////this.log(\'Invoke api\', method, params, options);' :
+          const needle = layer === 'request' ? 'let {afterMessageId, prepareTempMessageId} = options;' :
             'const log = this.log.bindPrefix(\'wrapApiCall\');';
           assert.equal(source.split(needle).length, 2, 'RPC observation target changed: ' + layer);
           const channel = '(globalThis as any).__widgetRpcObservationChannel';
