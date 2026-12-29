@@ -158,6 +158,7 @@ const WIDGET_REPLACED: Record<string, string> = {
   'src/components/stories/store.tsx': omitted('stories.ts'),
   'src/lib/accounts/switchAccount.ts': omitted('switchAccount.ts'),
   'src/lib/appDialogsManager.ts': omitted('dialogs.ts'),
+  'src/lib/appManagers/utils/chats/memberTag.ts': omitted('memberTag.ts'),
   // Payments and gifts.
   'src/components/popups/limit.ts': omitted('limit.ts'),
   'src/components/chat/paidMessagesInterceptor.ts': omitted('paidMessagesInterceptor.ts'),

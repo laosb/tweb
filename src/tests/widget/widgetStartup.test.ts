@@ -5,14 +5,15 @@ import deferredPromise from '@helpers/cancellablePromise';
 
 const mocks = vi.hoisted(() => ({
   authorize: vi.fn(), support: vi.fn(), bootstrap: vi.fn(), open: vi.fn(), logout: vi.fn(),
-  account: vi.fn(), save: vi.fn(), restrict: vi.fn(), theme: vi.fn(), pack: vi.fn(), language: vi.fn(), prefetch: vi.fn()
+  account: vi.fn(), save: vi.fn(), saveUsers: vi.fn(), saveChats: vi.fn(), restrict: vi.fn(), theme: vi.fn(), pack: vi.fn(), language: vi.fn(), prefetch: vi.fn()
 }));
 vi.mock('@config/blah', () => ({default: {widget: {param: 'pins', lang: undefined as string | undefined}}}));
 vi.mock('@lib/rootScope', async(importOriginal) => {
   const {default: rootScope} = await importOriginal<typeof import('@lib/rootScope')>();
   Object.assign(rootScope, {managers: {
     appAccountManager: {importManagedAccountAuthorization: mocks.authorize},
-    appUsersManager: {saveApiUser: mocks.save},
+    appUsersManager: {saveApiUser: mocks.save, saveApiUsers: mocks.saveUsers},
+    appChatsManager: {saveApiChats: mocks.saveChats},
     apiManager: {logOut: mocks.logout, invokeApi: mocks.support, getConfig: () => mocks.prefetch('getConfig'),
       getAppConfig: () => mocks.prefetch('getAppConfig'), getPeerColors: () => mocks.prefetch('getPeerColors'),
       getPeerProfileColors: () => mocks.prefetch('getPeerProfileColors')},
@@ -48,6 +49,8 @@ beforeEach(async() => {
   mocks.authorize.mockResolvedValue(undefined);
   mocks.support.mockResolvedValue({user: {_: 'user', id: 456}});
   mocks.save.mockResolvedValue(undefined);
+  mocks.saveUsers.mockResolvedValue(undefined);
+  mocks.saveChats.mockResolvedValue(undefined);
   mocks.bootstrap.mockResolvedValue(undefined);
   mocks.open.mockResolvedValue(undefined);
   mocks.restrict.mockReturnValue({setInnerPeer: mocks.open, chat: {bubbles: {scrollable: {container: document.createElement('div')}}}});
@@ -254,4 +257,132 @@ it('shows a failure that precedes the language pack in that language', async() =
   pack.resolve(german('BfbConnectionFailed', 'Verbindung fehlgeschlagen.'));
   await started;
   expect(document.querySelector('[role="alert"]')!.textContent).toBe('Verbindung fehlgeschlagen.');
+});
+
+const groupChat = (overrides: Record<string, unknown> = {}) => ({
+  _: 'channel',
+  id: 789,
+  title: 'Support Group',
+  username: 'support_group',
+  pFlags: {megagroup: true},
+  ...overrides
+});
+
+it('opens the configured group on a restored session without calling help.getSupport', async() => {
+  location.hash = '#token=123:fixture_secret_12345678901234567890&group=789';
+  const chat = groupChat();
+  const users = [{_: 'user', id: 456}];
+  mocks.support.mockResolvedValue({chats: [chat], users});
+  await startWidget(signedIn);
+  expect(mocks.support).toHaveBeenCalledExactlyOnceWith('messages.getFullChat', {chat_id: 789}, {ignoreErrors: true});
+  expect(mocks.saveChats).toHaveBeenCalledExactlyOnceWith([chat]);
+  expect(mocks.saveUsers).toHaveBeenCalledExactlyOnceWith(users);
+  expect(mocks.save).not.toHaveBeenCalled();
+  expect(mocks.restrict).toHaveBeenCalledExactlyOnceWith(-789, ['support_group']);
+  expect(mocks.open).toHaveBeenCalledExactlyOnceWith({peerId: -789});
+  expect(document.querySelector('#widget')!.childElementCount).toBe(0);
+  expect(document.querySelector<HTMLElement>('#page-chats')!.inert).toBe(false);
+});
+
+it('fetches the group after signing in on a new session', async() => {
+  location.hash = '#token=123:fixture_secret_12345678901234567890&group=789';
+  const authorized = deferred();
+  const chat = groupChat();
+  mocks.authorize.mockReturnValue(authorized.promise);
+  mocks.support.mockResolvedValue({chats: [chat], users: []});
+  const started = startWidget({_: 'authStateSignIn'});
+  await vi.advanceTimersByTimeAsync(0);
+  expect(mocks.authorize).toHaveBeenCalledOnce();
+  expect(mocks.support).not.toHaveBeenCalled();
+  authorized.resolve();
+  await started;
+  expect(mocks.support).toHaveBeenCalledExactlyOnceWith('messages.getFullChat', {chat_id: 789});
+  expect(mocks.authorize.mock.invocationCallOrder[0]).toBeLessThan(mocks.support.mock.invocationCallOrder[0]);
+  expect(mocks.saveUsers).not.toHaveBeenCalled();
+  expect(mocks.open).toHaveBeenCalledExactlyOnceWith({peerId: -789});
+});
+
+it.each(['CHAT_ID_INVALID', 'CHANNEL_PRIVATE'])('shows support unavailable when group lookup returns %s', async(type) => {
+  location.hash = '#token=123:fixture_secret_12345678901234567890&group=789';
+  mocks.support.mockRejectedValue({type});
+  await startWidget({_: 'authStateSignIn'});
+  expect(document.querySelector('[role="alert"]')!.textContent).toBe('Support is currently unavailable.');
+  expect(mocks.restrict).not.toHaveBeenCalled();
+  expect(mocks.open).not.toHaveBeenCalled();
+});
+
+it.each([
+  {label: 'missing chat', chats: []},
+  {label: 'not a megagroup', chats: [groupChat({pFlags: {}})]},
+  {label: 'broadcast', chats: [groupChat({pFlags: {megagroup: true, broadcast: true}})]},
+  {label: 'left', chats: [groupChat({pFlags: {megagroup: true, left: true}})]},
+  {label: 'monoforum', chats: [groupChat({pFlags: {megagroup: true, monoforum: true}})]},
+  {label: 'forum', chats: [groupChat({pFlags: {megagroup: true, forum: true}})]}
+])('shows support unavailable for $label group', async({chats}) => {
+  location.hash = '#token=123:fixture_secret_12345678901234567890&group=789';
+  mocks.support.mockResolvedValue({chats, users: []});
+  await startWidget({_: 'authStateSignIn'});
+  expect(document.querySelector('[role="alert"]')!.textContent).toBe('Support is currently unavailable.');
+  expect(mocks.restrict).not.toHaveBeenCalled();
+  expect(mocks.open).not.toHaveBeenCalled();
+});
+
+it('fails closed on a malformed group without falling back to help.getSupport', async() => {
+  location.hash = '#token=123:fixture_secret_12345678901234567890&group=abc';
+  await startWidget(signedIn);
+  expect(document.querySelector('[role="alert"]')!.textContent).toBe('Support is currently unavailable.');
+  expect(mocks.support).not.toHaveBeenCalled();
+  expect(mocks.restrict).not.toHaveBeenCalled();
+  expect(mocks.open).not.toHaveBeenCalled();
+});
+
+it('reloads when the group parameter is added, changed, or removed in the fragment', async() => {
+  const reload = vi.fn();
+  const originalLocation = window.location;
+  const mockLocation = {hash: '#token=123:fixture_secret_12345678901234567890', reload};
+  const listeners: EventListenerOrEventListenerObject[] = [];
+  const addListener = window.addEventListener.bind(window);
+  vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+    if(type === 'hashchange') {
+      listeners.push(listener);
+      return;
+    }
+    addListener(type, listener, options);
+  });
+  vi.stubGlobal('location', mockLocation);
+  try {
+    await startWidget(signedIn);
+    expect(listeners).toHaveLength(1);
+    const onNoGroupHashChange = listeners[0] as EventListener;
+
+    onNoGroupHashChange(new Event('hashchange'));
+    expect(reload).not.toHaveBeenCalled();
+
+    mockLocation.hash = '#token=123:fixture_secret_12345678901234567890&group=789';
+    onNoGroupHashChange(new Event('hashchange'));
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    mockLocation.hash = '#token=123:fixture_secret_12345678901234567890';
+    onNoGroupHashChange(new Event('hashchange'));
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    mockLocation.hash = '#token=123:fixture_secret_12345678901234567890&group=789';
+    mocks.support.mockResolvedValue({chats: [groupChat()], users: []});
+    await startWidget(signedIn);
+    expect(listeners).toHaveLength(2);
+    const onGroupHashChange = listeners[1] as EventListener;
+
+    onGroupHashChange(new Event('hashchange'));
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    mockLocation.hash = '#token=123:fixture_secret_12345678901234567890&group=790';
+    onGroupHashChange(new Event('hashchange'));
+    expect(reload).toHaveBeenCalledTimes(2);
+
+    mockLocation.hash = '#token=123:fixture_secret_12345678901234567890';
+    onGroupHashChange(new Event('hashchange'));
+    expect(reload).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.stubGlobal('location', originalLocation);
+  }
 });

@@ -26,6 +26,7 @@ export const WIDGET_UPSTREAM_TARGETS = [
   'src/components/chat/inputEditor/index.ts',
   'src/components/chat/bubbleParts/solidMessageShell.ts',
   'src/components/mediaViewer/base.ts',
+  'src/components/popups/deleteMessages.ts',
   'src/components/popups/newMedia.tsx',
   'src/components/wrappers/messageActionTextNewUnsafe.ts',
   'src/components/wrappers/messageForReply.ts',
@@ -36,7 +37,7 @@ export const WIDGET_UPSTREAM_TARGETS = [
   'src/lib/richTextProcessor/wrapRichText.ts'
 ];
 // Targets the build also loads under their own name as a facade or a replacement.
-const WRAPPED = ['src/components/popups/newMedia.tsx', 'src/components/wrappers/messageForReply.ts'];
+const WRAPPED = ['src/components/popups/deleteMessages.ts', 'src/components/popups/newMedia.tsx', 'src/components/wrappers/messageForReply.ts'];
 const WIRE_NAMES = ['messageMediaWidget', 'botInlineMessageWidget', 'updateMessageWidgetData'];
 const MEMBERS = ['watchFirstScreenSight', 'getMessageWidgetKey', 'onUpdateMessageWidgetData', 'setMessagesWidgetData', 'isWidgetTextSelected', 'setChatAvailableReactions', 'applyChatAvailableReactions', 'reactionsSaves',
   'getShareThemeBackdrops', 'getCachedShareTheme', 'setShareTheme', 'replaceCachedShareTheme', 'shareThemeSaves', 'shareThemeWrites',
@@ -232,6 +233,10 @@ export function pruneWidgetUpstream(source: string, path: string, parse: (source
     // Texts the widget already has: a deployment's language pack holds no other for these.
     replace('\'KeyboardShortcuts.Section.MediaViewer\'', '\'Chat.Input.Attach.PhotoOrVideo\'');
     replace('\'Video.NetworkError\'', '\'Error.AnError\'');
+  }
+  if(path.endsWith('/popups/deleteMessages.ts')) {
+    replace('\'AreYouSureDeleteSingleMessageMega\'', '\'AreYouSureDeleteSingleMessage\'');
+    replace('\'AreYouSureDeleteFewMessagesMega\'', '\'AreYouSureDeleteFewMessages\'');
   }
   if(path.endsWith('/popups/newMedia.tsx')) {
     replace(`every(isMediaFile)) {

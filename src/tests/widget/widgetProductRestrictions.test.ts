@@ -67,9 +67,43 @@ it('rejects every other link kind and direct entry before looking up a peer or o
 it('admits only a positive message id in the already known support chat', async() => {
   await processor.processMessageLink({_: INTERNAL_LINK_TYPE.MESSAGE, domain: 'SUPPORT', post: '10'});
   await processor.processPrivatePostLink({_: INTERNAL_LINK_TYPE.PRIVATE_POST, channel: '42', post: '11'});
+  await im.op({peer: {_: 'channel', id: 42} as any, lastMsgId: 12});
   expect(original.open.mock.calls.map(args => (args as any)[0])).toEqual([
     expect.objectContaining({peerId: 42, lastMsgId: 10}), expect.objectContaining({peerId: 42, lastMsgId: 11})
   ]);
+  expect(original.op).not.toHaveBeenCalled();
+});
+
+it('allows group links and jumps only for the configured negative group peer id', async() => {
+  const prevOpen = im.open, prevOp = im.op;
+  const prevOpenUsername = im.openUsername;
+  const prevHandlers = Object.fromEntries(Object.entries(processor));
+  im.open = original.open;
+  im.op = original.op;
+  try {
+    restrictInternalLinks(-42 as PeerId, ['SupportGroup']);
+    await processor.processMessageLink({_: INTERNAL_LINK_TYPE.MESSAGE, domain: 'SUPPORTGROUP', post: '10'});
+    await processor.processPrivatePostLink({_: INTERNAL_LINK_TYPE.PRIVATE_POST, channel: '42', post: '11'});
+    await processor.processPrivatePostLink({_: INTERNAL_LINK_TYPE.PRIVATE_POST, channel: '-42', post: '12'});
+    await processor.processPrivatePostLink({_: INTERNAL_LINK_TYPE.PRIVATE_POST, channel: '43', post: '13'});
+    await im.open({peerId: -42 as PeerId, lastMsgId: 14});
+    await im.open({peerId: 42 as PeerId, lastMsgId: 15});
+    await im.op({peer: {_: 'channel', id: 42} as any, lastMsgId: 16});
+    await im.op({peer: {_: 'user', id: 42} as any, lastMsgId: 17});
+    expect(original.open.mock.calls.map(args => (args as any)[0])).toEqual([
+      expect.objectContaining({peerId: -42, lastMsgId: 10}),
+      expect.objectContaining({peerId: -42, lastMsgId: 11}),
+      expect.objectContaining({peerId: -42, lastMsgId: 14})
+    ]);
+    expect(original.op.mock.calls.map(args => (args as any)[0])).toEqual([
+      expect.objectContaining({peer: {_: 'channel', id: 42}, lastMsgId: 16})
+    ]);
+  } finally {
+    im.open = prevOpen;
+    im.op = prevOp;
+    im.openUsername = prevOpenUsername;
+    Object.assign(processor, prevHandlers);
+  }
 });
 
 it.each(['start', 'startgroup', 'startchannel', 'admin', 'text', 'thread', 'comment', 'unknown'])('rejects %s even on a support message link', async(key) => {

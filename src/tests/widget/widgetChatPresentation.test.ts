@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import Chat from '@components/chat/chat';
 import ChatBubbles from '@components/chat/bubbles';
+import ChatInput from '@components/chat/input';
 import PeerTitle from '@components/peerTitle';
 import ChatTopbar from '@/widget/omitted/topbar';
 import {restrictChatPresentation} from '@/widget/chatRestrictions';
@@ -24,6 +25,12 @@ vi.mock('@components/chat/bubbles', () => ({default: class {
     title.update();
     return {element: title.element, title};
   }
+  public wrapTitleAndRank() { upstream(); }
+  public renderEmptyPlaceholder(type: string) { upstream(type); }
+}}));
+vi.mock('@components/chat/input', () => ({default: class {
+  public getEphemeralCommandResolution() { return {state: 'resolved'}; }
+  public getJoinButtonType() { return 'join'; }
 }}));
 vi.mock('@components/peerTitle', () => ({default: class {
   public element = document.createElement('a');
@@ -129,8 +136,24 @@ it('keeps sender titles as text through later peer-title updates', async() => {
   expect(unrelated.element.hasAttribute('href')).toBe(true);
 });
 
-it.each(['init', 'createTitle', 'update'])('fails closed when %s disappears', (key) => {
-  const proto = (key === 'init' ? Chat.prototype : key === 'createTitle' ? ChatBubbles.prototype : PeerTitle.prototype) as any;
+it('hides group ranks, empty-group copy, bot-command parsing and join buttons', () => {
+  const bubbles = Object.create(ChatBubbles.prototype);
+  const input = Object.create(ChatInput.prototype);
+  expect(bubbles.wrapTitleAndRank()).toBeUndefined();
+  expect(upstream).not.toHaveBeenCalled();
+  bubbles.renderEmptyPlaceholder('group');
+  expect(upstream).toHaveBeenLastCalledWith('noMessages');
+  bubbles.renderEmptyPlaceholder('greeting');
+  expect(upstream).toHaveBeenLastCalledWith('greeting');
+  expect(input.getEphemeralCommandResolution('/help')).toEqual({state: 'none'});
+  expect(input.getJoinButtonType()).toBeUndefined();
+});
+
+it.each(['init', 'createTitle', 'wrapTitleAndRank', 'renderEmptyPlaceholder', 'getEphemeralCommandResolution', 'getJoinButtonType', 'update'])('fails closed when %s disappears', (key) => {
+  const proto = (key === 'init' ? Chat.prototype :
+    key === 'update' ? PeerTitle.prototype :
+      key === 'getEphemeralCommandResolution' || key === 'getJoinButtonType' ? ChatInput.prototype :
+        ChatBubbles.prototype) as any;
   const original = proto[key];
   try {
     proto[key] = undefined;

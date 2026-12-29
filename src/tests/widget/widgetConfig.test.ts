@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import {readConfig, readToken, readWidgetLanguage, validateConfig, widgetBlahConfig, WIDGET_CONFIG_QUERY_PARAM, type WidgetConfig} from '@/widget/config';
+import {readConfig, readGroup, readToken, readWidgetLanguage, validateConfig, widgetBlahConfig, WIDGET_CONFIG_QUERY_PARAM, type WidgetConfig} from '@/widget/config';
 
 export const config: WidgetConfig = {
   dcId: 1, url: 'wss://support.example/exact/path?route=widget',
@@ -57,6 +57,22 @@ it('requires one unambiguous, well-formed token in the fragment', () => {
   expect(readToken('#token=' + encodeURIComponent(token))).toBe(token);
   for(const hash of ['', '#', '#token=', '#token=x', '#token=' + token + '&token=' + token, '#token=%E0%A4%A']) {
     expect(readToken(hash)).toBeUndefined();
+  }
+});
+
+it('parses an optional positive safe-integer group id from the fragment', () => {
+  const token = '123:abcdefghijklmnopqrstuvwxyz_0123456789';
+  expect(readGroup('')).toBeUndefined();
+  expect(readGroup('#')).toBeUndefined();
+  expect(readGroup('#token=' + encodeURIComponent(token))).toBeUndefined();
+  expect(readGroup('#token=' + encodeURIComponent(token) + '&group=42')).toBe(42);
+  expect(readGroup('#group=42&token=' + encodeURIComponent(token))).toBe(42);
+  expect(readGroup('#group=' + Number.MAX_SAFE_INTEGER)).toBe(Number.MAX_SAFE_INTEGER);
+  for(const hash of [
+    '#group=', '#group=0', '#group=-42', '#group=042', '#group=abc', '#group=1.5',
+    '#group=1&group=2', '#group=' + (BigInt(Number.MAX_SAFE_INTEGER) + BigInt(1)), '#group=%E0%A4%A'
+  ]) {
+    expect(readGroup(hash)).toBeNull();
   }
 });
 

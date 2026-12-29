@@ -9,7 +9,7 @@ import wrapAction from '@/widget/omitted/messageActionText';
 import I18n from '@lib/langPack';
 import contextMenuController from '@helpers/contextMenuController';
 
-const original = vi.hoisted(() => ({render: vi.fn(), history: vi.fn(), notify: vi.fn(), action: vi.fn(), focus: vi.fn(() => Promise.resolve())}));
+const original = vi.hoisted(() => ({render: vi.fn(), history: vi.fn(), notify: vi.fn(), action: vi.fn(), focus: vi.fn(() => Promise.resolve()), setPeer: vi.fn(), updateScrolledDown: vi.fn()}));
 vi.mock('@helpers/idleController', () => ({default: {getFocusPromise: original.focus}}));
 vi.mock('@components/wrappers/messageActionTextNew?widget-original', () => ({default: (options: any) => original.action(options)}));
 vi.mock('@components/chat/bubbles', async() => ({
@@ -19,6 +19,8 @@ vi.mock('@components/chat/bubbles', async() => ({
     public getHistory1(...args: unknown[]) { return original.history(...args); }
     public isHistoryNeverDrawn() { return false; }
     public _renderNewMessage() { return Promise.resolve(); }
+    public setPeer(...args: unknown[]) { return original.setPeer(...args); }
+    public updateScrolledDown(...args: unknown[]) { return original.updateScrolledDown(...args); }
   }
 }));
 vi.mock('@components/chat/contextMenu', () => ({default: class {
@@ -26,7 +28,19 @@ vi.mock('@components/chat/contextMenu', () => ({default: class {
   public setButtons() {
     this.createRateTranscriptionButton();
     (this as any).buttons = ['pin', 'unpin', 'forward', 'search', 'tag_filter', 'copy', 'reply'].map(icon => ({icon})).concat([
-      {icon: 'user', text: 'VoiceChat.OpenProfile'}, {icon: 'stickers', text: 'Message.Context.AttachedStickers', verify: () => { throw new Error('pack lookup'); }}, {localName: 'emojis', text: 'Loading', verify: () => { throw new Error('pack lookup'); }}
+      {icon: 'user', text: 'VoiceChat.OpenProfile'},
+      {icon: 'link', text: 'MessageContext.CopyMessageLink1'},
+      {icon: 'flag', text: 'ReportChat'},
+      {icon: 'message', text: 'SendMessage'},
+      {icon: 'newgroup', text: 'OpenGroup2'},
+      {icon: 'newchannel', text: 'OpenChannel2'},
+      {icon: 'edit', text: 'MemberTag.EditMember'},
+      {icon: 'tag_add', text: 'MemberTag.AddMember'},
+      {icon: 'bubblereply', text: 'ViewReplies'},
+      {icon: 'bubblereply', text: 'ViewAllReplies'},
+      {icon: 'mention', text: 'Mention'},
+      {icon: 'stickers', text: 'Message.Context.AttachedStickers', verify: () => { throw new Error('pack lookup'); }},
+      {localName: 'emojis', text: 'Loading', verify: () => { throw new Error('pack lookup'); }}
     ] as any);
   }
 }}));
@@ -44,7 +58,24 @@ beforeAll(restrictMessageActions);
 afterEach(() => vi.clearAllMocks());
 
 const peerId = (42 as UserId).toPeerId();
-const pin = (mid: number) => ({_: 'messageService', mid, peerId, action: {_: 'messageActionPinMessage'}});
+const service = (mid: number, action: string) => ({_: 'messageService', mid, peerId, action: {_: action}});
+const pin = (mid: number) => service(mid, 'messageActionPinMessage');
+const HIDDEN_GROUP_AND_STAFF_ACTIONS = [
+  'messageActionEmpty',
+  'messageActionChannelCreate', 'messageActionChatCreate',
+  'messageActionChannelMigrateFrom', 'messageActionChatMigrateTo',
+  'messageActionChatAddUser', 'messageActionChatAddUsers', 'messageActionChatDeleteUser',
+  'messageActionChatJoined', 'messageActionChatJoinedYou',
+  'messageActionChatReturn', 'messageActionChatReturnYou',
+  'messageActionChatJoinedByLink', 'messageActionChatJoinedByRequest', 'messageActionChatJoinedViaCommunity',
+  'messageActionChatLeave', 'messageActionChatLeaveYou', 'messageActionChannelJoined',
+  'messageActionChatEditTitle', 'messageActionChannelEditTitle',
+  'messageActionChatEditPhoto', 'messageActionChannelEditPhoto',
+  'messageActionChatEditVideo', 'messageActionChannelEditVideo',
+  'messageActionChatDeletePhoto', 'messageActionChannelDeletePhoto',
+  'messageActionNewCreatorPending', 'messageActionChangeCreator',
+  'messageActionTopicCreate', 'messageActionTopicEdit'
+];
 
 function historyFixture(slices: number[][], pins: number[], rendered = 1) {
   const history = new SlicedArray<number>();
@@ -116,10 +147,10 @@ it('keeps synthetic service placeholders without an action', async() => {
   expect(original.render).toHaveBeenCalledWith(options);
 });
 
-it('removes menu variants by stable icon before verification', () => {
+it('removes menu variants by stable icon and group-only keys before verification', () => {
   const menu = Object.create(ChatContextMenu.prototype);
   menu.setButtons();
-  expect(menu.buttons).toEqual([{icon: 'copy'}, {icon: 'reply'}]);
+  expect(menu.buttons).toEqual([{icon: 'copy'}, {icon: 'reply'}, {icon: 'mention', text: 'Mention'}]);
 });
 
 it('never builds a notification for a pin, but keeps ordinary notifications', async() => {
@@ -180,7 +211,98 @@ it('removes the date reminder forwarding action while keeping copy date', () => 
   expect((I18n.weakMap.get(menu.firstElementChild!.firstElementChild as HTMLElement) as I18n.IntlElement).key).toBe('FormattedDate.CopyDate');
 });
 
-it.each(['renderMessage', 'getHistory1', 'isHistoryNeverDrawn'])('fails closed if %s disappears upstream', key => {
+it('hides group housekeeping and redacted staff-only notices without hiding custom actions', async() => {
+  const bubbles = Object.create(ChatBubbles.prototype);
+  const bubble = document.createElement('div');
+  for(const [index, action] of HIDDEN_GROUP_AND_STAFF_ACTIONS.entries()) {
+    const message = service(index + 1, action) as any;
+    expect(await bubbles.renderMessage({message, bubble})).toBeUndefined();
+    await uiNotificationsManager.buildNotification({message} as any);
+    expect(await wrapAction({message, plain: true})).toBe('');
+    expect((await wrapAction({message, plain: false})).textContent).toBe('');
+    const history = new SlicedArray<number>();
+    history.insertSlice([index + 1]);
+    const hiddenFixture = Object.assign(Object.create(ChatBubbles.prototype), {
+      peerId,
+      skippedMids: new Set([makeFullMid(peerId, index + 1)]),
+      getRenderedLength: () => 0,
+      chat: {
+        getHistoryStorage: () => ({history}),
+        getMessage: () => message
+      }
+    });
+    expect(hiddenFixture.isHistoryNeverDrawn()).toBe(true);
+    const mixedHistory = new SlicedArray<number>();
+    mixedHistory.insertSlice([index + 2, index + 1]);
+    hiddenFixture.chat = {
+      getHistoryStorage: () => ({history: mixedHistory}),
+      getMessage: (mid: number) => mid === index + 1 ? message : {_: 'message', mid, peerId}
+    };
+    expect(hiddenFixture.isHistoryNeverDrawn()).toBe(false);
+  }
+  expect(original.render).not.toHaveBeenCalled();
+  expect(original.notify).not.toHaveBeenCalled();
+  expect(original.action).not.toHaveBeenCalled();
+
+  const custom = service(999, 'messageActionCustomAction') as any;
+  await bubbles.renderMessage({message: custom, bubble});
+  expect(original.render).toHaveBeenCalledWith({message: custom, bubble});
+  const history = new SlicedArray<number>();
+  history.insertSlice([100, 99, 98]);
+  const notice = service(99, 'messageActionEmpty') as any;
+  const pageFixture = Object.assign(Object.create(ChatBubbles.prototype), {
+    peerId,
+    skippedMids: new Set([makeFullMid(peerId, 99)]),
+    getRenderedLength: () => 1,
+    chat: {
+      getHistoryStorage: () => ({history}),
+      getMessage: (mid: number | string) => (typeof(mid) === 'string' ? +mid.split('_')[1] : mid) === 99 ? notice : {_: 'message', mid, peerId}
+    }
+  });
+  pageFixture.getHistory1(makeFullMid(peerId, 100), true);
+  expect(original.history).toHaveBeenLastCalledWith(makeFullMid(peerId, 99), true);
+});
+
+it('clears bot-command entity parsing in group bubbles', async() => {
+  const bubbles = Object.assign(Object.create(ChatBubbles.prototype), {
+    passEntities: {messageEntityBotCommand: true}
+  });
+  const message = {_: 'message', message: '/help'};
+  await bubbles.renderMessage({message, bubble: document.createElement('div')});
+  expect(bubbles.passEntities.messageEntityBotCommand).toBe(false);
+  expect(original.render).toHaveBeenCalledOnce();
+});
+
+it('reads a hidden trailing notice on setPeer and when scrolling back to the bottom', async() => {
+  const notice = service(10, 'messageActionEmpty') as any;
+  const bubbles = Object.assign(Object.create(ChatBubbles.prototype), {
+    peerId,
+    scrolledDown: true,
+    scrollable: {loadedAll: {bottom: true}},
+    unreaded: new Map(),
+    skippedMids: new Set([makeFullMid(peerId, 10)]),
+    getMiddleware: () => () => true,
+    onScrolledAllDown: vi.fn(),
+    chat: {
+      isCovered: false,
+      getHistoryMaxId: () => 10,
+      getMessage: (mid: number) => mid === 10 ? notice : undefined
+    }
+  });
+  original.setPeer.mockResolvedValue({promise: Promise.resolve()});
+  await bubbles.setPeer({peerId});
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(bubbles.onScrolledAllDown).toHaveBeenCalledTimes(1);
+
+  bubbles.scrolledDown = false;
+  original.updateScrolledDown.mockImplementation(() => { bubbles.scrolledDown = true; });
+  bubbles.updateScrolledDown();
+  await Promise.resolve();
+  expect(bubbles.onScrolledAllDown).toHaveBeenCalledTimes(2);
+});
+
+it.each(['renderMessage', 'getHistory1', 'isHistoryNeverDrawn', 'setPeer', 'updateScrolledDown'])('fails closed if %s disappears upstream', key => {
   const prototype = ChatBubbles.prototype as any;
   const value = prototype[key];
   try {
