@@ -80,34 +80,32 @@ it('starts the main worker at the URL the client will ask for, and hands the cli
   await startPage('?lang=zh_Hans&debug=1&account=2&rtl=1&blahWidget=forged');
   expect(FakeSharedWorker.created).toHaveLength(1);
   const [early] = FakeSharedWorker.created;
-  expect(early.options).toEqual({type: 'module'});
+  expect(early.options).toEqual({type: 'module', name: ''});
 
-  // The client's own URL, as apiManagerProxy.registerWorker builds it.
-  const {makeWorkerURL} = await import('@helpers/setWorkerProxy');
-  const {THREADED_WORKER_PROTOCOL_QUERY_PARAM, THREADED_WORKER_PROTOCOL_VERSION} = await import('@lib/threadedWorkerTypes');
-  const {default: MainWorkerURL} = await import('@lib/mainWorker/index.worker.ts?worker&url');
-  const url = makeWorkerURL(MainWorkerURL);
-  url.searchParams.set(THREADED_WORKER_PROTOCOL_QUERY_PARAM, THREADED_WORKER_PROTOCOL_VERSION + '');
-  expect(String(early.url)).toBe(url.href);
-  expect(JSON.parse(url.searchParams.get('blahWidget'))).toEqual({...config, lang: 'zh-hans'});
+  const {takeMainWorker} = await import('@lib/mainWorker/startMainWorker');
+  expect(takeMainWorker()).toBe(early);
+  expect(FakeSharedWorker.created).toHaveLength(1);
+  const url = new URL(early.url);
+  expect(JSON.parse(url.searchParams.get('blahWidget')!)).toEqual({...config, lang: 'zh-hans'});
   expect(url.href).not.toContain('token');
 
-  expect(new SharedWorker(url, {type: 'module'})).toBe(early);
-  // Only once, and never for another worker or other options.
-  expect(new SharedWorker(url, {type: 'module'})).not.toBe(early);
-  expect(new SharedWorker(url, {type: 'module', name: 'other'})).not.toBe(early);
-  expect(FakeSharedWorker.created).toHaveLength(3);
+  // Only once.
+  expect(new SharedWorker(url, {type: 'module', name: ''})).not.toBe(early);
+  expect(FakeSharedWorker.created).toHaveLength(2);
 });
 
-/** The client's URL for its main worker, as apiManagerProxy.registerWorker builds it. */
-async function clientWorkerURL() {
-  const {makeWorkerURL} = await import('@helpers/setWorkerProxy');
-  const {THREADED_WORKER_PROTOCOL_QUERY_PARAM, THREADED_WORKER_PROTOCOL_VERSION} = await import('@lib/threadedWorkerTypes');
-  const {default: MainWorkerURL} = await import('@lib/mainWorker/index.worker.ts?worker&url');
-  const url = makeWorkerURL(MainWorkerURL);
-  url.searchParams.set(THREADED_WORKER_PROTOCOL_QUERY_PARAM, THREADED_WORKER_PROTOCOL_VERSION + '');
-  return url;
-}
+it('hands over a worker named by the last lock, and none of other options', async() => {
+  localStorage.setItem('tweb-worker-name', '7');
+  await startPage();
+  const [early] = FakeSharedWorker.created;
+  expect(new SharedWorker(early.url, {type: 'module'})).not.toBe(early);
+  expect(new SharedWorker(early.url, {type: 'module', name: 'other'})).not.toBe(early);
+  const {takeMainWorker} = await import('@lib/mainWorker/startMainWorker');
+  expect(takeMainWorker()).toBe(early);
+});
+
+/** The client's own start of its main worker: its first module (src/index.ts). */
+const startClientWorker = async() => (await import('@lib/mainWorker/startMainWorker')).takeMainWorker() as unknown as Worker;
 
 const message = (data: string) => new MessageEvent('message', {data});
 
@@ -116,9 +114,6 @@ it('starts a dedicated main worker without shared workers and replays what it sa
   expect(FakeSharedWorker.created).toHaveLength(0);
   expect(FakeWorker.created).toHaveLength(1);
   const [early] = FakeWorker.created;
-  const url = await clientWorkerURL();
-  expect(String(early.url)).toBe(url.href);
-  expect(early.options).toEqual({type: 'module'});
 
   early.dispatchEvent(message('first'));
   early.dispatchEvent(new Event('error'));
@@ -129,9 +124,9 @@ it('starts a dedicated main worker without shared workers and replays what it sa
   expect(crypto).not.toBe(early);
   expect(crypto.addEventListener).toBe(EventTarget.prototype.addEventListener);
 
-  const worker = new Worker(url, {type: 'module'});
+  const worker = await startClientWorker();
   expect(worker).toBe(early);
-  expect(new Worker(url, {type: 'module'})).not.toBe(early);
+  expect(new Worker(early.url, {type: 'module', name: ''})).not.toBe(early);
   const received: string[] = [];
   worker.addEventListener('message', (event) => received.push(event.data));
   expect(received).toEqual([]);
@@ -154,7 +149,7 @@ it('replays to an onmessage handler too', async() => {
   await startPage('', TOKEN, false);
   const [early] = FakeWorker.created;
   early.dispatchEvent(message('first'));
-  const worker = new Worker(await clientWorkerURL(), {type: 'module'});
+  const worker = await startClientWorker();
   expect(worker).toBe(early);
   const received: string[] = [];
   worker.onmessage = (event) => received.push(event.data);
@@ -166,9 +161,9 @@ it('replays to an onmessage handler too', async() => {
 it('leaves a different worker URL to the client', async() => {
   await startPage();
   const [early] = FakeSharedWorker.created;
-  const other = new SharedWorker(String(early.url).replace('lang', 'other'), {type: 'module'});
+  const other = new SharedWorker(String(early.url).replace('lang', 'other'), {type: 'module', name: ''});
   expect(other).not.toBe(early);
-  expect(new SharedWorker(early.url, {type: 'module'})).toBe(early);
+  expect(new SharedWorker(early.url, {type: 'module', name: ''})).toBe(early);
 });
 
 it('starts nothing for invalid pins or without shared workers', async() => {
