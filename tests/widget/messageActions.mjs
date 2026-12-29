@@ -22,6 +22,7 @@ export async function checkMessageActions({page, frame, incoming, outgoing}) {
         await message.click({button: 'right'});
         await expect(menu).toBeVisible();
         await expect(menu.getByText(/^(Pin|Unpin|Forward|Search|Search Selected)$/i)).toHaveCount(0);
+        await expect(menu.getByText(selected ? /^Copy Selected Text$/i : /^Copy$/)).toBeVisible();
         const buttons = await frame.evaluate(() => window.appImManager.chat.contextMenu.buttons.map(({text, icon}) => ({text, icon})));
         assert(!buttons.some(({icon}) => ['pin', 'unpin', 'forward', 'search', 'tag_filter'].includes(icon)), JSON.stringify(buttons));
         assert(!buttons.some(({text}) => ['Search', 'Chat.SearchSelected'].includes(text)));

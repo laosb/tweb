@@ -33,7 +33,8 @@ const MEMBERS = ['watchFirstScreenSight', 'getMessageWidgetKey', 'onUpdateMessag
   'getShareThemeBackdrops', 'getCachedShareTheme', 'setShareTheme', 'replaceCachedShareTheme', 'shareThemeSaves', 'shareThemeWrites',
   'exportContactToken', 'withLocalExpiry', 'exportNoPaidMessagesToken', 'getKeptNoPaidMessagesToken', 'setKeptNoPaidMessagesTokenPermanent',
   'importNoPaidMessagesToken', 'useNoPaidMessagesToken', 'noPaidTokenAsks', 'noPaidTokenKeptAsk', 'noPaidTokenPermanent', 'noPaidTokenWrites'];
-const IMPORTS = /^(?:@lib\/widgetSandbox\/|@components\/chat\/bubbleParts\/widgetEdit$|@appManagers\/appWidgetsManager$)/;
+// The copy rule in protection.ts is every message's, not only a bot widget's.
+const IMPORTS = /^(?:@lib\/widgetSandbox\/(?!protection$)|@components\/chat\/bubbleParts\/widgetEdit$|@appManagers\/appWidgetsManager$)/;
 const FALSE_CALLS = ['isWidgetRenderingEnabled', 'whenWidgetRenderingEnabled', 'isWidgetHorizontalDragTarget'];
 const valueOf = (node: any) => node?.value;
 
