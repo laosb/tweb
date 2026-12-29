@@ -64,7 +64,12 @@ prefills the independent hosted-name chooser. `BLAH_BOOTSTRAP_FILE` and
 `BLAH_SERVER_CONFIG_URL` retain operator bootstrap support.
 `?http=1` maps the signed WebSocket host to HTTPS `/apiw1`; forward `POST /api…`
 through the TLS proxy with the DC's real-IP header. Transport never falls back
-to Telegram endpoints.
+to Telegram endpoints, and `VITE_MTPROTO_ORIGIN` (a relay of Telegram's servers) has no effect.
+
+Upstream's passcode lock keeps the page and starts another worker behind the lock screen, so
+nothing refreshes the DC profiles then. A tab whose profiles are not the saved ones, or expire
+within a day, reloads instead (`holdsSavedDCs`): tabs with different profiles would start
+workers of their own.
 
 ### Media address
 
@@ -232,6 +237,10 @@ Profile domains are username candidates. Publish domain changes, then send
 activation and ordering controls. Resource-profile checks remain cached and never add
 a blocking request to chat opening.
 
+Upstream's **Transfer Ownership** works for a chat without an identity, as on Telegram: the DC
+must refuse the request without a password that the client sends before asking for confirmation,
+for device-bound sessions too. For a chat with an identity it only explains the handover above.
+
 ## Links
 
 A Blah build opens links on `t.me` and `telegram.me` as upstream does, and also on
@@ -288,7 +297,7 @@ with `fields` and `applicationWirePair`
 (the application wire pair is BlahDiem's derivation, never a local one).
 
 ```sh
-./node_modules/.bin/vitest run src/tests/blah src/tests/blah*.test.ts src/tests/blah*.test.tsx
+./node_modules/.bin/vitest run src/tests/blah
 NODE_OPTIONS=--max-old-space-size=3072 ./node_modules/.bin/tsc --noEmit
 node scripts/test-blah-browser.mjs
 BLAH_SERVER_REPO=/path/to/Teleblah node scripts/test-blah-server.mjs
@@ -296,7 +305,9 @@ BLAH_SERVER_REPO=/path/to/Teleblah BLAH_SATELLITE_BIN=/path/to/blah-media-satell
 ./node_modules/.bin/playwright test e2e/blahDomains.spec.ts e2e/blahHome.spec.ts e2e/blahHosting.spec.ts e2e/blahChatIdentity.spec.ts
 ```
 
-Unit tests use runtime mocks and real WebCrypto custody checks. Browser/server fixtures
+Unit tests use runtime mocks and real WebCrypto custody checks. They live in `src/tests/blah/`, where every file
+runs isolated: one that needs a DOM starts with `// @vitest-environment jsdom` (upstream's `domEnv.ts` is only
+read at the top of `src/tests/`). Browser/server fixtures
 exercise the unpublished runtime and disposable DCs; they are a separate integration
 stage. The server fixture runs `<BLAH_SERVER_REPO>/.build/debug/BlahMTProtoServer` unless
 `BLAH_SERVER_BIN` names another build; it also creates and binds community identities and

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {render} from 'solid-js/web';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 
@@ -17,7 +18,7 @@ vi.mock('@lib/blah/SuccessionPopup', () => ({default: hoisted.succession}));
 vi.mock('@lib/blah/successionHold', async(importOriginal) => ({...await importOriginal<object>(), successionHeldSlots: hoisted.held, heldJournal: hoisted.journal}));
 vi.mock('@lib/langPack', () => ({i18n: (key: string) => key}));
 import showLogOutPopup from '@components/popups/logOut';
-import {ForgotPasscodeDescription} from '@lib/blah/SuccessionLogout';
+import ForgotPasscodeDescription from '@lib/blah/ForgotPasscodeDescription';
 import type {SuccessionStatus} from '@lib/blah/succession';
 
 const cutoff = 1798761600;

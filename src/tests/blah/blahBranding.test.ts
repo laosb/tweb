@@ -31,6 +31,12 @@ it('brands the page title, metadata and every favicon without rewriting app code
   expect(brandBlahHtml(branded)).toBe(branded);
 });
 
+it('names no Telegram app to a browser the app cannot start in', () => {
+  const branded = brandBlahHtml(html);
+  expect(branded).toContain('Blah works in Chrome');
+  expect(branded).not.toMatch(/Telegram (?:Web|app)|telegram\.org\/apps/);
+});
+
 it.each(['site.webmanifest', 'site_apple.webmanifest'])('brands %s without mutating the upstream manifest or its identity', (file) => {
   const original = JSON.parse(readFileSync('public/' + file, 'utf8'));
   const branded = brandBlahManifest(original);

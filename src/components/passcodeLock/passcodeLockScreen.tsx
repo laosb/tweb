@@ -25,7 +25,7 @@ import styles from '@components/passcodeLock/passcodeLockScreen.module.scss';
 import PasswordMonkeyTsx from '@components/passcodeLock/passwordMonkeyTsx';
 import SimplePopup from '@components/passcodeLock/simplePopup';
 import blah from '@config/blah';
-import {ForgotPasscodeDescription} from '@lib/blah/SuccessionLogout';
+import ForgotPasscodeDescription from '@lib/blah/ForgotPasscodeDescription';
 
 keepMe(ripple);
 

@@ -56,6 +56,10 @@ export function brandBlahHtml(html) {
     }
     return content ? tag.replace(/content="[^"]*"/, `content="${content}"`) : tag;
   })
+  // What a browser the app cannot start in is told, inside a script and in <noscript>.
+  .replace(/Telegram Web(?= (?:works|needs)\b)/g, TITLE)
+  .replace(/, or use the Telegram app(?=\.)/g, '')
+  .replace(/<a href="https:\/\/telegram\.org\/apps">[^<]*<\/a>/g, '')
   .replace(/<link\b[^>]*rel="(?:icon|alternate icon|apple-touch-icon)"[^>]*>\s*/g, '')
   .replace('</head>', [
     `<link rel="icon" type="image/png" sizes="32x32" href="${ICON_DIRECTORY}icon-32.png">`,

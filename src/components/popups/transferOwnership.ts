@@ -28,6 +28,9 @@ function getTransferErrorLangKey(err: ApiError, isBroadcast: boolean): LangPackK
     case 'USER_CHANNELS_TOO_MUCH': return 'OwnershipTransfer.Error.UserChats';
     case 'CHANNELS_ADMIN_PUBLIC_TOO_MUCH': return 'OwnershipTransfer.Error.UserPublicChats';
     case 'CHANNELS_ADMIN_LOCATED_TOO_MUCH': return 'OwnershipTransfer.Error.UserLocatedChats';
+    case 'CHAT_IDENTITY_REQUIRED':
+    case 'IDENTITY_PROOF_INVALID':
+    case 'IDENTITY_PROOF_REQUIRED': return 'BlahChatHandover';
   }
 
   return type?.startsWith('FLOOD_WAIT_') ? 'PasscodeLock.TooManyAttempts' : getAddMembersErrorLangKey(err, isBroadcast);

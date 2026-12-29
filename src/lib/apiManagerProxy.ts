@@ -1817,6 +1817,7 @@ class ApiManagerProxy extends MTProtoMessagePort {
       // not loaded after all, it has nowhere to enter the passcode
       screen.catch(() => this.siteLocked && this.startAgainForSite());
       await withTimeout(screen, LOCK_SCREEN_TIMEOUT);
+      if(blah?.discovery && !await (await import('@lib/blah/discovery')).holdsSavedDCs()) return false;
       // asked again: an account switch may have begun meanwhile
       return hotReloadGuard.canCloseForLock() && await hotReloadGuard.closeForLock() && !this.startingAgainForSite;
     } catch(err) {

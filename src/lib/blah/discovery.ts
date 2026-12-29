@@ -1,9 +1,10 @@
 import {fetchProfile, unreadableProfile} from '@lib/blah/profile';
-import type {BlahConfig} from '@config/blah';
+import {getBlahConfig, type BlahConfig} from '@config/blah';
 import type {DCDiscoveryResult, DCEndpointInfo} from '@blahdiem/diem';
 import {diemClient, verifySignature} from '@lib/blah/runtime';
 import {decode, encode, exclusively, stored} from '@lib/blah/vault';
 import {bindHomeStorage, migrateHomeStorage} from '@lib/blah/homeStorage';
+import {DAY} from '@lib/blah/renewal';
 
 /** `authority`: the DC's first identity ID; absent in records saved before DC succession, where it is `savedAuthority`'s default. */
 export type SavedDC = {domain: string, profile: string, version: DCDiscoveryResult, authority?: string};
@@ -152,6 +153,19 @@ export async function followDC(slot: number, pinned: string | undefined): Promis
   if(!saved) return;
   const config = await acceptDC(saved.domain, await fetchDCProfile(saved.domain), slot);
   return config.home!.identity !== pinned ? config : undefined;
+}
+
+/**
+ * Whether every slot's configuration here is the saved one and good for another day. A tab names its worker by the
+ * profiles it holds, and only a start fetches them: one that differs from the site's other tabs has to start again.
+ */
+export async function holdsSavedDCs() {
+  const until = BigInt(Math.floor(Date.now() / 1000) + DAY);
+  const current = await Promise.all([1, 2, 3, 4].map(async(slot) => {
+    const config = getBlahConfig(slot);
+    return (await savedDC(slot))?.version.digest === config?.profileDigest && (!config || BigInt(config.expiresAt!) > until);
+  }));
+  return current.every(Boolean);
 }
 
 async function acceptDC(domain: string, profile: Uint8Array, slot: number): Promise<BlahConfig> {
