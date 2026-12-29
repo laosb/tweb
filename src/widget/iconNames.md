@@ -19,9 +19,9 @@ construction sites rather than guessed from names observed on screen:
 - `mediaViewer/base.ts`: callers supply literal top-button arrays; rotate maps
   to rotate_left, zoom switches zoomin/zoomout; previous/next and all viewer
   download/copy/delete/edit/menu controls remain.
-- `lib/mediaPlayer/{index.ts,playbackRateButton.tsx}`, `playbackRateButton.ts`,
-  `volumeSelector.ts`: play/pause/fullscreen/smallscreen/PiP, every volume level,
-  every rate icon and the geometric digits 0–9, dot and x (rates up to 5).
+- `lib/mediaPlayer/index.ts`, `volumeSelector.ts`: play/pause/fullscreen/smallscreen
+  and every volume level. The speed control and its digits are left out; `pip` stays
+  for a word, the playback controller's name of a video's source.
 - `mediaEditor/`: adjustment-tab records, crop tools, brush types, text alignment
   and all three fontframe styles, undo/redo/close/rotate/resize/alignment layer
   actions. Aspect-ratio previews are inline SVG, not font glyphs. Resizable

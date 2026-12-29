@@ -28,6 +28,7 @@ import {checkHiddenControllers} from '../tests/widget/hiddenControllers.mjs';
 import {checkSidebars, checkSidebarBootstrap} from '../tests/widget/sidebars.mjs';
 import {checkTheme, checkStatusTheme} from '../tests/widget/theme.mjs';
 import {checkInsets, checkStatusInsets} from '../tests/widget/insets.mjs';
+import {checkMarkdownPaste, checkOversizedFile, checkVideoPlayer} from '../tests/widget/composerAndPlayer.mjs';
 import {checkMessageActions, checkTagClicks, assertHiddenPins} from '../tests/widget/messageActions.mjs';
 import {checkProductRestrictions, checkReceivedPackMenus, checkReceivedLinkActivations} from '../tests/widget/productRestrictions.mjs';
 
@@ -683,6 +684,9 @@ try {
     for(const side of ['top', 'right', 'left']) document.documentElement.style.removeProperty('--widget-inset-' + side);
   });
   await checkInsets({page, frame: widgetFrame(), artifacts, showMessage, messageMids, photo});
+  await checkMarkdownPaste({page, frame: widgetFrame()});
+  await checkOversizedFile({page, frame: widgetFrame(), dir});
+  await checkVideoPlayer({page, frame: widgetFrame(), showMessage, mid: messageMids.get('Widget video regression')});
   await sendFiles({name: 'theme-audio.mp3', mimeType: 'audio/mpeg', buffer: await readFile(repo + '/src/tests/fixtures/ephemeralBot/media/audio.mp3')},
     'Widget audio regression', 'messageMediaDocument', true);
   await send('Customer link https://example.test');
@@ -730,6 +734,8 @@ try {
     [{_: 'messageEntityPre', offset: 0, length: code.length, language: 'javascript'}]), {id: alice.id, code});
   await expect(bubble(code)).toBeVisible();
   await expect(bubble(code).locator('.prism-token')).toHaveCount(0);
+  await expect(bubble(code).locator('.code-header button')).toHaveCount(1);
+  await expect(bubble(code).getByRole('button', {name: 'Copy', exact: true})).toHaveCount(1);
   await driver.evaluate(async(id) => window.widgetTestDriver.poll(id, 'How did we do?', ['Great', 'Okay']), alice.id);
   await expect(bubble('📊 How did we do?')).toBeVisible();
   // Dark mode follows the system scheme, with the theme's dark values.

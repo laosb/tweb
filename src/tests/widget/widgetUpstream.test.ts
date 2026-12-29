@@ -6,7 +6,7 @@ import {assertWidgetCleanupAssets, assertWidgetCleanupModules, assertWidgetUpstr
 import {widgetStyleSelector} from '../../../scripts/widget-styles';
 import {widgetReceivedMessage} from '@/widget/receivedContent';
 
-const parse = (source: string) => parseSync(source, {configFile: false, parserOpts: {plugins: ['typescript', 'estree']}});
+const parse = (source: string) => parseSync(source, {configFile: false, parserOpts: {plugins: ['typescript', 'jsx', 'estree']}});
 const transform = (path: string) => pruneWidgetUpstream(readFileSync(path, 'utf8'), path, parse).toString();
 
 it.each(WIDGET_UPSTREAM_TARGETS)('leaves valid TypeScript after removing unreachable upstream code in %s', path => {
@@ -43,10 +43,26 @@ it('keeps ordinary sends, deletions, pagination and reactions without bot storag
   expect(chats).toContain('public getChat(');
 });
 
-it('leaves a pasted table as text instead of offering Premium for it', () => {
-  const offer = '? {offer: \'premium\'}';
-  expect(readFileSync('src/components/chat/inputEditor/markdownPaste.ts', 'utf8')).toContain(offer);
-  expect(transform('src/components/chat/inputEditor/markdownPaste.ts')).not.toContain(offer);
+it('plays a video without speed or Picture-in-Picture controls, and keeps the rest of its player', () => {
+  const player = transform('src/lib/mediaPlayer/index.ts');
+  expect(player).not.toMatch(/playbackRateButton|speedDragHandler|SpeedDrag|'Equal'|ariaLabel: 'PictureInPicture'|this\.pipButton = /);
+  for(const kept of ['new MediaProgressLine(', 'new VolumeSelector(', 'this.toggleFullScreen();', 'this.togglePlay();', '\'KeyM\'', '\'contextmenu\'']) {
+    expect(player).toContain(kept);
+  }
+  // without the option the video itself refuses the browser's Picture-in-Picture
+  expect(transform('src/components/mediaViewer/base.ts')).toContain('createVideo({middleware})');
+});
+
+it('keeps only Copy in the header of a code block', () => {
+  const text = transform('src/lib/richTextProcessor/wrapRichText.ts');
+  expect(text).not.toContain('code-header-toggle-wrap');
+  expect(text).toContain('createCodeHeaderButton(\'copy_alt\', \'code-header-copy\', \'Copy\')');
+});
+
+it('names what upstream words anew with the texts the widget has', () => {
+  expect(transform('src/components/mediaViewer/base.ts')).not.toMatch(/Section\.MediaViewer|Video\.NetworkError/);
+  expect(transform('src/components/popups/newMedia.tsx')).not.toContain('EditMedia.NotForAlbum');
+  expect(transform('src/components/wrappers/messageActionTextNewUnsafe.ts')).not.toContain('ActionTakeScreenshoot');
 });
 
 it('normalizes bot HTML to unsupported without inflating or inspecting its payload', () => {

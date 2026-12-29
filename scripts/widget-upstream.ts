@@ -22,13 +22,21 @@ export const WIDGET_UPSTREAM_TARGETS = [
   'src/components/chat/contextMenu.ts',
   'src/components/chat/messageRender.ts',
   'src/components/chat/firstScreenHistory.ts',
-  'src/components/chat/inputEditor/markdownPaste.ts',
+  'src/components/chat/input.ts',
+  'src/components/chat/inputEditor/index.ts',
   'src/components/chat/bubbleParts/solidMessageShell.ts',
+  'src/components/mediaViewer/base.ts',
+  'src/components/popups/newMedia.tsx',
+  'src/components/wrappers/messageActionTextNewUnsafe.ts',
   'src/components/wrappers/messageForReply.ts',
   'src/components/wrappers/messagePreviewIcon.ts',
   'src/helpers/outgoingMessageGradient.ts',
-  'src/helpers/fastSmoothScroll.ts'
+  'src/helpers/fastSmoothScroll.ts',
+  'src/lib/mediaPlayer/index.ts',
+  'src/lib/richTextProcessor/wrapRichText.ts'
 ];
+// Targets the build also loads under their own name as a facade or a replacement.
+const WRAPPED = ['src/components/popups/newMedia.tsx', 'src/components/wrappers/messageForReply.ts'];
 const WIRE_NAMES = ['messageMediaWidget', 'botInlineMessageWidget', 'updateMessageWidgetData'];
 const MEMBERS = ['watchFirstScreenSight', 'getMessageWidgetKey', 'onUpdateMessageWidgetData', 'setMessagesWidgetData', 'isWidgetTextSelected', 'setChatAvailableReactions', 'applyChatAvailableReactions', 'reactionsSaves',
   'getShareThemeBackdrops', 'getCachedShareTheme', 'setShareTheme', 'replaceCachedShareTheme', 'shareThemeSaves', 'shareThemeWrites',
@@ -154,9 +162,98 @@ export function pruneWidgetUpstream(source: string, path: string, parse: (source
   if(path.endsWith('/serviceWorker/index.service.ts')) {
     replace('|ttf|mesh)', '|ttf)');
   }
-  if(path.endsWith('/inputEditor/markdownPaste.ts')) {
-    // What only a rich message can hold stays as pasted: the widget sells no Premium to format it with.
-    replace('return message.blocks.some(carriesStructure) ? {offer: \'premium\'} : undefined;');
+  if(path.endsWith('/chat/input.ts')) {
+    // What only a paste read as Markdown needs, down to the TL schema a message's size is measured with.
+    replace('import {resolveRichMessageLimits, type RichMessageValidationResult} from', 'import type {RichMessageValidationResult} from');
+    replace(`      // its toast is the chat's, which a story's reply field is not over
+      pasteMarkdown: this.className === 'chat-input-main' ?
+        () => (!this.editMessage || canEditIntoRichMessage(this.editMessage)) && !this.suggestedPost?.hasMedia :
+        undefined,
+      // the server's, from the app config the chat has loaded by then: the defaults until it has
+      richMessageLimits: () => {
+        const appConfig = apiManagerProxy.getAppConfig();
+        return resolveRichMessageLimits(appConfig instanceof Promise ? undefined : appConfig);
+      },
+`);
+  }
+  if(path.endsWith('/inputEditor/index.ts')) {
+    // Pasted text stays as it was copied: neither the Markdown reader, whose toast takes its formatting
+    // back, nor the marks' own paste rules, which format without one.
+    replace('onTextPaste && takesTextPaste?.() !== false && takeTextPaste(view, event, slice, richMessageLimits?.())', 'undefined');
+    replace('const {onTextPaste, takesTextPaste, richMessageLimits} = this.options;', 'const {onTextPaste} = this.options;');
+    replace('{blocksAt, joiningSlice, pastedMarkdownSlice, takeTextPaste, withMarks}', '{blocksAt, joiningSlice, pastedMarkdownSlice, withMarks}');
+    replace('      injectCSS: false\n', '      injectCSS: false,\n      enablePasteRules: false\n');
+  }
+  if(path.endsWith('/mediaPlayer/index.ts')) {
+    // Play, seek, volume and full screen: no playback speed, by its menu, its keys or a held press, and no
+    // Picture-in-Picture.
+    replace('import {createPlaybackRateButton} from \'./playbackRateButton\';\n');
+    replace('import {createSpeedDragHandler} from \'./speedDragHandler\';\n');
+    replace('  protected playbackRateButton: ReturnType<typeof createPlaybackRateButton>;\n');
+    replace('  protected speedDragHandler: ReturnType<typeof createSpeedDragHandler>;\n');
+    replace('        if(this.playbackRateButton?.controls.isMenuOpen()) return false;\n');
+    replace('        if(this.speedDragHandler?.controls.isChangingSpeed()) return false;\n');
+    replace(`      if(!live) {
+        this.playbackRateButton = createPlaybackRateButton({skin, onMenuToggle: (open) => this.onMenuToggle?.(open), media: inline ? video : undefined});
+      }
+      if(!IS_MOBILE && wrapper.ownerDocument.pictureInPictureEnabled) {
+        this.pipButton = ButtonIcon(\`pip \${skin}__button pip\`, {noRipple: true, ariaLabel: 'PictureInPicture'});
+      }
+`);
+    replace('        this.playbackRateButton?.element,\n');
+    replace(`else if(e.altKey && !IS_CHROMEOS && (code === 'Equal' || code === 'Minus') && this.canSeek) { // ChromeOS minimizes and maximizes windows with these
+            const add = code === 'Equal' ? 1 : -1;
+            this.playbackRateButton.controls.changeRateByAmount(add);
+          } `);
+    replace(`        this.speedDragHandler = createSpeedDragHandler({
+          video: this.video,
+          onShowSpeed: () => {
+            this.hideControls();
+          },
+          onHideSpeed: () => {
+            this.showControls();
+          }
+        });
+        this.wrapper.append(this.speedDragHandler.element);
+
+`);
+    replace(`      if(!inline && !live) listenerSetter.add(appMediaPlaybackController)('playbackParams', () => {
+        if(this.video.dataset.startedChangingSpeed) return;
+        this.playbackRateButton.controls.setPlayBackRate(appMediaPlaybackController.playbackRate);
+      });
+`);
+    replace('    if(this.inline && this.playbackRateButton?.controls.isMenuOpen()) contextMenuController.close();\n');
+    replace('    this.playbackRateButton?.dispose();\n');
+    replace('    this.speedDragHandler?.dispose();\n');
+  }
+  if(path.endsWith('/mediaViewer/base.ts')) {
+    // Nor by the browser's own controls for it.
+    replace('createVideo({pip: useController || isLiveStream, middleware})', 'createVideo({middleware})');
+    // Texts the widget already has: a deployment's language pack holds no other for these.
+    replace('\'KeyboardShortcuts.Section.MediaViewer\'', '\'Chat.Input.Attach.PhotoOrVideo\'');
+    replace('\'Video.NetworkError\'', '\'Error.AnError\'');
+  }
+  if(path.endsWith('/popups/newMedia.tsx')) {
+    replace(`every(isMediaFile)) {
+      toastNew({langPackKey: 'EditMedia.NotForAlbum'});`, `every(isMediaFile)) {
+      toastNew({langPackKey: 'UnsupportedAttachment'});`);
+    replace('if(found && !newFiles.length) toastNew({langPackKey: \'EditMedia.NotForAlbum\'});', 'if(found && !newFiles.length) toastNew({langPackKey: \'UnsupportedAttachment\'});');
+  }
+  if(path.endsWith('/messageActionTextNewUnsafe.ts')) {
+    // src/widget/omitted/messageActionText.ts words it.
+    replace(`      case 'messageActionScreenshotTaken': {
+        if(message.pFlags.out) {
+          langPackKey = 'ActionTakeScreenshootYou';
+        } else {
+          langPackKey = 'ActionTakeScreenshoot';
+          args = [getNameDivHTML(fromId, plain)];
+        }
+        break;
+      }
+`);
+  }
+  if(path.endsWith('/wrapRichText.ts')) {
+    replace('            createCodeHeaderButton(\'menu\', \'code-header-toggle-wrap\', \'Chat.Code.ToggleWrap\'),\n');
   }
   if(path.endsWith('/databases/state.ts')) {
     replace(',\n    {\n      name: \'widgets\',\n      encryptedName: \'widgets__encrypted\'\n    }');
@@ -181,14 +278,15 @@ export default function widgetUpstream(requireTargets = true): Plugin {
       found.clear();
       if(requireTargets) workerTargets.clear();
     },
-    transform(source, id) {
+    // The sources as they are, before another plugin compiles their JSX.
+    transform: {order: 'pre', handler(source, id) {
       const path = WIDGET_UPSTREAM_TARGETS.find(path => id.split('?')[0].endsWith('/' + path));
-      if(!path || path.endsWith('/messageForReply.ts') && !id.endsWith('?widget-original')) return;
+      if(!path || WRAPPED.includes(path) && !id.endsWith('?widget-original')) return;
       found.add(path);
       if(!requireTargets) workerTargets.add(path);
-      const result = pruneWidgetUpstream(source, path, source => this.parse(source, {lang: 'ts'}));
+      const result = pruneWidgetUpstream(source, path, source => this.parse(source, {lang: path.endsWith('x') ? 'tsx' : 'ts'}));
       return {code: result.toString(), map: result.generateMap({hires: true})};
-    },
+    }},
     buildEnd(error) {
       if(!error && requireTargets) {
         const missing = WIDGET_UPSTREAM_TARGETS.filter(path => !found.has(path) && !workerTargets.has(path));

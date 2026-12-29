@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
-import {widgetStyles, assertWidgetStyleSelector} from '../../../scripts/widget-styles';
+import {widgetStyles, widgetStyleSelector, assertWidgetStyleSelector} from '../../../scripts/widget-styles';
 import omitted from '@/widget/omittedStyles.json';
 
 const source = readFileSync('src/scss/style.scss', 'utf8');
@@ -20,6 +20,15 @@ describe('widget global styles', () => {
       expect(() => widgetStyles(source.replace(line, ''))).toThrow('re-review');
       expect(() => widgetStyles(source.replace(line, '// ' + line))).toThrow('re-review');
       expect(() => widgetStyles(source + '\n' + line)).toThrow('re-review');
+    }
+  });
+
+  it('drops the rules of controls left out of the player and of code blocks', () => {
+    for(const selector of ['.speed-drag-handler__speed-tip', '.playback-rate-button-menu', '.playback-speed-icon-floating', '.geometric-font-icon--dot', '.code-header-toggle-wrap']) {
+      expect(widgetStyleSelector(selector)).toBe(false);
+    }
+    for(const selector of ['.code-header-copy', '.default:not(:has(.speed-drag-handler__speed-tip--visible))']) {
+      expect(widgetStyleSelector(selector)).toBe(true);
     }
   });
 
