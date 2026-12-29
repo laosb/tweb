@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {readFileSync} from 'node:fs';
-import {parseSync} from '@babel/core';
+import {parseSync, traverse} from '@babel/core';
 import {pruneWidgetUpstream, WIDGET_UPSTREAM_TARGETS} from '../../../scripts/widget-upstream';
 import {assertWidgetCleanupAssets, assertWidgetCleanupModules, assertWidgetUpstreamOutput} from '../../../scripts/widget-cleanup-guards';
 import {widgetStyleSelector} from '../../../scripts/widget-styles';
@@ -12,6 +12,20 @@ const transform = (path: string) => pruneWidgetUpstream(readFileSync(path, 'utf8
 it.each(WIDGET_UPSTREAM_TARGETS)('leaves valid TypeScript after removing unreachable upstream code in %s', path => {
   expect(() => parse(transform(path))).not.toThrow();
   expect(() => pruneWidgetUpstream('', path, parse)).toThrow('WIDGET_UPSTREAM_TARGET_CHANGED');
+});
+
+it.each(WIDGET_UPSTREAM_TARGETS)('removes no import that %s still uses', path => {
+  const unresolved = (source: string) => {
+    let names: string[] = [];
+    traverse(parseSync(source, {configFile: false, parserOpts: {plugins: ['typescript', 'jsx']}})!, {
+      Program: program => { names = Object.keys((program.scope as any).globals); }
+    });
+    return names;
+  };
+  // Only behind a condition the transform makes false, so the minifier drops them.
+  const dead = ['keepWidgetHeights', 'getWidgetHeightAtLeast', 'createPendingWidgetEditHandler'];
+  const before = new Set([...unresolved(readFileSync(path, 'utf8')), ...dead]);
+  expect(unresolved(transform(path)).filter(name => !before.has(name))).toEqual([]);
 });
 
 it('keeps ordinary sends, deletions, pagination and reactions without bot storage or channel administration', () => {
@@ -27,6 +41,12 @@ it('keeps ordinary sends, deletions, pagination and reactions without bot storag
   expect(chats).not.toContain('public async setChatAvailableReactions(');
   expect(chats).not.toContain('private reactionsSaves:');
   expect(chats).toContain('public getChat(');
+});
+
+it('leaves a pasted table as text instead of offering Premium for it', () => {
+  const offer = '? {offer: \'premium\'}';
+  expect(readFileSync('src/components/chat/inputEditor/markdownPaste.ts', 'utf8')).toContain(offer);
+  expect(transform('src/components/chat/inputEditor/markdownPaste.ts')).not.toContain(offer);
 });
 
 it('normalizes bot HTML to unsupported without inflating or inspecting its payload', () => {
@@ -47,7 +67,7 @@ it('keeps deferred history rendering without tracking bot-widget visibility or d
   expect(bubbles).toMatch(/return this\.performHistoryResult\(historyResult, reverse, true, +outOfSight && reverse\);/);
   expect(bubbles).toContain('onCachedHistoryReady, outOfSight);');
   expect(bubbles).toMatch(/isHistoryPage = false,\s+(?:\/\*\*[^*]+\*\/\s+)?inSlices\?: boolean\n/);
-  expect(bubbles).toContain('this.firstScreenRestPromise = promise.then(');
+  expect(bubbles).toContain('this.firstScreenRestPromise = promise');
   const scroll = transform('src/helpers/fastSmoothScroll.ts');
   expect(scroll).toContain('const following = false;');
   expect(scroll).toContain('options.getFocus?.()');

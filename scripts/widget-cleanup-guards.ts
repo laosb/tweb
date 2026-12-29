@@ -1,6 +1,6 @@
 // Assert whole feature graphs, including new eager imports after an upstream rename.
 const OMITTED_GRAPHS = [
-  /^src\/(?:components|lib)\/widgetSandbox\//,
+  /^src\/(?:components|lib)\/widgetSandbox\/(?!protection\.)/,
   /^src\/components\/chat\/bubbleParts\/widgetEdit\./,
   /^src\/lib\/appManagers\/appWidgetsManager\./,
   /^src\/components\/star3D\//,
