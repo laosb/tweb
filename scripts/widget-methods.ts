@@ -67,7 +67,7 @@ export default function widgetMethods(requireRestore = true): Plugin {
   return {
     name: 'widget-methods',
     enforce: 'pre',
-    apply: 'build',
+    apply: (config, {command}) => command === 'build' && !config.build?.lib,
     buildStart() {
       methods = undefined;
       if(requireRestore) restored = 0;

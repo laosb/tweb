@@ -579,7 +579,8 @@ try {
 
   await Promise.all([widgetFrame().waitForNavigation(), widgetFrame().evaluate(() => location.reload())]);
   for(const caption of ['Support photo', 'Support file', 'Support video', 'Support album']) {
-    const incoming = bubble(caption).filter({hasNot: frame.locator('.time-sending-status')});
+    // By message: the quoted reply names the album it quotes.
+    const incoming = frame.locator(`.bubble[data-mid="${messageMids.get(caption)}"]`);
     if(caption === 'Support file') await expect(incoming.locator('.name .peer-title').first()).toHaveText('Customer Care');
     else await expect(incoming.locator('.name')).toHaveCount(0);
     await expect(incoming.locator('xpath=..').locator('.bubbles-group-avatar')).toHaveCount(1);
