@@ -17,10 +17,20 @@ import {THREADED_WORKER_PROTOCOL_QUERY_PARAM, THREADED_WORKER_PROTOCOL_VERSION} 
 import {readPageConfig, readToken, WIDGET_CONFIG_QUERY_PARAM, type WidgetConfig} from '@/widget/config';
 import {EARLY_KEY_EXCHANGE_CHANNEL} from '@/widget/earlyAuthKey';
 
-const WORKER_OPTIONS: WorkerOptions = {type: 'module'};
+/**
+ * The options startMainWorker.ts constructs the worker with; it starts one when imported,
+ * so its name is read here from the same place. A shared worker is found by its name too.
+ */
+function workerOptions(): WorkerOptions {
+  let name = '';
+  try {
+    name = localStorage.getItem('tweb-worker-name') || '';
+  } catch{}
+  return {type: 'module', name};
+}
 
 /**
- * The URL apiManagerProxy gives the main worker (makeWorkerURL plus the protocol
+ * The URL startMainWorker.ts gives the main worker (makeWorkerURL plus the protocol
  * version), built without the client's modules. A difference only costs the handover.
  */
 export function earlyWorkerURL(config: WidgetConfig, workerURL: string = MainWorkerURL) {
@@ -95,13 +105,13 @@ function bufferUntilListened(worker: Worker) {
 }
 
 /** Hands `worker` to the first construction, by the client, of the same worker with the same options. */
-function offerToClient<T extends typeof SharedWorker | typeof Worker>(name: 'SharedWorker' | 'Worker', worker: InstanceType<T>, url: string) {
+function offerToClient<T extends typeof SharedWorker | typeof Worker>(name: 'SharedWorker' | 'Worker', worker: InstanceType<T>, url: string, {type, name: workerName}: WorkerOptions) {
   let offered = true;
   (window as any)[name] = new Proxy(window[name], {
     construct(target, args: ConstructorParameters<T>) {
       const options = args[1];
       if(offered && String(args[0]) === url && typeof(options) === 'object' &&
-        options.type === WORKER_OPTIONS.type && options.name === undefined && Object.keys(options).length === 1) {
+        options.type === type && options.name === workerName && Object.keys(options).length === 2) {
         offered = false;
         return worker;
       }
@@ -111,7 +121,7 @@ function offerToClient<T extends typeof SharedWorker | typeof Worker>(name: 'Sha
 }
 
 /**
- * Starts the worker apiManagerProxy.registerWorker would: shared where the client uses a
+ * Starts the worker startMainWorker.ts would: shared where the client uses a
  * shared one, otherwise dedicated (Safari, whose shared workers cannot read Blobs from a
  * cross-origin iframe, and `noSharedWorker`).
  */
@@ -125,12 +135,13 @@ export function startEarlyWorker() {
   }
 
   const url = earlyWorkerURL(config);
+  const options = workerOptions();
   if(IS_SHARED_WORKER_SUPPORTED) {
-    offerToClient('SharedWorker', new SharedWorker(url, WORKER_OPTIONS), url.href);
+    offerToClient('SharedWorker', new SharedWorker(url, options), url.href, options);
   } else {
-    const worker = new Worker(url, WORKER_OPTIONS);
+    const worker = new Worker(url, options);
     bufferUntilListened(worker);
-    offerToClient('Worker', worker, url.href);
+    offerToClient('Worker', worker, url.href, options);
   }
 
   // A worker asks once it has loaded, possibly after the client has taken it over; it
