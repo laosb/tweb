@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   authorize: vi.fn(), support: vi.fn(), bootstrap: vi.fn(), open: vi.fn(), logout: vi.fn(),
   account: vi.fn(), save: vi.fn(), restrict: vi.fn(), theme: vi.fn(), pack: vi.fn(), language: vi.fn(), prefetch: vi.fn()
 }));
-vi.mock('@config/blah', () => ({default: {widget: {param: 'pins', lang: undefined as string}}}));
+vi.mock('@config/blah', () => ({default: {widget: {param: 'pins', lang: undefined as string | undefined}}}));
 vi.mock('@lib/rootScope', async(importOriginal) => {
   const {default: rootScope} = await importOriginal<typeof import('@lib/rootScope')>();
   Object.assign(rootScope, {managers: {
@@ -52,7 +52,7 @@ beforeEach(async() => {
   mocks.open.mockResolvedValue(undefined);
   mocks.restrict.mockReturnValue({setInnerPeer: mocks.open, chat: {bubbles: {scrollable: {container: document.createElement('div')}}}});
   vi.spyOn(rootScope, 'dispatchEvent').mockImplementation(() => {});
-  blah.widget.lang = undefined;
+  blah!.widget!.lang = undefined;
   await applyWidgetLanguage();
   vi.spyOn(console, 'info').mockImplementation(() => {});
 });
@@ -70,14 +70,14 @@ it.each(['account', 'authorize', 'support', 'save', 'bootstrap', 'open'] as cons
   expect(document.querySelector('#widget .widget-spinner + [role="status"]')).not.toBeNull();
   await vi.advanceTimersByTimeAsync(45_000);
   await started;
-  expect(document.querySelector('[role="alert"]').textContent).toContain('took too long');
+  expect(document.querySelector('[role="alert"]')!.textContent).toContain('took too long');
   expect(document.querySelector('#widget .widget-spinner')).toBeNull();
-  expect(document.querySelector('#widget button').textContent).toBe('Reconnect');
-  expect(document.querySelector<HTMLElement>('#page-chats').inert).toBe(true);
+  expect(document.querySelector('#widget button')!.textContent).toBe('Reconnect');
+  expect(document.querySelector<HTMLElement>('#page-chats')!.inert).toBe(true);
   pending.resolve();
   await vi.advanceTimersByTimeAsync(1);
   expect(document.body.classList.contains('widget-starting')).toBe(true);
-  expect(document.querySelector('[role="alert"]').textContent).toContain('took too long');
+  expect(document.querySelector('[role="alert"]')!.textContent).toContain('took too long');
   expect(mocks.logout).not.toHaveBeenCalled();
   expect(mocks.authorize).toHaveBeenCalledTimes(stage === 'account' ? 0 : 1);
   // A restored session asks for support alongside revalidation, but never uses the answer first.
@@ -90,10 +90,10 @@ it.each(['account', 'authorize', 'support', 'save', 'bootstrap', 'open'] as cons
 it.each(['support', 'save', 'bootstrap', 'open'] as const)('catches rejected %s without showing RPC arguments', async(stage) => {
   mocks[stage].mockRejectedValue(new Error('RPC fixture-secret params should stay private'));
   await startWidget(signedIn);
-  expect(document.querySelector('[role="alert"]').textContent).toBe('Could not connect to support. Please try again.');
+  expect(document.querySelector('[role="alert"]')!.textContent).toBe('Could not connect to support. Please try again.');
   expect(document.body.textContent).not.toContain('fixture-secret');
-  expect(document.querySelector('#widget button').textContent).toBe('Reconnect');
-  expect(document.querySelector<HTMLElement>('#page-chats').inert).toBe(true);
+  expect(document.querySelector('#widget button')!.textContent).toBe('Reconnect');
+  expect(document.querySelector<HTMLElement>('#page-chats')!.inert).toBe(true);
   expect(mocks.logout).not.toHaveBeenCalled();
   expect(vi.getTimerCount()).toBe(0);
 });
@@ -107,7 +107,7 @@ it('ignores a late invalid-token failure after timing out a restored session', a
   pending.reject({type: 'ACCESS_TOKEN_INVALID'});
   await vi.advanceTimersByTimeAsync(1);
   expect(mocks.logout).not.toHaveBeenCalled();
-  expect(document.querySelector('[role="alert"]').textContent).toContain('took too long');
+  expect(document.querySelector('[role="alert"]')!.textContent).toContain('took too long');
 });
 
 it('opens the chat on success and clears its timeout', async() => {
@@ -115,8 +115,8 @@ it('opens the chat on success and clears its timeout', async() => {
   expect(mocks.support).toHaveBeenCalledExactlyOnceWith('help.getSupport', {}, {ignoreErrors: true});
   expect(mocks.save).toHaveBeenCalledExactlyOnceWith({_: 'user', id: 456});
   expect(mocks.open).toHaveBeenCalledWith({peerId: 456});
-  expect(document.querySelector('#widget').childElementCount).toBe(0);
-  expect(document.querySelector<HTMLElement>('#page-chats').inert).toBe(false);
+  expect(document.querySelector('#widget')!.childElementCount).toBe(0);
+  expect(document.querySelector<HTMLElement>('#page-chats')!.inert).toBe(false);
   expect(document.body.classList.contains('widget-starting')).toBe(false);
   await vi.advanceTimersByTimeAsync(60_000);
   expect(document.querySelector('[role="alert"]')).toBeNull();
@@ -131,13 +131,13 @@ it.each([
 ])('rejects unavailable support %j', async(user) => {
   mocks.support.mockResolvedValue({user});
   await startWidget(signedIn);
-  expect(document.querySelector('[role="alert"]').textContent).toBe('Support is currently unavailable.');
+  expect(document.querySelector('[role="alert"]')!.textContent).toBe('Support is currently unavailable.');
   expect(mocks.restrict).not.toHaveBeenCalled();
   expect(mocks.open).not.toHaveBeenCalled();
 });
 
 it.each(['reject', 'pending'] as const)('opens support despite a %s language pack', async(mode) => {
-  blah.widget.lang = 'zh-hans';
+  blah!.widget!.lang = 'zh-hans';
   mocks.pack.mockImplementation(() => mode === 'reject' ? Promise.reject({type: 'LANG_PACK_INVALID'}) : new Promise(() => {}));
   mocks.language.mockResolvedValue({lang_code: 'zh-hans', pFlags: {}});
   const started = startWidget(signedIn);
@@ -145,13 +145,13 @@ it.each(['reject', 'pending'] as const)('opens support despite a %s language pac
   await started;
   expect(mocks.pack).toHaveBeenCalledWith('zh-hans', 'webk_bfb', 'no-store');
   expect(mocks.open).toHaveBeenCalledWith({peerId: 456});
-  expect(document.querySelector('#widget').childElementCount).toBe(0);
+  expect(document.querySelector('#widget')!.childElementCount).toBe(0);
   expect(document.body.classList.contains('widget-starting')).toBe(false);
   expect(vi.getTimerCount()).toBe(0);
 });
 
 it('renders startup errors and the retry button in the fetched language', async() => {
-  blah.widget.lang = 'de';
+  blah!.widget!.lang = 'de';
   mocks.pack.mockResolvedValue({_: 'langPackDifference', lang_code: 'de', from_version: 0, version: 1, strings: [
     {_: 'langPackString', key: 'BfbConnectionFailed', value: 'Verbindung fehlgeschlagen.'},
     {_: 'langPackString', key: 'BfbReconnect', value: 'Erneut verbinden'}
@@ -159,8 +159,8 @@ it('renders startup errors and the retry button in the fetched language', async(
   mocks.language.mockResolvedValue({lang_code: 'de', pFlags: {}});
   mocks.support.mockRejectedValue(new Error('offline'));
   await startWidget(signedIn);
-  expect(document.querySelector('[role="alert"]').textContent).toBe('Verbindung fehlgeschlagen.');
-  expect(document.querySelector('#widget button').textContent).toBe('Erneut verbinden');
+  expect(document.querySelector('[role="alert"]')!.textContent).toBe('Verbindung fehlgeschlagen.');
+  expect(document.querySelector('#widget button')!.textContent).toBe('Erneut verbinden');
 });
 
 const german = (key: string, value: string) => ({_: 'langPackDifference', lang_code: 'de', from_version: 0, version: 1, strings: [
@@ -168,12 +168,12 @@ const german = (key: string, value: string) => ({_: 'langPackDifference', lang_c
 ]});
 
 it('revalidates the token and asks for support while the language pack loads, then renders in that language', async() => {
-  blah.widget.lang = 'de';
+  blah!.widget!.lang = 'de';
   const pack = deferredPromise<unknown>(), authorized = deferred();
   mocks.pack.mockReturnValue(pack);
   mocks.language.mockResolvedValue({lang_code: 'de', pFlags: {}});
   mocks.authorize.mockReturnValue(authorized.promise);
-  let rendered: string;
+  let rendered!: string;
   mocks.bootstrap.mockImplementation(async() => { rendered = I18n.format('BfbSupport', true); });
   const started = startWidget(signedIn);
   await vi.advanceTimersByTimeAsync(0);
@@ -231,7 +231,7 @@ it('discards an overlapped support answer when the token is revoked', async() =>
   expect(mocks.restrict).not.toHaveBeenCalled();
   expect(mocks.bootstrap).not.toHaveBeenCalled();
   expect(mocks.logout).toHaveBeenCalledOnce();
-  expect(document.querySelector<HTMLElement>('#page-chats').inert).toBe(true);
+  expect(document.querySelector<HTMLElement>('#page-chats')!.inert).toBe(true);
 });
 
 it('signs out another account before importing the token or asking for support', async() => {
@@ -243,7 +243,7 @@ it('signs out another account before importing the token or asking for support',
 });
 
 it('shows a failure that precedes the language pack in that language', async() => {
-  blah.widget.lang = 'de';
+  blah!.widget!.lang = 'de';
   const pack = deferredPromise<unknown>();
   mocks.pack.mockReturnValue(pack);
   mocks.language.mockResolvedValue({lang_code: 'de', pFlags: {}});
@@ -253,5 +253,5 @@ it('shows a failure that precedes the language pack in that language', async() =
   expect(document.querySelector('[role="alert"]')).toBeNull();
   pack.resolve(german('BfbConnectionFailed', 'Verbindung fehlgeschlagen.'));
   await started;
-  expect(document.querySelector('[role="alert"]').textContent).toBe('Verbindung fehlgeschlagen.');
+  expect(document.querySelector('[role="alert"]')!.textContent).toBe('Verbindung fehlgeschlagen.');
 });

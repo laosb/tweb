@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@/tests/mocks/widgetEmoji';
-import '@/tests/mocks/chatInputEditorEngineUi';
+import '@/tests/mocks/chatInputEditorUi';
 import {mountChatInputEditor} from '@/tests/helpers/chatInputEditor';
 import {chatEmojiImagesKey} from '@components/chat/inputEditor/extensions/emojiImages';
 import parseEntities from '@lib/richTextProcessor/parseEntities';

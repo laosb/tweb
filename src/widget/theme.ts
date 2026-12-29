@@ -41,7 +41,7 @@ export function applyWidgetTheme() {
   document.documentElement.append(probes);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
-  const context = canvas.getContext('2d', {willReadFrequently: true});
+  const context = canvas.getContext('2d', {willReadFrequently: true})!;
   const rgb = (color: string): ColorRgb => {
     context.clearRect(0, 0, 1, 1);
     context.fillStyle = color;
@@ -52,7 +52,7 @@ export function applyWidgetTheme() {
   const apply = () => {
     const html = document.documentElement;
     const computed = getComputedStyle(html);
-    const values = new Map(colors.map(([name]) => [name, computed.getPropertyValue('--widget-' + name).trim() ? getComputedStyle(inputs.get(name)).color : '']));
+    const values = new Map(colors.map(([name]) => [name, computed.getPropertyValue('--widget-' + name).trim() ? getComputedStyle(inputs.get(name)!).color : '']));
     const corners = widgetCornerRules(computed);
     const isNight = html.classList.contains('night');
     // Read upstream's inline bases, not our last stylesheet's overrides, for unset mix colors.
@@ -67,7 +67,7 @@ export function applyWidgetTheme() {
         const element = document.createElement('div');
         themeController.applyAppColor({
           name, hex: rgbaToHexa(rgb(value)), element, isNight, saveToCache: false,
-          mixColor: (name === 'message-out-primary-color' ? outgoing : surface) ? rgb(name === 'message-out-primary-color' ? outgoing : surface) : undefined,
+          mixColor: (name === 'message-out-primary-color' ? outgoing : surface) ? rgb((name === 'message-out-primary-color' ? outgoing : surface)!) : undefined,
           lightenAlpha: name === 'message-out-primary-color' ? MESSAGE_OUT_TINT : name === 'message-out-background-color' ? (isNight ? 1 : .12) : .08,
           darkenAlpha: name === 'primary-color' ? .04 : undefined
         });
@@ -99,8 +99,8 @@ export function applyWidgetTheme() {
         if(base) rules.push(scoped(derive('message-out-primary-color', base, true)));
       }
       if(values.get('accent-color')) {
-        rules.push(scoped(derive('link-color', values.get('accent-color'))));
-        rules.push(scoped(derive('green-color', values.get('accent-color'))));
+        rules.push(scoped(derive('link-color', values.get('accent-color')!)));
+        rules.push(scoped(derive('green-color', values.get('accent-color')!)));
         rules.push(scoped('--selection-background-color: rgba(var(--primary-color-rgb), .4) !important; --spoiler-background-color: var(--light-primary-color) !important; --gc-blue-text-color: var(--primary-color) !important;'));
         rules.push(rule(`${W} ::selection`, 'background-color: var(--selection-background-color); color: inherit;'));
         rules.push(rule(`${W} .media-viewer-caption`, '--link-color: var(--primary-color) !important;'));

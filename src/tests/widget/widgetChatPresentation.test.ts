@@ -78,7 +78,7 @@ it('clears only the top spacer after recalculating composer spacing', () => {
 it('fails closed on an upstream rename', () => {
   const original = Chat.prototype.initSearch;
   try {
-    Chat.prototype.initSearch = undefined;
+    Chat.prototype.initSearch = undefined!;
     expect(restrictChatPresentation).toThrow('WIDGET_RESTRICTION_TARGET_MISSING: initSearch');
   } finally {
     Chat.prototype.initSearch = original;
@@ -95,7 +95,7 @@ it('captures avatar/name navigation for touch, regular and modified clicks', () 
   for(const selector of ['.bubbles-group-avatar', '.peer-title', '.message']) {
     for(const type of ['mousedown', 'click', 'auxclick']) {
       const event = new MouseEvent(type, {bubbles: true, cancelable: true, ctrlKey: true});
-      container.querySelector(selector).dispatchEvent(event);
+      container.querySelector(selector)!.dispatchEvent(event);
       expect(event.defaultPrevented).toBe(selector !== '.message');
     }
   }

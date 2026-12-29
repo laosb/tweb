@@ -3,9 +3,9 @@ import WidgetTab from '@/widget/omitted/tab';
 import {registerHotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 
 export class AppSidebarRight {
-  sidebarEl = document.getElementById('column-right');
+  sidebarEl = document.getElementById('column-right')!;
   historyTabIds: WidgetTab[] = [];
-  sharedMediaTab: WidgetSharedMediaTab;
+  sharedMediaTab: WidgetSharedMediaTab | undefined;
   construct() { this.sidebarEl.inert = true; }
   createSharedMediaTab() { return new WidgetSharedMediaTab(this as any); }
   replaceSharedMediaTab(tab?: WidgetSharedMediaTab) { this.sharedMediaTab = tab; }

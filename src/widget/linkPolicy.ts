@@ -14,9 +14,9 @@ export function isWidgetExternalUrl(href: string) {
   }
 }
 
-export function allowsWidgetAnchor(name: string, protocol: string, href: string) {
+export function allowsWidgetAnchor(name: string | undefined, protocol: string | undefined, href: string | undefined) {
   if(name === 'setMediaTimestamp') return true;
-  if(name === 'showMaskedAlert') return isWidgetExternalUrl(href) || /^(tel:|mailto:)/i.test(href);
+  if(name === 'showMaskedAlert') return isWidgetExternalUrl(href!) || /^(tel:|mailto:)/i.test(href!);
   // These callbacks only parse; the checked message handlers below decide identity.
   return !protocol && name === 'im' || protocol === 'tg' && (name === 'resolve' || name === 'privatepost');
 }

@@ -42,7 +42,7 @@ it.each([{dialog: true}, {username: true}, {threadId: 10}, {fromName: 'Explicit'
 it('fails closed if upstream removes the rendering method', () => {
   const update = PeerTitle.prototype.update;
   try {
-    PeerTitle.prototype.update = undefined;
+    PeerTitle.prototype.update = undefined!;
     expect(useWidgetSelfTitle).toThrow('WIDGET_RESTRICTION_TARGET_MISSING: update');
   } finally {
     PeerTitle.prototype.update = update;

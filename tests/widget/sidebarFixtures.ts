@@ -47,8 +47,8 @@ export async function hiddenEntries() {
   try {
     await Promise.all([
       showMyQrCodePopup(), showStarsRatingPopup({} as any), showPeerProfilePopup({peerId: rootScope.myId}),
-      showStarReactionPopup(undefined, undefined, undefined),
-      showDeleteMegagroupMessagesPopup({} as any), AppSharedMediaTab.open(undefined, rootScope.myId),
+      showStarReactionPopup(undefined!, undefined!, undefined!),
+      showDeleteMegagroupMessagesPopup({} as any), AppSharedMediaTab.open(undefined!, rootScope.myId),
       hotReloadGuard.appSidebarRight.toggleSidebar(true), Promise.resolve(tabs.getEditProfileInitArgs()),
       Promise.resolve((tabs.AppMyStoriesTab.getInitArgs as any)())
     ]);
@@ -58,14 +58,14 @@ export async function hiddenEntries() {
   }
 }
 
-let restoreManagers: () => void;
+let restoreManagers: (() => void) | undefined;
 export function restoreReactionManagers() { restoreManagers?.(); restoreManagers = undefined; }
 
 export async function openReactionParticipants() {
   const original = rootScope.managers;
   const managers = bindManagersToSession(original);
   const {chat} = hotReloadGuard.appImManager;
-  const base = chat.getMessage(+document.querySelector<HTMLElement>('.bubble[data-mid]:not(.service)').dataset.mid);
+  const base = chat.getMessage(+document.querySelector<HTMLElement>('.bubble[data-mid]:not(.service)')!.dataset.mid!);
   const message = {...base, pFlags: {out: true}, reactions: {
     _: 'messageReactions', pFlags: {}, results: [{_: 'reactionCount', count: 7, reaction: {_: 'reactionEmoji', emoticon: '👍'}}]
   }} as any;

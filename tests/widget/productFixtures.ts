@@ -10,7 +10,7 @@ import type {Message} from '@layer';
 export async function restrictedEntries() {
   const {input} = hotReloadGuard.appImManager.chat;
   const reply = input.getReplyTo();
-  await input.createReplyPicker(reply);
+  await input.createReplyPicker(reply!);
   await (input as any).changeReplyRecipient();
   const outcomes = await Promise.allSettled([
     pickers.showPickUser2Popup({} as any), pickers.showPickUser3Popup(), pickers.showSharingPicker2Popup(),
@@ -35,7 +35,7 @@ export async function restrictedEntries() {
     replyUnchanged: input.getReplyTo()?.replyToMsgId === reply?.replyToMsgId};
 }
 
-let restore: () => Promise<void>;
+let restore: (() => Promise<void>) | undefined;
 export async function restoreMedia() { await restore?.(); restore = undefined; }
 
 // Reuse the received WebM's real stored bytes, decorating it as peer-DC sticker

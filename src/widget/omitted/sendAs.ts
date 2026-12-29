@@ -4,6 +4,6 @@ export default class WidgetSendAs {
   updateManual() { return Promise.resolve(noop); }
   update() {}
   setPeerId() {}
-  getSendAsPeerId(): PeerId { return undefined; }
+  getSendAsPeerId(): undefined { return undefined; }
   destroy() {}
 }

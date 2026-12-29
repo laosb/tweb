@@ -21,7 +21,7 @@ let last: BackgroundOptions = {};
 function highlight() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
-  const context = canvas.getContext('2d', {willReadFrequently: true});
+  const context = canvas.getContext('2d', {willReadFrequently: true})!;
   context.fillStyle = getComputedStyle(element).backgroundColor;
   context.fillRect(0, 0, 1, 1);
   const [r, g, b] = context.getImageData(0, 0, 1, 1).data;

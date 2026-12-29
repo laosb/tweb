@@ -32,7 +32,7 @@ const REPLY_ACTIONS = new Set([
 
 export function isExcludedService(message: Message) {
   return message?._ === 'messageService' && message.action && !ACTIONS.has(message.action._) &&
-    !(message.peerId < 0 && REPLY_ACTIONS.has(message.action._));
+    !(message.peerId! < 0 && REPLY_ACTIONS.has(message.action._));
 }
 
 /** A render-only copy: storage, history cursors, reactions and read state keep their IDs. */

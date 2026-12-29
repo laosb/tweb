@@ -3,7 +3,7 @@ import {registerHotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import noop from '@helpers/noop';
 
 export class AppSidebarLeft {
-  sidebarEl = document.getElementById('column-left');
+  sidebarEl = document.getElementById('column-left')!;
   historyTabIds: WidgetTab[] = [];
   inputSearch = {input: document.createElement('input'), value: '', remove: noop};
   construct() { this.sidebarEl.inert = true; }

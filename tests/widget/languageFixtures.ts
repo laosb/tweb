@@ -27,7 +27,7 @@ export async function renderPreviews(base: Message.message) {
   media.push({...base.media, ttl_seconds: 10} as MessageMedia);
   for(const type of ['voice', 'round', 'video']) {
     const document = {_: 'document', id: '0', access_hash: '0', file_reference: [], date: base.date,
-      mime_type: 'application/octet-stream', size: 0, dc_id: 1, attributes: [], type} as Document.document;
+      mime_type: 'application/octet-stream', size: 0, dc_id: 1, attributes: [], type} as unknown as Document.document;
     media.push({_: 'messageMediaDocument', pFlags: {}, document, ttl_seconds: 10});
   }
   for(const item of media) {
@@ -71,7 +71,7 @@ export function addTextEntities(mid: number) {
   panel.append(document.createElement('br'));
   panel.append(wrapRichText('Different destination', {entities: [{_: 'messageEntityTextUrl', offset: 0, length: 21,
     url: 'https://widget-coverage.invalid/path'}]}));
-  bubble.querySelector('.message').append(panel);
+  bubble!.querySelector('.message')!.append(panel);
 }
 
 // Deliberately payload-free: interception must happen before special renderers

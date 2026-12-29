@@ -12,13 +12,13 @@ vi.mock('@stores/appSettings', () => ({useAppSettings: () => [{translations: {do
 
 it('settles to no language and releases every operation in the actual translation store', async() => {
   await expect(detectLanguage('Support text')).resolves.toBeUndefined();
-  let pending: Map<string, unknown>;
+  let pending!: Map<string, unknown>;
   const set = Map.prototype.set;
   const spy = vi.spyOn(Map.prototype, 'set').mockImplementation(function(this: Map<string, any>, key, value) {
     if(typeof(key) === 'string' && key.startsWith('42_') && value?.promise) pending = this;
     return set.call(this, key, value);
   });
-  let dispose: () => void;
+  let dispose!: () => void;
   try {
     const language = createRoot(cleanup => {
       dispose = cleanup;

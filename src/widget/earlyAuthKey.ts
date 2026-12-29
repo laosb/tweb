@@ -12,7 +12,7 @@ export const EARLY_KEY_EXCHANGE_CHANNEL = 'blah-widget-early-key-exchange';
 
 type ExchangedKey = {serverTime?: number, localTime?: number};
 
-let offered: {dcId: number, promise: Promise<ExchangedKey>};
+let offered: {dcId: number, promise: Promise<ExchangedKey>} | undefined;
 let closed = false;
 
 export function canStartEarlyAuthKey() {
@@ -38,7 +38,7 @@ export function takeEarlyAuthKey<T extends ExchangedKey>(
   if(!early) return exchange();
   offered = undefined;
   return early.then((auth) => {
-    timeManager.applyServerTime(auth.serverTime, auth.localTime);
+    timeManager.applyServerTime(auth.serverTime!, auth.localTime);
     return auth;
   }, () => exchange());
 }

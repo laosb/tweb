@@ -13,7 +13,7 @@ type Contract = Pick<Original, 'isCommunity' | 'getJoinedCommunities' | 'getComm
 // joined list after sign-in. A Community chat object is still recognized by its
 // type (appChatsManager), so it is never mistaken for an ordinary channel.
 export class AppCommunitiesManager extends AppManager implements Contract {
-  public isCommunity(...[communityId]: Parameters<Contract['isCommunity']>) {
+  public isCommunity(...[communityId]: Parameters<Contract['isCommunity']>): any {
     return this.appChatsManager.isCommunity(communityId.toChatId());
   }
 

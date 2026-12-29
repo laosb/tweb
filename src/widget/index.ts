@@ -37,7 +37,7 @@ function spinner() {
 /** The only UI before the chat opens: a status line, or an error with a retry. Never a login form. */
 function showStatus(key: LangPackKey, state?: 'busy' | 'error') {
   const error = state === 'error';
-  const container = document.getElementById('widget');
+  const container = document.getElementById('widget')!;
   const message = document.createElement('p');
   I18n._i18n(message, key);
   message.setAttribute('role', error ? 'alert' : 'status');
@@ -91,7 +91,7 @@ export async function startWidget(authState: AuthState) {
   const managers = bindManagersToSession(rootScope.managers);
   const language = loadWidgetLanguage();
   const signedIn = authState._ === 'authStateSignedIn';
-  if(!blah.widget.param) {
+  if(!blah!.widget!.param) {
     showStatus('BfbNotConfigured');
     return;
   }
@@ -102,11 +102,11 @@ export async function startWidget(authState: AuthState) {
   }
   showStatus('BfbConnecting', 'busy');
   // Keep partially constructed chat UI hidden and unfocusable until every stage succeeds.
-  const chats = document.getElementById('page-chats');
+  const chats = document.getElementById('page-chats')!;
   chats.inert = true;
   document.body.classList.add('widget-starting');
   const attempt = new AbortController();
-  let timer: ReturnType<typeof setTimeout>;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       attempt.abort();
@@ -157,7 +157,7 @@ export async function startWidget(authState: AuthState) {
       attempt.signal.throwIfAborted();
       // Without the opt-in a11y layer, the history is otherwise not keyboard-scrollable.
       appImManager.chat.bubbles.scrollable.container.tabIndex = 0;
-      document.getElementById('widget').replaceChildren();
+      document.getElementById('widget')!.replaceChildren();
       chats.inert = false;
       document.body.classList.remove('widget-starting');
       warmDeferredScreens();

@@ -12,7 +12,7 @@ export default class AppChatInvitesManager extends AppManager implements Contrac
   }
 
   public requestChatJoinWebView(..._args: Parameters<Contract['requestChatJoinWebView']>): ReturnType<Contract['requestChatJoinWebView']> {
-    return unavailable();
+    return unavailable() as Promise<any> as ReturnType<Contract['requestChatJoinWebView']>;
   }
 
   public reloadPendingJoinRequests(..._args: Parameters<Contract['reloadPendingJoinRequests']>): ReturnType<Contract['reloadPendingJoinRequests']> {

@@ -6,7 +6,7 @@ export default class WidgetComposerDictation {
   readonly isFinishing = false;
   readonly isFinishingForSettings = false;
   readonly holdsSendButton = false;
-  readonly turn: number = undefined;
+  readonly turn: undefined = undefined;
   isAvailable() { return false; }
   onSendPress() { return false; }
   pressStop() { return false; }

@@ -2,9 +2,9 @@ import type {NewMediaPopupHandle} from '@components/popups/newMedia';
 import noop from '@helpers/noop';
 
 type Module = typeof import('@components/popups/newMedia');
-let loading: Promise<Module>, loaded: Module;
+let loading: Promise<Module> | undefined, loaded: Module | undefined;
 // Shown but still loading: files, Stars and drops wait for the upstream popup.
-let pending: NewMediaPopupHandle;
+let pending: NewMediaPopupHandle | undefined;
 
 const load = () => loading ??= import('@components/popups/newMedia?widget-original').then((module) => loaded = module, (error) => {
   loading = undefined;
@@ -21,7 +21,7 @@ export const canSendNewMedia: Module['canSendNewMedia'] = (...args) => load().th
 export default function showNewMediaPopup(...args: Parameters<Module['default']>): NewMediaPopupHandle {
   const shown = load().then((module) => module.default(...args));
   const forward = <K extends keyof NewMediaPopupHandle>(key: K) => (...values: Parameters<NewMediaPopupHandle[K]>) => {
-    shown.then((popup) => (popup[key] as (...values: Parameters<NewMediaPopupHandle[K]>) => void)(...values), noop);
+    shown.then((popup) => (popup?.[key] as ((...values: Parameters<NewMediaPopupHandle[K]>) => void) | undefined)?.(...values), noop);
   };
   const handle: NewMediaPopupHandle = {
     addFiles: forward('addFiles'),

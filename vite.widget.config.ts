@@ -445,7 +445,7 @@ function widgetOmittedModules(requireTargets = true): import('vite').Plugin {
 // Upstream starts its main worker from a stub that imports the worker lazily, for Chrome's code cache. The widget
 // builds each worker as one file, and its omission of lazily imported workers would leave the stub importing nothing.
 const UPSTREAM_WORKER_STUB = 'worker-code-cache';
-const upstreamWorkerPlugins = upstream.worker.plugins;
+const upstreamWorkerPlugins = upstream.worker!.plugins!;
 function widgetUpstreamWorkerPlugins() {
   const plugins = upstreamWorkerPlugins();
   if(!plugins.some((plugin) => plugin && 'name' in plugin && plugin.name === UPSTREAM_WORKER_STUB)) {
@@ -457,12 +457,11 @@ function widgetUpstreamWorkerPlugins() {
 // Upstream's page plugins that would recut the widget's chunks (WIDGET chunkName above) into its own boot and app
 // chunks, mark every chunk for eager compilation, and ship the licenses of a PDF viewer the widget leaves out.
 const UPSTREAM_PAGE_PLUGINS_LEFT_OUT = ['boot-chunk', 'compile-hints', 'pdfjs-licenses'];
-const upstreamPagePlugins = upstream.plugins.filter((plugin) => {
-  const name = plugin && 'name' in plugin ? plugin.name : undefined;
-  return !UPSTREAM_PAGE_PLUGINS_LEFT_OUT.includes(name);
+const upstreamPagePlugins = upstream.plugins!.filter((plugin) => {
+  return !(plugin && 'name' in plugin && UPSTREAM_PAGE_PLUGINS_LEFT_OUT.includes(plugin.name));
 });
 // Upstream's unit tests run with a short plugin list of their own, which has none of them.
-if(!process.env.VITEST && upstream.plugins.length - upstreamPagePlugins.length !== UPSTREAM_PAGE_PLUGINS_LEFT_OUT.length) {
+if(!process.env.VITEST && upstream.plugins!.length - upstreamPagePlugins.length !== UPSTREAM_PAGE_PLUGINS_LEFT_OUT.length) {
   throw new Error('upstream page plugins changed: re-review ' + UPSTREAM_PAGE_PLUGINS_LEFT_OUT.join(', '));
 }
 
@@ -536,7 +535,7 @@ export default mergeConfig({...upstream, plugins: upstreamPagePlugins, test: {..
     apply: (config) => !config.build?.lib,
     async writeBundle(options) {
       // Temporary language-instrumented builds must not overwrite the release assets.
-      const outputDir = resolve(options.dir);
+      const outputDir = resolve(options.dir!);
       const publicDir = resolve(__dirname, 'public');
       for(const entry of await readdir(publicDir, {withFileTypes: true})) {
         if(isRuntimePublic(entry.name, entry.isDirectory())) {

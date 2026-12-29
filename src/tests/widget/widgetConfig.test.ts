@@ -32,10 +32,10 @@ it('dials only the pinned DC and hands workers the same pins', async() => {
   vi.stubGlobal('__BLAH_WIDGET__', true);
   const {default: blah, getBlahDc} = await import('@config/blah');
   const {makeWorkerURL} = await import('@helpers/setWorkerProxy');
-  expect(getBlahDc(1).url).toBe(config.url);
+  expect(getBlahDc(1)!.url).toBe(config.url);
   expect(() => getBlahDc(2)).toThrow('WIDGET_DC_MISMATCH');
   const url = makeWorkerURL(new URL('https://support.example/worker.js?' + WIDGET_CONFIG_QUERY_PARAM + '=forged'));
-  expect(url.searchParams.get(WIDGET_CONFIG_QUERY_PARAM)).toBe(blah.widget.param);
+  expect(url.searchParams.get(WIDGET_CONFIG_QUERY_PARAM)).toBe(blah!.widget!.param);
   vi.unstubAllGlobals();
   document.head.innerHTML = '';
 });
@@ -75,8 +75,8 @@ it('hands the authoritative normalized language to workers with the pins', () =>
   history.replaceState(null, '', '?lang=ZH_HANT');
   try {
     const {widget} = widgetBlahConfig();
-    expect(widget.lang).toBe('zh-hant');
-    const workerConfig = validateConfig(JSON.parse(widget.param));
+    expect(widget!.lang).toBe('zh-hant');
+    const workerConfig = validateConfig(JSON.parse(widget!.param!));
     expect(workerConfig.lang).toBe('zh-hant');
     expect(validateConfig({...workerConfig, lang: 'bad/lang'}).lang).toBeUndefined();
   } finally {
@@ -89,7 +89,7 @@ it('reads the language from worker pins without a document', () => {
   history.replaceState(null, '', '?' + params);
   vi.stubGlobal('document', undefined);
   try {
-    expect(widgetBlahConfig().widget.lang).toBe('pt-br');
+    expect(widgetBlahConfig().widget!.lang).toBe('pt-br');
   } finally {
     vi.unstubAllGlobals();
     history.replaceState(null, '', '/');

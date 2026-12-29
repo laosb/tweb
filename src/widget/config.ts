@@ -14,7 +14,7 @@ export type WidgetConfig = {
 export const WIDGET_CONFIG_QUERY_PARAM = 'blahWidget';
 export const WIDGET_LANG_PACK = 'webk_bfb';
 
-export function normalizeWidgetLanguage(value: string): string | undefined {
+export function normalizeWidgetLanguage(value: string | undefined): string | undefined {
   const lang = value?.toLowerCase().replace(/_/g, '-');
   return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(lang || '') ? lang : undefined;
 }
@@ -68,7 +68,7 @@ export function widgetBlahConfig(): BlahConfig {
   try {
     config = typeof(document) !== 'undefined' ?
       readPageConfig() :
-      validateConfig(JSON.parse(new URLSearchParams(self.location.search).get(WIDGET_CONFIG_QUERY_PARAM)));
+      validateConfig(JSON.parse(new URLSearchParams(self.location.search).get(WIDGET_CONFIG_QUERY_PARAM)!));
   } catch{
     return {widget: {}, defaultDcId: 1, dcs: []};
   }
