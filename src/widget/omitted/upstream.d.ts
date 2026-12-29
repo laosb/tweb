@@ -37,10 +37,6 @@ declare module '@components/wrappers/keyboardButton?widget-original' {
   export const getRichPageButtonHandler: typeof import('@components/wrappers/keyboardButton').getRichPageButtonHandler;
 }
 
-declare module '@lib/mtproto/tl_utils?widget-original' {
-  export const TLSerialization: typeof import('@lib/mtproto/tl_utils').TLSerialization;
-}
-
 declare module '@components/mediaViewer/index?widget-original' {
   const viewer: typeof import('@components/mediaViewer').default;
   export default viewer;

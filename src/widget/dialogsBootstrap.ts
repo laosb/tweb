@@ -7,6 +7,7 @@ import appDownloadManager from '@lib/appDownloadManager';
 import getProxiedManagers from '@lib/getProxiedManagers';
 import rootScope from '@lib/rootScope';
 import {useAppSettings} from '@stores/appSettings';
+import {SETTINGS_INIT} from '@config/state';
 import {unwrap} from 'solid-js/store';
 
 let started = false;
@@ -20,7 +21,9 @@ export function startWidgetDialogs() {
   PopupElementTsx.MANAGERS = rootScope.managers = managers;
 
   const [settings, setSettings] = useAppSettings();
-  appMediaPlaybackController.setPlaybackParams(unwrap(settings.playbackParams));
+  // The player has no speed control, so a speed chosen in an earlier version must not stay.
+  const {playbackRate, playbackRates} = SETTINGS_INIT.playbackParams;
+  appMediaPlaybackController.setPlaybackParams({...unwrap(settings.playbackParams), playbackRate, playbackRates: {...playbackRates}});
   setSettings('playbackParams', appMediaPlaybackController.getPlaybackParams());
   appMediaPlaybackController.addEventListener('playbackParams', (params) => {
     setSettings('playbackParams', params);

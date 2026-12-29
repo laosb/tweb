@@ -12,6 +12,7 @@ it('states the size limit of the account and offers no Premium', async() => {
   await showLimitPopup('uploadFileParts');
   expect(rootScope.managers.apiManager.getLimit).toHaveBeenCalledExactlyOnceWith('uploadFileParts');
   expect(showPeerPopup).toHaveBeenCalledExactlyOnceWith('popup-limit', expect.objectContaining({
+    titleLangKey: 'AttachDocument',
     descriptionLangKey: 'LimitReachedFileSizePremium',
     buttons: [{langKey: 'OK', isCancel: true}]
   }));

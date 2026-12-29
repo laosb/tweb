@@ -130,7 +130,11 @@ const SHARED_HIDDEN_SELECTORS = new Set([
   '.menu-send.effects-within-menu .btn-menu-reactions-bubble'
 ]);
 
+// Controls left out of kept screens (scripts/widget-upstream.ts), whose partials stay.
+const TRIMMED_SELECTORS = /^\.(?:speed-drag-handler|playback-(?:rate|speed)|geometric-font-icon|code-header-toggle-wrap)/;
+
 export function widgetStyleSelector(selector: string) {
+  if(TRIMMED_SELECTORS.test(selector)) return false;
   if(SHARED_HIDDEN_SELECTORS.has(selector)) return false;
   assertWidgetStyleSelector(selector);
   return true;
