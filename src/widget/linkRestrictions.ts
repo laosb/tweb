@@ -11,7 +11,7 @@ export function restrictInternalLinks(supportPeerId: PeerId, usernames: readonly
     'processWebAppLink', 'processListLink', 'processStoryLink', 'processBoostLink', 'processPremiumFeaturesLink',
     'processGiftCodeLink', 'processBusinessChatLink', 'processStarsTopupLink', 'processShareLink',
     'processUniqueStarGiftLink', 'processStarGiftCollectionLink', 'processStoryAlbumLink', 'processInstantViewLink',
-    'processContactTokenLink', 'processUnknownDeepLink'
+    'processContactTokenLink', 'processBotInviteLink', 'processUnknownDeepLink'
   ];
   const targets = [
     ...denied.map(key => [processor, key]),

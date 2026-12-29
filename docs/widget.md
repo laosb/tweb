@@ -38,6 +38,9 @@ id, so only outgoing calls need the table; constructors are never pruned. The ru
 derived from the code, not listed, and the build fails if final code names a reviewed
 omission. A call to a pruned method throws `No method … found` in the serializer.
 Manager code that stays in the worker keeps its methods, so the saving is bounded.
+The page itself holds no schema: the one page module that weighs a message with it uses a
+[smaller estimate](../src/widget/omitted/tlSize.ts), and the build fails if a page script
+contains the schema.
 
 Received photos, documents (including audio and stickers), checklists, rich messages
 and service text remain. Stickers and custom emoji render and play, with Copy but
@@ -46,7 +49,7 @@ highlighting; polls show only their question. Gifts, giveaways, games, call hist
 stories, invoices, contact/location cards and web-page previews show an
 unsupported-message fallback. A PDF downloads like any other file, without the in-app
 viewer, and a received voice or round message is transcribed only by the server
-(on-device speech models stay out). The chat always keeps its bubbles: News,
+(on-device speech models stay out). Videos have no subtitles menu. The chat always keeps its bubbles: News,
 Bubble Mode's bubble-free layout and AI agent chats are left out. Pin service messages and their date separators are
 hidden; forwarded messages keep their attribution, and imported ones their mark. Outgoing messages show sending,
 sent or failed, never read (double checks), and menus omit read dates and seen-by
@@ -56,14 +59,17 @@ Replies, quotes and message jumps stay in the support chat. Typed and received
 mentions render, but there are no recipient/share pickers or global mention
 suggestions. Links allow external HTTP(S) URLs with confirmation, tel/mailto and
 rich maps. Other internal, `tg://` and Telegram-host links do nothing before any
-lookup or request. Chat lists, profiles, shared-media browsing and account settings
-are unavailable.
+lookup or request, bot invitations and website sign-ins included. Chat lists,
+profiles, shared-media browsing and account settings are unavailable.
+
+Nothing offers Premium: a file over the size limit is refused with the account's own limit,
+and pasted Markdown that only a rich message could hold stays as text.
 
 History fills the frame without a chat header, pinned bar or floating audio player.
 Support replies show an avatar beside each group and a sender name where the client
 normally shows one (not on photo/video/album bubbles); customer messages keep their
 private-chat appearance. The media viewer labels customer media “Me”. There are no
-presence or typing indicators, bot-command suggestions, onboarding tips or login
+presence or typing indicators, no hidden button to turn on the client's keyboard layer, bot-command suggestions, onboarding tips or login
 screens. Developer memory and log collection is disabled, including URL switches.
 The widget follows the system's light or dark appearance.
 
@@ -339,6 +345,9 @@ build config and tests. Shared files carry the widget's configuration hooks
 start-up hand-over), plus `*:widget` package scripts and the README pointer. After
 rebasing, adapt the wrapped entry points in `restrictions.ts` and
 `selectionRestrictions.ts` and run the checks below.
+
+The widget's unit tests are in `src/tests/widget/`. `pnpm test:widget` runs them against the
+widget's module graph; the ordinary `pnpm test` also runs them against the client's.
 
 ```sh
 pnpm test:widget
