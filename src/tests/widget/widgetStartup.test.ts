@@ -341,9 +341,10 @@ it('reloads when the group parameter is added, changed, or removed in the fragme
   const originalLocation = window.location;
   const mockLocation = {hash: '#token=123:fixture_secret_12345678901234567890', reload};
   const listeners: EventListenerOrEventListenerObject[] = [];
-  const addListener = window.addEventListener.bind(window);
-  vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
-    if(type === 'hashchange') {
+  const target: EventTarget = window;
+  const addListener = target.addEventListener.bind(target);
+  vi.spyOn(target, 'addEventListener').mockImplementation((type, listener, options) => {
+    if(type === 'hashchange' && listener) {
       listeners.push(listener);
       return;
     }
