@@ -80,11 +80,14 @@ export function BlahPublicationCard(props: {identity: IdentityView, action: Iden
   onCleanup(() => controller.abort());
   const [error, setError] = createSignal('');
   const [busy, setBusy] = createSignal(false);
+  // A publisher took the profile, but its domains do not serve it: offer the file after all.
+  const [unserved, setUnserved] = createSignal(false);
   async function check() {
     if(busy()) return;
     setBusy(true); setError('');
     try {
       const {publication} = await props.action({action: 'publication'});
+      if(!controller.signal.aborted) setUnserved(publication!.pending);
       if(publication!.pending) throw new Error(I18n.format('BlahProfileNeedsPublication', true));
       if(!controller.signal.aborted) await props.onReady();
     } catch(error) { if(!controller.signal.aborted) setError(identityErrorText(error, props.identity.cutoff) || (error as Error).message); }
@@ -92,11 +95,13 @@ export function BlahPublicationCard(props: {identity: IdentityView, action: Iden
   }
   return <Card title="BlahSignIn">
     <Show when={props.identity.hostedNames && props.identity.publicationPending} fallback={<>
-      <p>{i18n('BlahProfileHosting', [<code dir="ltr">{`https://${props.identity.domain}/.well-known/blah/profile.cbor`}</code> as HTMLElement])}</p>
-      <Button text="BlahExportProfile" onClick={async() => {
-        const {identity} = await props.action({action: 'inspect'});
-        if(!controller.signal.aborted) exportProfile('profile.cbor', new Uint8Array(identity!.profile));
-      }} />
+      <Show when={props.identity.publicationPending || unserved()} fallback={<p role="status">{i18n('BlahHostingPublished')}</p>}>
+        <p>{i18n('BlahProfileHosting', [<code dir="ltr">{`https://${props.identity.domain}/.well-known/blah/profile.cbor`}</code> as HTMLElement])}</p>
+        <Button text="BlahExportProfile" onClick={async() => {
+          const {identity} = await props.action({action: 'inspect'});
+          if(!controller.signal.aborted) exportProfile('profile.cbor', new Uint8Array(identity!.profile));
+        }} />
+      </Show>
       <Button primaryFilled text="BlahSignIn" disabled={busy()} onClick={check} />
     </>}>
       <HostedNameChooser identity={props.identity} action={props.action} signal={controller.signal}
