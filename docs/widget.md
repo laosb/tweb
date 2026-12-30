@@ -70,8 +70,8 @@ with that limit; nothing offers Premium. A chat that is loading shows a spinner.
 
 History fills the frame without a chat header, pinned bar or floating audio player.
 Support replies show an avatar beside each group and a sender name where the client
-normally shows one (not on photo/video/album bubbles); customer messages keep their
-private-chat appearance. Member tags/roles, group-only menu actions, group empty-state text,
+normally shows one (not on photo/video/album bubbles), without the Premium star or an
+emoji status after it; customer messages keep their private-chat appearance. Member tags/roles, group-only menu actions, group empty-state text,
 bot-command parsing, join controls and group delete wording are omitted so a group conversation
 looks identical to the one-on-one support chat. The media viewer labels customer media “Me”. There are no
 presence or typing indicators, no hidden button to turn on the client's keyboard layer, bot-command suggestions, onboarding tips or login

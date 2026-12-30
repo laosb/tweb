@@ -13,6 +13,7 @@ import {restrictMessageSelection} from '@/widget/selectionRestrictions';
 import {restrictInternalLinks} from '@/widget/linkRestrictions';
 import {restrictRecipients} from '@/widget/recipientRestrictions';
 import {restrictPacks} from '@/widget/packRestrictions';
+import {hidePremium} from '@/widget/premiumRestrictions';
 import {restrictMessageActions} from '@/widget/messageRestrictions';
 
 // Kept out of the support conversation.
@@ -43,6 +44,7 @@ export function restrictToSupport(supportPeerId: PeerId, usernames: readonly str
   restrictChatStatus();
   restrictChatPresentation();
   useWidgetSelfTitle();
+  hidePremium();
   applyWidgetInsets();
 
   // Every way into another chat, a profile or the chat list ends in these two.
