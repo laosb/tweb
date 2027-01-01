@@ -37,6 +37,10 @@ await writeFile(path.join(output, '_headers'), [
   '  Cache-Control: no-store',
   '  X-Content-Type-Options: nosniff',
   '  Referrer-Policy: strict-origin-when-cross-origin',
+  // The application profile BLAH_APP names: DCs and clients accept no other type.
+  '/.well-known/blah/profile.cbor',
+  '  Content-Type: application/cbor',
+  '  Access-Control-Allow-Origin: *',
   ''
 ].join('\n'));
 console.log(`Cloudflare static assets prepared in ${output}`);

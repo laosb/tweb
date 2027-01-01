@@ -52,6 +52,12 @@ params carry `blah_app` and `blah_app_version`, an int64 from `BLAH_APP_VERSION`
 defaults to `VITE_BUILD`. A DC that disabled the version answers `UPDATE_APP_TO_LOGIN`,
 which the sign-in cards show as an update prompt.
 
+An application served on its own domain keeps its profile in `public/.well-known/blah/profile.cbor`.
+Teleblah's `pnpm app-profile` (`tools/push-proxy-worker`) creates and renews it from the
+application's recovery words, and prints the values for `BLAH_API_ID`, `BLAH_API_HASH` and
+`BLAH_VAPID_PUBLIC_KEY`. It is valid for a year. Set `BLAH_APP` only in a build that serves the
+profile or after it is online.
+
 ```sh
 pnpm install --frozen-lockfile
 pnpm exec vite build --mode blah

@@ -81,6 +81,8 @@ The helper rebuilds `.cloudflare/assets/` from scratch:
    `Referrer-Policy: strict-origin-when-cross-origin`. Do not blindly enable
    cross-origin isolation or a restrictive CSP: calls and media load remote
    resources and require their own compatibility review.
+   The application profile of `BLAH_APP`, when `public/.well-known/blah/profile.cbor` exists, is
+   served as `application/cbor`, the only type DCs accept.
 
 Neither source directory is changed by assembly. The build may still regenerate
 upstream generated files through the existing Vite plugins; review your working
