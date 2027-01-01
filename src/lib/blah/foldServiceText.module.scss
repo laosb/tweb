@@ -1,0 +1,27 @@
+.pill:has(> :global(.is-truncated), > :global(.is-expanded)) {
+  cursor: pointer;
+}
+
+.text {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+
+  &:not(:global(.is-expanded)) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    max-height: none; // the clamp holds it: a line with an emoji is taller than the others
+  }
+
+  // the whole pill is pressed: the button is there for the keyboard and screen readers only
+  > :global(.quote-like-collapse) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+:global(:where(.a11y)) .pill:has(> .text > :global(.quote-like-collapse):focus-visible) {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}

@@ -304,6 +304,7 @@ import {keepWidgetHeights} from '@lib/widgetSandbox/heights';
 import isEphemeralMessage from '@appManagers/utils/messages/isEphemeralMessage';
 import isContentProtected from '@lib/widgetSandbox/protection';
 import {getCustomActionText} from '@lib/blah/customActionText';
+import foldServiceText from '@lib/blah/foldServiceText';
 import isAnchoredEphemeralMessage from '@appManagers/utils/messages/isAnchoredEphemeralMessage';
 import canForwardMessage from '@components/chat/canForwardMessage';
 import canReplyToMessage from '@appManagers/utils/messages/canReplyToMessage';
@@ -9557,7 +9558,7 @@ export default class ChatBubbles {
           promise = wrapMessageActionTextNew({
             message,
             ...wrapOptions
-          }).then((el) => s.append(el));
+          }).then((el) => s.append(getCustomActionText(message) ? foldServiceText(s, el, middleware) : el));
 
           if(action._ === 'messageActionSetChatTheme' && this.chat.canChooseTheme()) {
             s.classList.add('is-clickable');
